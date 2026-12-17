@@ -13,8 +13,14 @@ const rules = [
   'connect-src '+service, "base-uri 'none'", "object-src 'none'", "form-action 'none'",
 ].join('; ');
 const revision = '20261212-2';
+const marketRevision = '20261217-3d';
 function urls(s) {
-  return s.replace(/(src="[^"]+\.js|from '\.\/[^']+\.js)(["'])/g, '$1?v='+revision+'$2')
+  return s.replace(/(src="[^"]+\.js|from '\.\/[^']+\.js)(["'])/g, (match,src,quote) => {
+      // Keep the Three.js module shared with RoundedBoxGeometry's relative import.
+      if (src.includes('./lib/')) return match;
+      const version = src.endsWith('/ui/shop.js') || src.endsWith('3.js') ? marketRevision : revision;
+      return src + '?v=' + version + quote;
+    })
     .replaceAll('href="/quan-tri"', 'href="'+base+'quan-tri/"')
     .replaceAll('href="/thuc-pham"', 'href="'+base+'#catalog"')
     .replaceAll('href="/"','href="'+base+'"')
@@ -24,7 +30,7 @@ function urls(s) {
     .replaceAll("from './accounting.mjs'", "from './accounting.js'");
 }
 for (const sub of ['ui','quan-tri']) await mkdir('docs/'+sub,{recursive:true});
-for (const path of ['food','mark.svg','ui/fonts','ui/icons.svg','ui/LUCIDE-LICENSE.txt'])
+for (const path of ['food','mark.svg','ui/fonts','ui/lib','ui/icons.svg','ui/LUCIDE-LICENSE.txt'])
   await cp('public/'+path,'docs/'+path,{recursive:true});
 for (const name of await readdir('public/ui')) {
   if (/\.(m?js|css)$/.test(name))

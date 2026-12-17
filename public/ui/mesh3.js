@@ -1,0 +1,106 @@
+import {Group,Vector3,Matrix4,Matrix3,BoxGeometry,SphereGeometry,CylinderGeometry,TorusGeometry,PlaneGeometry,CapsuleGeometry} from './lib/three.core.min.js';
+import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js';
+const models=new Map();
+const reuse=(key,fn)=>{if(!models.has(key))models.set(key,fn());return models.get(key)};
+const V=new Vector3(),N=new Vector3(),normal=new Matrix3(),mx=new Matrix4(),inv=new Matrix4();
+export const tau=2*Math.PI,half=Math.PI/2;
+export function group(parent,x=0,y=0,z=0,ry=0,moving=false){
+  const g=new Group();g.position.set(x,y,z);g.rotation.y=ry;g.moving=moving;
+  if(parent)parent.add(g);return g;
+}
+export function shape(p,geo,x,y,z,w,h,d,c,rx=0,ry=0,rz=0){
+  const o=group(p,x,y,z);o.rotation.set(rx,ry,rz,'YXZ');o.scale.set(w,h,d);o.geo=geo;o.tint=c;return o;
+}
+const cube=new BoxGeometry(),flat=new PlaneGeometry();
+export function box(p,x,y,z,w,h,d,c,r=0,rx=0,ry=0,rz=0){
+  if(!r)return shape(p,cube,x,y,z,w,h,d,c,rx,ry,rz);
+  const g=reuse('round'+[w,h,d,r],()=>new RoundedBoxGeometry(w,h,d,1,r));
+  return shape(p,g,x,y,z,1,1,1,c,rx,ry,rz);
+}
+export function ball(p,x,y,z,w,h,d,c,n=10,rx=0,ry=0,rz=0){
+  const g=reuse('ball'+n,()=>new SphereGeometry(1,n,Math.max(4,Math.round(n*.67))));
+  return shape(p,g,x,y,z,w,h,d,c,rx,ry,rz);
+}
+export function tube(p,x,y,z,top,base,h,c,n=12,rx=0,ry=0,rz=0){
+  const ratio=top/base;
+  const g=reuse('tube'+[n,ratio],()=>new CylinderGeometry(ratio,1,1,n));
+  return shape(p,g,x,y,z,base,h,base,c,rx,ry,rz);
+}
+export function capsule(p,x,y,z,r,h,c,rx=0,rz=0){
+  const g=reuse('capsule'+[r,h],()=>new CapsuleGeometry(r,Math.max(.001,h-r*2),4,12));
+  return shape(p,g,x,y,z,1,1,1,c,rx,0,rz);
+}
+export function hoop(p,x,y,z,r,d,c,arc=tau,rx=0,ry=0,rz=0){
+  const g=reuse('ring'+[r,d,arc],()=>new TorusGeometry(r,d,6,24,arc));
+  return shape(p,g,x,y,z,1,1,1,c,rx,ry,rz);
+}
+export function plane(p,x,y,z,w,h,texture,rx=0,ry=0,rz=0){
+  const o=shape(p,flat,x,y,z,w,h,1,'#ffffff',rx,ry,rz);o.pic=texture;o.unlit=true;return o;
+}
+export function image(w,h,fn){
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const c=canvas.getContext('2d',{willReadFrequently:true});
+  if(!c.roundRect)c.roundRect=(x,y,w,h)=>c.rect(x,y,w,h);
+  fn(c,w,h);return canvas;
+}
+export function shade(color,d){
+  const v=parseInt(color.slice(1),16);
+  return '#'+[v>>16,(v>>8)&255,v&255].map(q=>Math.max(0,Math.min(255,q+d)).toString(16).padStart(2,'0')).join('');
+}
+export function seeded(){
+  let state=974341;
+  return ()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+}
+// Bake the light on the mesh normals, weld each static subscene into one draw per texture.
+// Moving limbs retain their own transform. No scene graph traversal per frame for scenery.
+export function bake(root){
+  root.updateMatrixWorld(true);
+  const packets=[],clamp=v=>Math.min(255,v);
+  function visit(node,gate,dark){
+    if(node.gate)gate=node;
+    const set=new Map(),next=[];
+    inv.copy(node.matrixWorld).invert();
+    function walk(o,tone){
+      if(o!==node&&o.moving){next.push([o,gate,tone]);return}
+      if(o.tone)tone=o.tone;
+      if(o.geo){
+        const key=o.pic||tone;
+        if(!set.has(key))set.set(key,{node,gate,idx:[],data:[],pic:o.pic,dark:tone,min:new Vector3(1e4,1e4,1e4),max:new Vector3(-1e4,-1e4,-1e4)});
+        const b=set.get(key),off=b.data.length/8;
+        const {position,normal:norm,uv,color:tones}=o.geo.attributes;
+        const color=parseInt(o.tint.slice(1),16),r=color>>16,g=color>>8&255,blue=color&255;
+        mx.multiplyMatrices(inv,o.matrixWorld);
+        normal.getNormalMatrix(o.matrixWorld);
+        for(let i=0;i<position.count;i++){
+          V.fromBufferAttribute(position,i).applyMatrix4(mx);b.min.min(V);b.max.max(V);
+          N.fromBufferAttribute(norm,i).applyNormalMatrix(normal);
+          const sun=Math.max(0,-.54*N.x+.77*N.y+.349*N.z);
+          const rim=Math.max(0,.7*N.x+.5*N.y-.5*N.z);
+          const light=o.unlit?1:.754+.144*N.y+.307*sun+.071*rim;
+          const warmth=o.unlit?0:.13*sun+.036*N.y;
+          const glow=o.unlit?0:Math.pow(sun,12)*10+Math.pow(rim,10)*9;
+          const red=r*(tones?tones.getX(i):1);
+          const green=g*(tones?tones.getY(i):1);
+          const navy=blue*(tones?tones.getZ(i):1);
+
+          b.data.push(V.x,V.y,V.z,clamp(red*(light+.16*warmth)+glow),clamp(green*light+glow),clamp(navy*(light-warmth+.047*!o.unlit)+glow),uv.getX(i),1-uv.getY(i));
+        }
+        if(o.geo.index)for(const i of o.geo.index.array)b.idx.push(off+i);
+        else for(let i=0;i<position.count;i++)b.idx.push(off+i);
+      }
+      for(const child of o.children)walk(child,tone);
+    }
+    walk(node,dark);
+    for(const b of set.values()){
+      b.data=new Float32Array(b.data);b.idx=new Uint32Array(b.idx);
+      b.center=b.min.clone().lerp(b.max,.5);b.radius=b.max.distanceTo(b.center);
+      packets.push(b);
+    }
+
+    for(const child of next)visit(...child);
+  }
+  visit(root,null,[.63,.67,.855]);
+  // Keep transforms for articulated parts only.
+  const keep=m=>{m.children=m.children.filter(keep);return m.moving||m.children.length>0};keep(root);
+  return packets;
+}
