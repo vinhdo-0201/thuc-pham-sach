@@ -105,9 +105,11 @@ function simplify(b){
 
 // Extra normal, surface type, albedo and cavity term for the GPU. Keep
 // pre-lit colours in the original buffer for the software renderer.
-export const finish={flat:0,cloth:1,paint:2,produce:3,stone:4,skin:5,metal:6,wood:7,city:8};
+export const finish={flat:0,cloth:1,paint:2,produce:3,stone:4,skin:5,metal:6,wood:7,city:8,hair:9,eye:10,denim:11,linen:12,wicker:13,leaf:14,glass:15};
 function material(o,gate,node){
   if(o.finish)return finish[o.finish];
+  if(o.pic?.weave)return finish.cloth;
+  if(gate?.character)for(let p=o.parent;p&&p!==gate;p=p.parent)if(p.finish)return finish[p.finish];
   if(node.floor)return finish.stone;
   if(o.unlit)return finish.flat;
   if(node.city)return finish.city;

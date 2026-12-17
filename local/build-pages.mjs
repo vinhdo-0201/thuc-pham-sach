@@ -27,7 +27,7 @@ const demoRules = [
   "base-uri 'none'", "object-src 'none'", "form-action 'none'",
 ].join('; ');
 const revision = '20261212-2';
-const marketRevision = '20261217-till1';
+const marketRevision = '20261217-motion2';
 function urls(s) {
   return s.replace(/(src="[^"]+\.js|from '\.\/[^']+\.js)(["'])/g, (match,src,quote) => {
       // Keep the Three.js module shared with RoundedBoxGeometry's relative import.

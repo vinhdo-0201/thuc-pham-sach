@@ -1,4 +1,4 @@
-import { samples } from './sample3.js?v=20261217-till1';
+import { samples } from './sample3.js?v=20261217-motion2';
 
 // This session has no connection to shop accounts, payment, or the order API.
 const key = 'thuc-pham-sach:practice:v1';

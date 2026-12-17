@@ -29,7 +29,15 @@ Gian hàng có các nhóm rau củ, trái cây, thịt tươi, hải sản, th�
 
 Chọn **Người bán** rồi chạm quầy thanh toán, chọn **Vào quầy** hoặc chọn **Thanh toán** trên bản đồ. Nhân vật đi vòng qua lối bên hông và đứng sau máy tính tiền. Chọn **Xử lý đơn** hoặc nhấn E để xem đơn thử, sau đó chọn **Rời quầy** để trở lại lối mua hàng.
 
-Chợ 3D lưu giỏ hàng, tồn kho và đơn thử trong phiên của tab hiện tại. Các thao tác này không gửi đơn hoặc thay đổi kho thật. Trong phần chất lượng hình ảnh, chọn **Sắc nét** để giữ độ chi tiết khi di chuyển, hoặc **Tự động** để điều chỉnh theo tốc độ thiết bị.
+Chợ 3D lưu giỏ hàng, tồn kho và đơn thử trong phiên của tab hiện tại. Các thao tác này không gửi đơn hoặc thay đổi kho thật. Rau quả có sẵn trong giỏ đan chỉ để trang trí. **Giỏ thử** cho biết số món đã chọn.
+
+Dùng WASD để đi, giữ Shift để chạy, kéo để xoay góc nhìn và nhấn E để tương tác. Mở **Chất lượng hình ảnh** ở góc trên bên phải để chọn một trong ba mức.
+
+- **Cân bằng** tự điều chỉnh độ phân giải khi di chuyển.
+- **Tối đa (Ultra)** ưu tiên độ nét và bóng mềm khi máy hỗ trợ WebGL 2. Mức này cần nhiều bộ nhớ đồ họa hơn.
+- **Mượt** giảm số điểm ảnh và tắt bóng đổ theo hướng nắng, vẫn giữ bóng tiếp xúc dưới chân.
+
+Nhân vật dùng khớp và chuyển động tính tại chỗ trong `public/ui/people3.js` và `public/ui/life3.js`. Hình học khuôn mặt và bàn tay có nguồn gốc MakeHuman, xem [ghi công và giấy phép](public/ui/lib/HUMAN-CREDITS.txt). Chạy `node --test test/*.test.mjs` để kiểm tra và `node local/build-pages.mjs` để tạo lại thư mục `docs/`.
 
 ### Quản trị và nhân viên
 

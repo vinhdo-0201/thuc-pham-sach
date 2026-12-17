@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { booths, checkout, register, local, open, line, pathTo, plants, visitors, slide, floorTarget, bounds } from '../public/ui/plan3.js';
-import { PerspectiveCamera } from '../public/ui/lib/three.core.min.js';
+import { PerspectiveCamera, Vector3 } from '../public/ui/lib/three.core.min.js';
 import { group, box, bake } from '../public/ui/mesh3.js';
 import { renderer } from '../public/ui/render3.js';
 import { buildMarket } from '../public/ui/market3.js';
 import { createWalker, strideMetres } from '../public/ui/motion3.js';
 import { createPractice } from '../public/ui/store3.js';
-import { articulate } from '../public/ui/people3.js';
+import { damp, ground, mats } from '../public/ui/life3.js';
+import { articulate, person } from '../public/ui/people3.js';
 import * as catalogue from '../core/seed-catalog.mjs';
 
 const products=Object.values(catalogue).filter(Array.isArray).flat();
@@ -295,7 +296,7 @@ test('Mô phỏng dùng đủ ảnh sản phẩm và không gọi mô-đun đăn
     assert.ok(p.available>0);
     await readFile(new URL('../public/food/'+p.sku.toLowerCase()+'.webp',import.meta.url));
   }
-  for(const file of ['demo3','store3','tour3','motion3','plan3','market3','register3','produce3','render3','people3','mesh3']){
+  for(const file of ['demo3','store3','tour3','life3','motion3','plan3','market3','register3','produce3','render3','people3','mesh3']){
     const code=await readFile(new URL('../public/ui/'+file+'.js',import.meta.url),'utf8');
     assert.doesNotMatch(code,/\bfetch\s*\(|session\.js|data-shop=|\/api\/|ktp-cart-v1/);
   }
@@ -357,4 +358,90 @@ test('Ngắt đường vào quầy và đổi vai không khiến khách kẹt ph
   w.setStaff(true);w.visit(checkout);w.step(.12);
   w.setStaff(false);
   assert.ok(!w.active&&open(w.p.x,w.p.z));
+});
+
+test('Lò xo chuyển trạng thái theo giây, độc lập với tần số khung hình',()=>{
+  const samples=[];
+  for(const fps of [24,30,60,120]){
+    const s={};damp(s,'wrist',0,12,0);
+    for(let j=0;j<fps/2;j++)damp(s,'wrist',.3,12,1/fps);
+    assert.ok(s.wrist.x>0&&s.wrist.x<.3);
+    samples.push(s.wrist.x);
+  }
+  assert.ok(Math.max(...samples)-Math.min(...samples)<1e-12);
+  for(const [x,z,w] of mats){
+    assert.equal(ground(x,z),.012);
+    assert.equal(ground(x+w/2+.02,z),0);
+    assert.ok(ground(x+w/2-.012,z)<.012);
+  }
+});
+
+function shopper(){
+  const a=person(group(null),0,0,Math.PI,{
+    player:true,basket:true,shirt:'#185634',pants:'#222443',style:'ponytail'});
+  a.handle=group(a.arms[0].wrist,.032,-.08317,.004,0,true);
+  return a;
+}
+test('Chân chịu lực giữ nguyên trên nền khi đi, chạy, chuyển hướng và phanh',()=>{
+  for(const fps of [30,60,120]){
+    const a=shopper(),walker=createWalker(),p=walker.p;
+    let time=0,locked=0,air=0,step=0,peak=0;
+    for(const [z,run,duration] of [[0,false,.6],[-1,false,1.3],[-1,true,.9],[1,false,1],[0,false,1.4]]){
+      for(let j=0;j<Math.floor(fps*duration);j++){
+        time+=1/fps;
+        walker.step(1/fps,0,z,0,run);
+        a.body.position.set(p.x,0,p.z);a.body.rotation.y=p.face;
+        articulate(a,time,p.phase,p.anim,0,p.run,p.lean,false,p.brake,{turn:p.turn});
+        a.body.updateMatrixWorld(true);
+        for(const l of a.legs){
+          const heel=new Vector3(0,-.083,-.067).applyMatrix4(l.foot.matrixWorld);
+          const toe=new Vector3(0,0,.071).applyMatrix4(l.toe.matrixWorld);
+          const gap=Math.min(heel.y-ground(heel.x,heel.z),toe.y-ground(toe.x,toe.z));
+          assert.ok(gap>-.002,'Không xuyên sàn');
+          assert.ok(l.knee.rotation.x>0&&l.knee.rotation.x<2.35);
+          if(gap>.08)air++;
+          if(l.replant)step++;
+          const ankle=new Vector3().setFromMatrixPosition(l.foot.matrixWorld);
+          const target=new Vector3(l.goal.x,l.goal.y,l.goal.z).applyMatrix4(a.body.matrixWorld);
+          assert.ok(ankle.distanceTo(target)<.001);
+          if(l.stance&&!l.replant&&l.goal.roll===0){
+            if(l.previous===l.anchor){
+              assert.ok(heel.distanceTo(l.point)<.001);
+              locked++;
+            }
+            l.point=heel;l.previous=l.anchor;
+          }else l.previous=null;
+        }
+        const hand=new Vector3(.032,-.08317,.004).applyMatrix4(a.arms[0].wrist.matrixWorld);
+        assert.ok(hand.distanceTo(new Vector3().setFromMatrixPosition(a.handle.matrixWorld))<1e-7);
+        peak=Math.max(peak,Math.abs(a.life.s.pitch.x));
+      }
+    }
+    assert.ok(locked>fps/3&&air>0&&step>0);
+    assert.ok(peak>.075&&peak<.55);
+    assert.ok(a.legs.every(l=>l.stance&&!l.replant));
+    assert.ok(Math.abs(a.life.s.pitch.x)<.02);
+  }
+});
+test('Chớp mắt không bóp nhãn cầu, nhân vật có nhịp riêng và chào khách đến gần',()=>{
+  const a=shopper(),c=person(group(null),0,0,0,{
+    employee:true,style:'bun',shirt:'#fff7ef',pants:'#424242'});
+  let closed=false,reopened=false,offset=false,nod=false;
+  for(let i=0;i<600;i++){
+    const t=i/60;
+    articulate(a,t,0,0,0,0,0,false,0,{inspect:t>2&&t<3});
+    articulate(c,t,0,0,1.39,0,0,true,0,{target:{x:.45,z:t<3?8:2}});
+    assert.equal(a.eyes[0].scale.y,1);
+    const lid=a.eyes[0].lid.rotation.x;
+    if(lid>.49){
+      closed=true;
+      assert.ok(a.eyes[0].position.z<.0725);
+    }
+    if(closed&&lid===0)reopened=true;
+    if(Math.abs(lid-c.eyes[0].lid.rotation.x)>.34)offset=true;
+    if(t>3&&c.life.greet===3)nod=true;
+    if(i===161)assert.ok(a.life.s.reach.x>.9);
+  }
+  assert.ok(closed&&reopened&&offset&&nod);
+  assert.ok(a.life.s.reach.x<.01);
 });

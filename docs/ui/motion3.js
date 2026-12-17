@@ -1,4 +1,4 @@
-import { line, pathTo, slide, open, checkout, register } from './plan3.js?v=20261217-till1';
+import { line, pathTo, slide, open, checkout, register } from './plan3.js?v=20261217-motion2';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
@@ -44,7 +44,7 @@ export function createWalker(){
     route=[];remaining=0;cruise=0;
   }
   function halt(){
-    cancel();vx=0;vz=0;p.speed=0;p.anim=0;p.run=0;p.lean=0;p.brake=0;
+    cancel();vx=0;vz=0;p.speed=0;p.anim=0;p.run=0;p.turn=0;p.lean=0;p.brake=0;
   }
   function reset(){
     halt();Object.assign(p,{x:-.16,z:4.39,face:Math.PI,phase:0});
@@ -91,7 +91,8 @@ export function createWalker(){
   function move(dt,x,z,yaw,sprint){
     const len=Math.hypot(x,z);
     const strength=clamp((len-.085)/.915,0,1);
-    const speed=strength*(sprint?3.68:2.19);
+    const turn=len?Math.abs(angleDelta(p.face,yaw+Math.atan2(x,z))):0;
+    const speed=strength*(sprint?3.68:2.19)*(1-.81*clamp((turn-.65)/1.54,0,1));
     const co=Math.cos(yaw),si=Math.sin(yaw),gain=speed/(len||1);
     const tx=(co*x+si*z)*gain,tz=(co*z-si*x)*gain;
     const delta=Math.hypot(tx-vx,tz-vz);
@@ -103,6 +104,7 @@ export function createWalker(){
   }
   function face(target,dt){
     const delta=angleDelta(p.face,target);
+    p.turn=delta;
     const rotation=clamp(delta*ease(15,dt),-6.2*dt,6.2*dt);
     p.face+=rotation;
     // Take a short adjusting step on the ball of the foot when turning.
@@ -126,7 +128,12 @@ export function createWalker(){
         vz=route.length?dz/h:0;
       }
       const turn=p.speed>.025?angleDelta(p.face,Math.atan2(dx,dz)):0;
-      p.face+=clamp(turn*ease(17,h),-12*h,12*h);
+      // Aim at the input while the feet are still braking in the old direction.
+      // The guided path also looks through its next bend by about 150 ms.
+      const ahead=guided&&route.length>1&&distance(p,route[0])<.15*p.speed?route[1]:null;
+      p.turn=ahead?angleDelta(p.face,Math.atan2(ahead.x-p.x,ahead.z-p.z))
+        :!guided&&Math.hypot(x,z)>.085?angleDelta(p.face,yaw+Math.atan2(x,z)):turn;
+      p.face+=clamp(turn*ease(14,h),-8.4*h,8.4*h);
       p.lean+=(clamp(turn,-.75,.75)*Math.min(p.speed/2,1)-p.lean)*ease(10,h);
       p.brake+=(clamp((prev-p.speed)/(12*h),-1,1)-p.brake)*ease(10,h);
       const run=clamp((p.speed-2.2)/1.15,0,1);

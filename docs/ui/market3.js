@@ -1,14 +1,15 @@
-import {orchard} from './produce3.js?v=20261217-till1';
-import {fitRegister} from './register3.js?v=20261217-till1';
-import {person} from './people3.js?v=20261217-till1';
-import {box,ball,tube,plane,group,half,tau,hoop,image,shade,seeded,bake} from './mesh3.js?v=20261217-till1';
-import {booths,plants,visitors,register} from './plan3.js?v=20261217-till1';
+import {mats} from './life3.js?v=20261217-motion2';
+import {orchard} from './produce3.js?v=20261217-motion2';
+import {fitRegister} from './register3.js?v=20261217-motion2';
+import {person} from './people3.js?v=20261217-motion2';
+import {box,ball,tube,plane,group,half,tau,hoop,image,shade,seeded,bake} from './mesh3.js?v=20261217-motion2';
+import {booths,plants,visitors,register} from './plan3.js?v=20261217-motion2';
 const pi=Math.PI,white='#fff5d9',wood='#ad6639',oak='#ca884d',honey='#e8ad68',trim='#75422b',pine='#175641',gold='#eabb6e';
 const lamp=[1,.96,.76],skyline=[.28,.385,.58],signLight=[.86,.86,.95];
 let rand=seeded(),harvest;
 const wiggle=n=>(rand()-.5)*n;
 function lettering(title,tone,w,h,kind='sign'){
-  const resolution=kind==='price'?512:1024;
+  const resolution=kind==='price'?640:1280;
   return image(resolution,Math.round(resolution*h/w),(c,W,H)=>{
     c.fillStyle=tone;c.fillRect(0,0,W,H);
     for(let j=0;j<18;j++){c.fillStyle='rgba(255,248,218,'+(.012*j/18)+')';c.fillRect(0,0,W,H*(1-j/18))}
@@ -31,7 +32,7 @@ function lettering(title,tone,w,h,kind='sign'){
 }
 function sign(g,x,y,z,w,h,title,color,kind='sign'){
   box(g,x,y,z,w+.068,h+.068,.118,kind==='price'?oak:trim,.035);
-  const face=plane(g,x,y,z+.061,w,h,lettering(title,color,w,h,kind));
+  const face=plane(g,x,y,z+.063,w,h,lettering(title,color,w,h,kind));
   face.tone=signLight;return face.pic;
 }
 let grain,slat,clothMap,marble;
@@ -77,6 +78,7 @@ function materials(){
     }
     for(let i=0;i<512;i+=3){c.fillStyle='#51271409';c.fillRect(0,i,128,1)}
   });
+  clothMap.weave=true;
 }
 function floorMap(){
   return image(2048,2048,(ctx,W,H)=>{
@@ -106,12 +108,9 @@ function floorMap(){
       glow.addColorStop(0,j%2?'#fffaee27':'#6a411711');glow.addColorStop(1,'#eedcc500');
       ctx.fillStyle=glow;ctx.fillRect(x-1.2,z-1.2,2.4,2.4);
     }
-    function rug(x,z,w,h){
-      const round=(d,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x-w/2+d,z-h/2+d,w-2*d,h-2*d,.24);ctx.fill()};
-      round(0,'#9c8462');round(.018,'#789080');round(.068,'#d6c594');round(.093,'#799787');round(.14,'#537968');
-      for(let j=0;j<1200;j++){ctx.fillStyle=j%2?'#f5f1c01e':'#16322610';ctx.fillRect(x+wiggle(w-.32),z+wiggle(h-.4),.065,.012)}
+    for(const [x,z,w,d] of mats){
+      ctx.fillStyle='#4728134c';ctx.fillRect(x-w/2-.02,z-d/2-.012,w+.06,d+.038);
     }
-    rug(0,-2.97,4.45,1.62);rug(0,8.09,3.17,3.85);
     function shadow(x,z,w,h,alpha){
       ctx.save();ctx.translate(x,z);ctx.scale(w,h);
       let g=ctx.createRadialGradient(0,0,.05,0,0,1);
@@ -130,7 +129,7 @@ function floorMap(){
     for(const [x,z] of plants)shadow(x+.15,z-.11,.95,.68,.51);
     for(const [x,z] of visitors){
       shadow(x,z,.438,.261,.43);
-      for(const d of [-1,1])shadow(x+d*.117,z,.135,.177,.56);
+
       shadow(x+.209,z-.2,.314,.248,.14);
     }
   });
@@ -184,7 +183,12 @@ function city(root){
     }
     for(let i=-17;i<18;i++){
       const h=.7+rand()*2.51;
-      ball(g,i*1.23,h*.31,-14.1-rand(),1.85,h*.78,1.23,['#78a676','#87b57d','#73a596','#699a83'][Math.abs(i)%4],7);
+      const z=-14.1-rand(),green=['#5f9568','#78a35b','#528d7b','#588168'][Math.abs(i)%4];
+      ball(g,i*1.23,h*.31,z,1.85,h*.78,1.23,green,9);
+      if(i%3===0){
+        tube(g,i*1.23,h*.64,z+.35,.061,.13,h*1.26,'#876342',7);
+        for(let j=0;j<5;j++)ball(g,i*1.23+.72*Math.cos(j*2.44),h*1.4+.64*Math.sin(j*2.44),z+.14,.82,.92,.76,shade(green,8*j-12),9);
+      }
     }
 
   }
@@ -192,6 +196,20 @@ function city(root){
 function room(root){
   const floor=group(root,0,0,0,0,true);floor.floor=true;
   plane(floor,0,0,3.5,24,24,floorMap(),-half);
+  const textile=image(768,512,(c,w,h)=>{
+    c.fillStyle='#416c59';c.fillRect(0,0,w,h);
+    for(let y=0;y<h;y+=3){
+      c.fillStyle=y%2?'#c1d29736':'#1632254d';c.fillRect(0,y,w,1);
+      for(let x=y%2?0:3;x<w;x+=6)c.fillRect(x,y,2,2);
+    }
+    for(const [d,color,weight] of [[2,'#264e3f',5],[9,'#79927a',6],[18,'#eac589',4],[26,'#a9b589',2],[32,'#345744',3]]){
+      c.lineWidth=weight;c.strokeStyle=color;c.strokeRect(d,d,w-2*d,h-2*d);
+    }
+  });
+  for(const [x,z,w,d] of mats){
+    box(floor,x,.005,z,w,.01,d,'#314f40',.004).finish='linen';
+    plane(floor,x,.012,z,w,d,textile,-half).finish='linen';
+  }
   city(root);
   const panes=[],strings=[],pendants=[],pots=[];
   for(let k=0;k<4;k++){
@@ -199,6 +217,9 @@ function room(root){
     const z=k===2?-14.91:k===0?-7.91:-10.12;
     const frame=group(root,0,0,k%2?3.5:0,k*half,true);
     frame.gate=true;frame.noShadow=true;panes.push(frame);
+    const pane=group(frame,0,0,0,0,true);
+    pane.transparent=true;pane.pane=true;
+    box(pane,0,3.23,z-.09,w,5.03,.012,'#ccedff').finish='glass';
     box(frame,0,.35,z,w,.7,.26,'#608377');
     box(frame,0,.71,z,w,.1,.45,honey).pic=slat;
     for(let j=-3;j<=3;j++){
@@ -233,6 +254,7 @@ function room(root){
       tube(pendant,0,height+.06,0,.09,.1,.21,gold);
       tube(pendant,0,height-.13,0,.115,.432,.295,pine,16);
       tube(pendant,0,height-.29,0,.432,.437,.037,gold,16);
+      pendant.bulbs=[[x,height-.31,z,.50]];
       const bulb=ball(pendant,0,height-.31,0,.18,.14,.18,'#fff1b5');bulb.unlit=true;bulb.tone=lamp;
     }
   }
@@ -242,6 +264,7 @@ function room(root){
       const start=4.25+.0063*i*i,end=4.25+.0063*(i+1)**2;
       box(row,(i+.5)*.72,(start+end)/2,0,.75,.026,.021,'#524732',0,0,0,Math.atan((end-start)/.72));
       tube(row,i*.72,start-.075,0,.042,.04,.155,trim,6);
+      (row.bulbs??=[]).push([i*.72,start-.2,z,.31]);
       const bulb=ball(row,i*.72,start-.2,0,.084,.109,.084,'#fff1ad',7);bulb.unlit=true;bulb.tone=lamp;
     }
   }
@@ -249,24 +272,39 @@ function room(root){
 }
 function basket(g,x,y,z){
   const b=group(g,x,y,z);
-  tube(b,0,0,0,.29,.212,.34,'#c0833c',14);
-  for(let j=0;j<7;j++){
-    const r=.219+j*.013;
-    tube(b,0,-.145+.05*j,0,r+.009,r,.026,j%2?'#f6c575':'#e5a54f',14);
+  b.finish='wicker';
+  tube(b,0,0,0,.29,.212,.34,'#985724',32);
+  for(let j=0;j<15;j++){
+    const r=.22+j*.0054;
+    hoop(b,0,-.154+.023*j,0,r,.014,j%2?'#e6af69':'#d89851',tau,half);
   }
-  for(let j=0;j<10;j++){
-    const v=group(b,0,0,0,j*tau/10);
-    box(v,0,0,.25,.021,.33,.017,'#a86d36',0,.232);
+  for(let j=0;j<24;j++){
+    const v=group(b,0,0,0,j*tau/24);
+    box(v,0,0,.267,.012,.338,.015,j%2?'#a76736':'#bf803f',0,.228);
   }
-  tube(b,0,.171,0,.311,.308,.053,'#efba6e',16);
-  tube(b,0,.201,0,.278,.27,.01,'#8c572e',16);
-  hoop(b,0,.16,0,.282,.026,trim,pi,0,half);
+  tube(b,0,.171,0,.311,.308,.044,'#ebb166',32);
+  tube(b,0,.196,0,.28,.27,.01,'#75441e',32);
+  hoop(b,0,.19,0,.295,.016,'#f6c685',tau,half);
+  hoop(b,0,.16,0,.282,.022,'#774224',pi,0,half);
+  for(const s of [-1,1]){
+    ball(b,0,.168,s*.294,.035,.036,.025,gold,10).finish='metal';
+  }
   return b;
 }
 function hold(a){
   const hand=a.arms[0].wrist;
-  const carrying=basket(hand,.032,-.355,.004);
+  a.handle=group(hand,.032,-.08317,.004,0,true);
+  const carrying=basket(a.handle,0,-.27183,0);
   carrying.scale.set(.515,.615,.71);
+  // Permanent display produce. The five extra meshes still follow cartCount.
+  for(let i=0;i<5;i++){
+    const d=i*tau/5,r=group(carrying,Math.cos(d)*.171,.22,Math.sin(d)*.151,d);
+    const color=['#ea5632','#82a52d','#ed9028','#be331e','#91b34e'][i];
+    ball(r,0,0,0,.106,.098,.095,color,14).finish='produce';
+    tube(r,0,.099,0,.007,.01,.046,trim,6,.3);
+    ball(r,.043,.103,0,.063,.008,.028,'#4b812d',9,0,.27,.17).finish='leaf';
+  }
+  for(let i=0;i<4;i++)harvest.leaf(carrying,-.121,.299,-.09,.055,.123,1.37*i,-1.13,'#78a341');
   return carrying;
 }
 function fill(g,x,y,z,w,what){
@@ -485,15 +523,14 @@ export function buildMarket(products=[]){
     return {...b,node};
   });
   const visitorsStyle=[
-    {style:'long',shirt:'#ba6672',pants:'#f3d8b5',size:1,basket:true},
-    {style:'short',shirt:'#7ca6bd',pants:'#394358',woman:false,locks:'#261d19',size:1.068},
+    {style:'long',shirt:'#bd7481',pants:'#f3d8b5',size:1,basket:true},
+    {style:'short',shirt:'#8eb7d1',pants:'#394358',woman:false,locks:'#261d19',size:1.068},
     {style:'bun',shirt:'#f2b454',pants:'#91604b',size:.967,locks:'#51301d'},
     {style:'short',shirt:'#b45f40',pants:'#3c514c',woman:false,size:1.04}
   ];
   const people=visitors.map(([x,z,yaw],i)=>person(world,x,z,yaw,visitorsStyle[i]));
-  const filled=hold(people[0]);
-  for(let i=0;i<4;i++)ball(filled,wiggle(.21),.233,wiggle(.25),.109,.107,.106,i%2?'#80b640':'#f4752d',10);
-  const employee={style:'bun',shirt:'#fff7dd',pants:'#43372b',employee:true};
+  hold(people[0]);
+  const employee={style:'bun',shirt:'#faf9f4',pants:'#43372b',employee:true};
   const cashier=person(world,register.x,register.z,0,employee);
   people.push(cashier);
   const second=person(world,5.37,-4.26,-.29,{...employee,woman:false,style:'short',size:1.04});
@@ -508,12 +545,17 @@ export function buildMarket(products=[]){
   plane(shadow,0,0,0,.922,.623,cloth,-half);
   const seller=person(world,0,0,pi,{...employee,player:true,basket:true,locks:'#3b221c'});
   seller.body.visible=false;
-  const player=person(world,0,0,pi,{style:'ponytail',shirt:'#217761',pants:'#2d394d',basket:true,player:true,locks:'#3b221c'});
+  const player=person(world,0,0,pi,{style:'ponytail',shirt:'#195642',pants:'#242f48',basket:true,player:true,locks:'#3b221c'});
   player.carrying=hold(player);
+  for(const a of [...people,player,seller])for(const leg of a.legs){
+    const disc=leg.shade=group(world,0,.002,0,0,true);
+    disc.noShadow=disc.transparent=true;
+    plane(disc,0,0,0,.33,.465,cloth,-half);
+  }
   player.contents=[];
   for(let i=0;i<5;i++){
-    const add=group(player.carrying,Math.cos(i*2.5)*.126,.239+Math.floor(i/3)*.16,Math.sin(i*2.5)*.126,0,true);
-    ball(add,0,0,0,.128,i===2?.232:.126,.125,['#ec4a27','#f49422','#72ad39','#ffc135','#6e9b31'][i],9);
+    const add=group(player.carrying,Math.cos(i*2.5)*.154,.306+Math.floor(i/3)*.022,Math.sin(i*2.5)*.134,0,true);
+    ball(add,0,0,0,.095,i===2?.163:.091,.094,['#ec4a27','#f49422','#72ad39','#ffc135','#6e9b31'][i],9);
     player.contents.push(add);
   }
   // One reusable destination marker and a short trail in world space.

@@ -1,6 +1,6 @@
 // Reuse each sculpted profile and its UV map across a full crate.
 import {SphereGeometry} from './lib/three.core.min.js';
-import {shape,group,tube,ball,shade,image,seeded,tau} from './mesh3.js?v=20261217-till1';
+import {shape,group,tube,ball,shade,image,seeded,tau} from './mesh3.js?v=20261217-motion2';
 
 function profile(fn,n=16){
   const geo=new SphereGeometry(1,n,12);
@@ -28,7 +28,7 @@ const cane=profile((x,y,z)=>{
 const sphere=new SphereGeometry(1,16,12);
 function fruit(g,mesh,x,y,z,w,h,d,color,map,rx=0,rz=0){
   const m=shape(g,mesh,x,y,z,w,h,d,color,rx,0,rz);
-  m.finish='produce';m.pic=map;return m;
+  m.finish=mesh===blade?'leaf':'produce';m.pic=map;return m;
 }
 function skin(rand,kind){
   return image(256,160,(c,w,h)=>{

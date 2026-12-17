@@ -7,7 +7,7 @@
 .tour-title button:hover,.shop-link:hover,.tour-list button:hover{background:#f3eddb;border-color:#ab9269}
 #viewport{height:clamp(405px,46vw,654px);position:relative;isolation:isolate;overflow:hidden;border-radius:21px;box-shadow:0 8px 29px #473e2514,0 0 0 1px #142a2833;background:#c9e4e2;touch-action:pan-y}
 .cv-sky,#market-canvas,.tour-wait{position:absolute;inset:0;width:100%;height:100%}
-.cv-sky{background:linear-gradient(#93cbdf,#fcefd3 53%,#b9d7ae 65%)}
+.cv-sky{background:radial-gradient(ellipse 19% 6% at 19% 12%,#fff7eec7,transparent),radial-gradient(ellipse 15% 5% at 63% 8%,#fff8eebf,transparent),linear-gradient(#78bada,#fcefd3 53%,#b9d7ae 65%)}
 .by-night .cv-sky{background:linear-gradient(#182949,#526b91 53%,#648387)}
 #market-canvas{display:block;cursor:grab;touch-action:pan-y;outline:none}
 #market-canvas:active{cursor:grabbing}

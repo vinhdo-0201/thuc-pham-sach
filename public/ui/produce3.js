@@ -28,7 +28,7 @@ const cane=profile((x,y,z)=>{
 const sphere=new SphereGeometry(1,16,12);
 function fruit(g,mesh,x,y,z,w,h,d,color,map,rx=0,rz=0){
   const m=shape(g,mesh,x,y,z,w,h,d,color,rx,0,rz);
-  m.finish='produce';m.pic=map;return m;
+  m.finish=mesh===blade?'leaf':'produce';m.pic=map;return m;
 }
 function skin(rand,kind){
   return image(256,160,(c,w,h)=>{
