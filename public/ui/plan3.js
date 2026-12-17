@@ -21,33 +21,119 @@ export const visitors=[[-4.04,3.87,2.62],[4.08,3.84,-2.44],[2.07,-1.9,-2.33],[-5
 export function local(b,x,z){
   return [(x-b.x)*b.co-(z-b.z)*b.si,(x-b.x)*b.si+(z-b.z)*b.co];
 }
-export function open(x,z,margin=.38){
-  if(x<bounds.left||x>bounds.right||z<bounds.top||z>bounds.bottom)return false;
-  for (const b of booths){
-    const [u,d]=local(b,x,z);
-    if(Math.abs(u)<b.w/2+margin&&d> -1.18-margin&&d<1.01+margin)return false;
+// Round the corners of oriented stalls by the radius of the walker's body.
+// The path planner and the manual controller share the same free space.
+const radius=.345;
+const circles=[...plants.map(([x,z])=>({x,z,r:.78})),...visitors.map(([x,z])=>({x,z,r:.656}))];
+const limit=(n,l,h)=>Math.max(l,Math.min(h,n));
+export function open(x,z,extra=0){
+  if(x<bounds.left+extra||x>bounds.right-extra||z<bounds.top+extra||z>bounds.bottom-extra)return false;
+  for(const b of booths){
+    const a=x-b.x,c=z-b.z;
+    if(Math.abs(a)>3.6+extra||Math.abs(c)>3.6+extra)continue;
+    const u=a*b.co-c*b.si,d=a*b.si+c*b.co;
+    const dx=Math.max(0,Math.abs(u)-b.w/2), dz=d-limit(d,-1.13,1.025);
+    if(dx*dx+dz*dz<(radius+extra)**2)return false;
   }
-  for(const [px,pz] of plants)if((x-px)**2+(z-pz)**2<.78)return false;
-  for(const [px,pz] of visitors)if((x-px)**2+(z-pz)**2<.53)return false;
+  for(const t of circles)if((x-t.x)**2+(z-t.z)**2<(t.r+extra)**2)return false;
   return true;
 }
-export function line(a,b){
-  const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)*10);
-  for(let i=1;i<=n;i++)if(!open(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false;
+
+// Use small steps, pushing only along the contact normal so tangential motion survives.
+export function slide(pos,dx,dz){
+  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.042));
+  for(let i=0;i<steps;i++){
+    let x=pos.x+dx/steps,z=pos.z+dz/steps;
+    for(let pass=0;pass<3;pass++){
+      x=limit(x,bounds.left,bounds.right);
+      z=limit(z,bounds.top,bounds.bottom);
+      let contact=false;
+      for(const b of booths){
+        const rx=x-b.x,rz=z-b.z;
+        if(Math.abs(rx)>3.6||Math.abs(rz)>3.6)continue;
+        const u=rx*b.co-rz*b.si,d=rx*b.si+rz*b.co;
+        const a=u-limit(u,-b.w/2,b.w/2), c=d-limit(d,-1.13,1.025);
+        const dist=a*a+c*c;
+        if(dist>=radius*radius||!dist)continue;
+        const push=(radius+.00001)/Math.sqrt(dist)-1;
+        x+=(a*b.co+c*b.si)*push;
+        z+=(c*b.co-a*b.si)*push;
+        contact=true;
+      }
+      for(const t of circles){
+        const a=x-t.x,c=z-t.z,dist=a*a+c*c;
+        if(dist>=t.r*t.r||!dist)continue;
+        const push=(t.r+.00001)/Math.sqrt(dist)-1;
+        x+=a*push;z+=c*push;contact=true;
+      }
+      if(!contact)break;
+    }
+    if(open(x,z)){pos.x=x;pos.z=z}
+  }
+}
+
+function crosses(x,z,vx,vz,w,h){
+  let low=0,high=1;
+  if(Math.abs(vx)<1e-10){if(Math.abs(x)>w)return false}
+  else{
+    const a=(-w-x)/vx,b=(w-x)/vx;
+    low=Math.max(low,Math.min(a,b)); high=Math.min(high,Math.max(a,b));
+    if(low>high)return false;
+  }
+  if(Math.abs(vz)<1e-10)return Math.abs(z)<=h;
+  const a=(-h-z)/vz,b=(h-z)/vz;
+  return Math.max(low,Math.min(a,b))<=Math.min(high,Math.max(a,b));
+}
+function clipsDisk(x,z,vx,vz,inv,r){
+  const t=limit(-(x*vx+z*vz)*inv,0,1);
+  return (x+t*vx)**2+(z+t*vz)**2<r*r;
+}
+// Continuous segment checks prevent cutting through a stall between grid points.
+export function line(a,b,pad=0){
+  if(!open(b.x,b.z,pad))return false;
+  const dx=b.x-a.x,dz=b.z-a.z;
+  const inv=1/(dx*dx+dz*dz||1);
+  for(const t of circles)if(clipsDisk(a.x-t.x,a.z-t.z,dx,dz,inv,t.r+pad))return false;
+  const r=radius+pad,h=1.0775;
+  for(const t of booths){
+    const w=t.w/2;
+    const ax=a.x-t.x,az=a.z-t.z;
+    const x=ax*t.co-az*t.si,z=ax*t.si+az*t.co+.0525;
+    const vx=dx*t.co-dz*t.si,vz=dx*t.si+dz*t.co;
+    if(!crosses(x,z,vx,vz,w+r,h+r))continue;
+    if(crosses(x,z,vx,vz,w+r,h)||crosses(x,z,vx,vz,w,h+r))return false;
+    for(const u of [-w,w])for(const d of [-h,h]){
+      if(clipsDisk(x-u,z-d,vx,vz,inv,r))return false;
+    }
+  }
   return true;
+}
+
+// Look for a nearby walkable point when the user taps beside a plant or a wall.
+export function floorTarget(target){
+  if(open(target.x,target.z))return target;
+  for(let r=.09;r<.96;r+=.09)for(let j=0;j<20;j++){
+    const x=target.x+r*Math.cos(j*Math.PI/10),z=target.z+r*Math.sin(j*Math.PI/10);
+    if(open(x,z,.025))return {x,z};
+  }
+  return null;
 }
 // Uniform grid search, then remove waypoints in a straight line of sight.
 export function pathTo(a,b){
+  if(!b)return [];
   if(!open(b.x,b.z))return [];
   if(line(a,b))return [b];
-  const s=.32,queue=[{x:a.x,z:a.z,i:0,j:0,prev:null}],seen=new Set([0]);
+  const s=.28,queue=[{x:a.x,z:a.z,i:0,j:0,prev:null}],seen=new Set([0]);
   for(let at=0;at<queue.length;at++){
     const p=queue[at];
     if(Math.hypot(b.x-p.x,b.z-p.z)<.55&&line(p,b)){
       const path=[b];for(let m=p;m;m=m.prev)path.push(m);
       const out=[];let t=path.length-1;
       while(t>0){
-        let h=0;while(h<t-1&&!line(path[t],path[h]))h++;
+        let h=0;while(h<t-1&&!line(path[t],path[h],.075))h++;
+        if(h===t-1){
+          h=0;while(h<t-1&&!line(path[t],path[h]))h++;
+        }
         out.push(path[h]);t=h;
       }
       return out;

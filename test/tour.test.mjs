@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { booths, local, open, line, pathTo, plants, visitors } from '../public/ui/plan3.js';
+import { booths, local, open, line, pathTo, plants, visitors, slide, floorTarget, bounds } from '../public/ui/plan3.js';
 import { PerspectiveCamera } from '../public/ui/lib/three.core.min.js';
 import { group, box, bake } from '../public/ui/mesh3.js';
 import { renderer } from '../public/ui/render3.js';
 import { buildMarket } from '../public/ui/market3.js';
+import { createWalker } from '../public/ui/motion3.js';
+import { createPractice } from '../public/ui/store3.js';
+import { articulate } from '../public/ui/people3.js';
 import * as catalogue from '../core/seed-catalog.mjs';
 
 const products=Object.values(catalogue).filter(Array.isArray).flat();
@@ -17,7 +20,7 @@ test('Trang chủ đặt cửa hàng 3D ngay dưới banner và trước phần 
   const market=home.indexOf('id="market-3d"');
   const features=home.indexOf('class="market-features"');
   assert.ok(banner>=0&&banner<market&&market<features);
-  assert.match(home,/import\('\.\/tour3\.js/);
+  assert.match(home,/import\('\.\/demo3\.js/);
 });
 
 test('Tất cả 33 sản phẩm có đúng một quầy. Thu ngân đứng riêng',()=>{
@@ -79,7 +82,23 @@ test('Mô hình đầy đủ có tọa độ hợp lệ, giỏ hàng, thu ngân 
   model.updatePrices(rows,()=>updated++);
   assert.ok(updated>0&&labels.includes('39.000 đ'));
   model.updatePrices(rows,()=>assert.fail('Không cần vẽ lại biển giá khi giá giữ nguyên'));
-  for(const b of model.draws){
+  assert.ok(model.seller.employee && model.seller.player && !model.player.employee);
+  for(const actor of [model.player,model.seller]){
+    for(const running of [0,1])for(let i=0;i<120;i++){
+      articulate(actor,i/120,i*Math.PI/60,1,0,running,.32);
+      actor.body.updateMatrixWorld(true);
+      for(const {hip,knee,foot} of actor.legs){
+        assert.ok(hip.matrixWorld.elements.every(Number.isFinite));
+        assert.ok(knee.rotation.x>=0&&knee.rotation.x<2.35);
+        const m=foot.matrixWorld.elements;
+        assert.ok(m[13]>.077&&m[13]<.48);
+        for(const z of [-.056,.192])assert.ok(m[13]-.08*m[5]+z*m[9]>-.014);
+      }
+    }
+  }
+  const fast=model.draws.filter(b=>b.fast).map(b=>b.fast);
+  assert.ok(fast.length>0);
+  for(const b of [...model.draws,...fast]){
     assert.ok(b.data.every(Number.isFinite));
     assert.equal(b.data.length%8,0);
     assert.equal(b.idx.length%3,0);
@@ -107,4 +126,153 @@ test('Dựng hình bằng CPU hiển thị khối gần nhất, đổi ánh sán
   render.draw(cam,[],false);
   assert.equal(data[at+3],0);
   render.dispose();
+});
+test('Đi bộ, chạy, hãm và quay đầu ổn định ở nhiều tần số khung hình',()=>{
+  const result=[];
+  for(const fps of [15,24,30,60,90,120,144]){
+    const w=createWalker();
+    w.step(1/fps,0,-1);
+    assert.ok(w.p.speed>0&&w.p.speed<2);
+    for(let i=1;i<fps;i++)w.step(1/fps,0,-1);
+    assert.ok(Math.abs(w.p.speed-2.19)<.001);
+    const before=w.p.z;
+    for(let i=0;i<fps;i++)w.step(1/fps);
+    assert.ok(before>w.p.z&&before-w.p.z<.14);
+    assert.equal(w.active,false);
+    result.push(w.p.z);
+    for(let i=0;i<fps;i++)w.step(1/fps,0,1,0,true);
+    assert.ok(w.p.speed>3.6&&Math.abs(Math.cos(w.p.face)-1)<.001);
+    w.halt();
+    assert.equal(w.active,false);
+  }
+  assert.ok(Math.max(...result)-Math.min(...result)<.002);
+});
+
+test('Không đi nhanh hơn theo đường chéo và không trôi khi cần điều khiển ở giữa',()=>{
+  const w=createWalker();
+  for(let i=0;i<240;i++)w.step(1/60,.04,.02);
+  assert.equal(w.p.x,entrance.x);
+  assert.equal(w.p.z,entrance.z);
+  for(let i=0;i<25;i++)w.step(1/60,1,1);
+  assert.ok(Math.abs(w.p.speed-2.19)<.0001);
+  w.reset();
+  for(let i=0;i<25;i++)w.step(1/60,0,-1,Math.PI/2);
+  assert.ok(w.p.x<entrance.x&&Math.abs(w.p.z-entrance.z)<1e-8);
+});
+
+test('Bám cạnh quầy nghiêng, tránh khách, không xuyên quầy kể cả khi bước dài',()=>{
+  const b=booths[0],p=b.spot(0,1.4);
+  slide(p,b.co-1.4*b.si,-b.si-1.4*b.co);
+  const [u,d]=local(b,p.x,p.z);
+  assert.ok(u>.98&&d>1.36&&d<1.4&&open(p.x,p.z));
+  const q={...entrance};
+  slide(q,0,-14);
+  assert.ok(open(q.x,q.z)&&q.z>booths[2].z+1);
+  const v={x:visitors[0][0],z:visitors[0][1]};
+  const target=floorTarget(v);
+  assert.ok(target&&open(target.x,target.z));
+  assert.equal(floorTarget({x:bounds.left-9,z:0}),null);
+  let seed=193;
+  for(let i=0;i<3500;i++){
+    seed=(seed*48271)%2147483647;
+    slide(q,.37*Math.cos(seed),.37*Math.sin(seed));
+    assert.ok(open(q.x,q.z));
+  }
+});
+
+test('Đi tự động theo đường cong ở 20 và 60 FPS, cho phép giành lại điều khiển',()=>{
+  const w=createWalker();
+  for(const fps of [20,60]){
+    for(const from of [entrance,...booths.map(b=>b.front)])for(const b of booths){
+      if(from===b.front)continue;
+      w.reset();Object.assign(w.p,from);
+      assert.ok(w.go(b.front),b.name);
+      for(let i=0;w.walkingTo && i<fps*30;i++){
+        const x=w.p.x,z=w.p.z;
+        w.step(1/fps);
+        assert.ok(open(w.p.x,w.p.z));
+        assert.ok(Math.hypot(w.p.x-x,w.p.z-z)<3.16/fps);
+      }
+      assert.ok(!w.walkingTo&&w.p.x===b.front.x&&w.p.z===b.front.z);
+    }
+  }
+  w.reset();
+  assert.ok(w.go(booths[2].front));w.step(.08);
+  w.step(.04,1,0);
+  assert.ok(!w.walkingTo&&w.p.x>entrance.x);
+});
+
+test('Đổi vai, nhập hàng, mua không đăng nhập, lưu đơn và xử lý đơn trong đúng phiên thử',()=>{
+  const session=new Map([['ktp-cart-v1','untouched'],['thuc-pham-sach:session:v1','untouched']]);
+  const storage={getItem:k=>session.get(k),setItem:(k,v)=>session.set(k,v)};
+  const sku='CA-CHUA';
+  let s=createPractice(storage);
+  assert.equal(s.products.length,33);
+  assert.equal(s.role,'buyer');
+  assert.equal(s.replenish(sku),false);
+  assert.equal(s.checkout('cash'),null);
+  assert.equal(s.switchRole('admin'),false);
+  assert.equal(s.change(sku,1),true);
+  assert.equal(s.change('BI-DO',1),true);
+  assert.equal(s.total(),48000);
+  assert.equal(s.change(sku,9999),false);
+  assert.equal(s.change(sku,-2),false);
+  assert.equal(s.switchRole('seller'),true);
+  assert.equal(s.checkout('cash'),null);
+  assert.equal(s.change(sku,1),false);
+  const available=s.product(sku).available;
+  assert.equal(s.replenish(sku),true);
+  assert.equal(s.product(sku).available,available+5);
+  s.switchRole('buyer');
+  const o=s.checkout('card');
+  assert.equal(o.total,48000);
+  assert.equal(s.product(sku).available,available+4);
+  assert.equal(s.count(),0);
+  assert.equal(s.checkout('card'),null);
+  assert.equal(s.process(o.id,'confirmed'),false);
+  s.switchRole('seller');
+  s=createPractice(storage);
+  assert.equal(s.role,'seller');
+  assert.equal(s.process(o.id,'completed'),false);
+  assert.equal(s.process(o.id,'confirmed'),true);
+  assert.equal(s.process(o.id,'completed'),true);
+  assert.equal(s.process(o.id,'cancelled'),false);
+  assert.equal(s.product(sku).available,available+4);
+  s.switchRole('buyer');
+  assert.equal(s.orders[0].status,'completed');
+  assert.equal(s.orders[0].total,48000);
+  s.reset();
+  assert.equal(s.product(sku).available,available);
+  assert.equal(s.orders.length,0);
+  assert.equal(session.get('ktp-cart-v1'),'untouched');
+  assert.equal(session.get('thuc-pham-sach:session:v1'),'untouched');
+  assert.equal(session.size,3);
+});
+
+test('Hủy đơn trả hàng đúng một lần, ngay cả khi trình duyệt chặn lưu trữ',()=>{
+  const deny=()=>{throw Error('Disabled')};
+  const s=createPractice({getItem:deny,setItem:deny});
+  const p=s.product('GA-LUOC-NGUYEN-CON'),available=p.available;
+  assert.ok(s.change(p.sku,available));
+  const order=s.checkout('cash');
+  assert.equal(p.available,0);
+  assert.equal(s.change(p.sku,1),false);
+  s.switchRole('seller');
+  assert.ok(s.process(order.id,'cancelled'));
+  assert.equal(s.process(order.id,'cancelled'),false);
+  assert.equal(p.available,available);
+});
+
+test('Mô phỏng dùng đủ ảnh sản phẩm và không gọi mô-đun đăng nhập hoặc đặt hàng thật',async()=>{
+  const s=createPractice();
+  for(const p of s.products){
+    const row=products.find(([sku])=>sku===p.sku);
+    assert.equal(p.price,row[5]);
+    assert.ok(p.available>0);
+    await readFile(new URL('../public/food/'+p.sku.toLowerCase()+'.webp',import.meta.url));
+  }
+  for(const file of ['demo3','store3','tour3','motion3','plan3','market3']){
+    const code=await readFile(new URL('../public/ui/'+file+'.js',import.meta.url),'utf8');
+    assert.doesNotMatch(code,/\bfetch\s*\(|session\.js|data-shop=|\/api\/|ktp-cart-v1/);
+  }
 });

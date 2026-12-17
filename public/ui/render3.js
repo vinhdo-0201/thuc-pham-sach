@@ -1,15 +1,19 @@
 // One batched mesh format for WebGL and the CPU path. Each vertex has xyz, sRGB and uv.
 import {Matrix4, Vector3, Frustum, OrthographicCamera} from './lib/three.core.min.js';
 const mvp=new Matrix4(),clip=new Matrix4(),frustum=new Frustum(),center=new Vector3();
-function prepare(cam,draws) {
+function prepare(cam,draws,lightweight=false) {
   cam.updateMatrixWorld();
   clip.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
   frustum.setFromProjectionMatrix(clip);
-  return draws.filter(b=>{
-    if(!b.node.visible || (b.gate&&!b.gate.visible)) return false;
+  const visible=[];
+  for(const b of draws){
+    if(!b.node.visible || (b.gate&&!b.gate.visible))continue;
     center.copy(b.center).applyMatrix4(b.node.matrixWorld);
-    return frustum.planes.every(p=>p.distanceToPoint(center)>=-b.radius);
-  });
+    if(!frustum.planes.every(p=>p.distanceToPoint(center)>=-b.radius))continue;
+    const far=lightweight&&b.fast&&center.distanceToSquared(cam.position)>(b.radius<1?3.3:17);
+    visible.push(far?b.fast:b);
+  }
+  return visible;
 }
 function hardware(canvas,gl) {
   function link(vs,fs){
@@ -116,13 +120,15 @@ function hardware(canvas,gl) {
   const send=b=>gl.drawElements(gl.TRIANGLES,b.idx.length,gl.UNSIGNED_INT,0);
   return {gpu:true,invalidate(pic){
     const tex=texes.get(pic);if(tex)gl.deleteTexture(tex);texes.delete(pic);
-  },draw(cam,draws,night,quality='auto'){
+  },draw(cam,draws,night,quality='auto',moving=false){
+    const fast=quality==='low'||(moving&&quality==='auto'&&canvas.width*canvas.height<1280000);
     const sunOn=shadows&&!night&&quality!=='low';
     if(sunOn){
       gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.useProgram(caster);
       gl.viewport(0,0,shadowSize,shadowSize);
       gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.7,1.2);
-      for(const b of draws){
+      for(const full of draws){
+        const b=full.fast||full;
         if(!b.gate||!b.gate.visible||!b.node.visible||b.gate.noShadow)continue;
         bind(b);gl.uniformMatrix4fv(toSun,false,mvp.multiplyMatrices(sunClip,b.node.matrixWorld).elements);
         send(b);
@@ -132,7 +138,7 @@ function hardware(canvas,gl) {
     gl.useProgram(program);
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    for(const b of prepare(cam,draws)){
+    for(const b of prepare(cam,draws,fast)){
       bind(b);gl.bindTexture(gl.TEXTURE_2D,texture(b.pic));
       gl.uniform1f(weight,sunOn?(b.node.floor?.235:b.gate?.158:0):0);
       gl.uniformMatrix4fv(shadowMat,false,mvp.multiplyMatrices(sunClip,b.node.matrixWorld).elements);
@@ -147,7 +153,7 @@ function hardware(canvas,gl) {
 // perspective-correct interpolation, with a bilinear sample for signs and tiles.
 function software(canvas){
   const ctx=canvas.getContext('2d');
-  let W,H,frame,zbuf,rgba;
+  let W,H,frame,zbuf,rgba,fastSurface;
   let screen=new Float32Array(0);
   const pics=new Map();
   function picture(c){
@@ -201,6 +207,12 @@ function software(canvas){
           const w=tex.w;
           const u=Math.max(0,Math.min(w-1.001,(ua+ub*j+uc*k)/z*(w-1)));
           const t=Math.max(0,Math.min(tex.h-1.001,(ta+tb*j+tc*k)/z*(tex.h-1)));
+          if(fastSurface){
+            const n=(((t+.5)|0)*w+((u+.5)|0))*4;
+            rgba[p]=tex.rgba[n]*r/255;rgba[p+1]=tex.rgba[n+1]*g/255;
+            rgba[p+2]=tex.rgba[n+2]*bl/255;rgba[p+3]=255;
+            zbuf[at]=z;continue;
+          }
           const i=u|0,m=t|0,fx=u-i,fy=t-m,n=(m*w+i)*4;
           const raw=tex.rgba,n2=n+4*w;
           const f00=(1-fx)*(1-fy),f10=fx*(1-fy),f01=(1-fx)*fy,f11=fx*fy;
@@ -235,11 +247,17 @@ function software(canvas){
     if(n>=24)tri(tmp,0,8,16,tex);
     if(n===32)tri(tmp,0,16,24,tex);
   }
-  return {gpu:false,invalidate(pic){pics.delete(pic)},dispose(){pics.clear()},draw(cam,draws,night){
+  return {gpu:false,invalidate(pic){pics.delete(pic)},dispose(){pics.clear()},draw(cam,draws,night,quality='auto',moving=false){
+    const fast=moving||quality==='low';
     if(W!==canvas.width||H!==canvas.height){
       W=canvas.width;H=canvas.height;frame=ctx.createImageData(W,H);rgba=frame.data;zbuf=new Float32Array(W*H);
     }else{zbuf.fill(0);rgba.fill(0)}
-    for(const b of prepare(cam,draws)){
+    const visible=prepare(cam,draws,fast);
+    // Hide the floor behind foreground geometry before sampling the large tile texture.
+    const rank=b=>b.node.transparent?4:b.node.floor?3:b.radius>6?2:b.gate?.character?0:1;
+    visible.sort((a,b)=>rank(a)-rank(b));
+    for(const b of visible){
+      fastSurface=!!(fast&&quality!=='ultra'&&b.node.floor);
       const e=mvp.multiplyMatrices(clip,b.node.matrixWorld).elements;
       const t=b.data,ix=b.idx,tex=picture(b.pic),light=night?b.dark:[1,1,1];
       if(screen.length<t.length)screen=new Float32Array(t.length);
@@ -263,7 +281,7 @@ function software(canvas){
   }};
 }
 export function renderer(canvas){
-  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,preserveDrawingBuffer:true});
+  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});
   try{return gl?hardware(canvas,gl):software(canvas)}
   catch(err){
     if(!gl)throw err;

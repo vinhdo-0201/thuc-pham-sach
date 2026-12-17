@@ -2,7 +2,9 @@ import {articulate} from './people3.js';
 import {PerspectiveCamera,Vector3} from './lib/three.core.min.js';
 import {buildMarket} from './market3.js';
 import {renderer} from './render3.js';
-import {booths,pathTo,open,local} from './plan3.js';
+import {booths,floorTarget,local} from './plan3.js';
+import {angleDelta,createWalker,ease} from './motion3.js';
+import {ico} from './kit.js';
 
 const pi=Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -19,40 +21,59 @@ const controls={
 const svg=x=>`<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${x}</svg>`;
 const icon=key=>svg(controls[key][1]);
 const mouse=svg('<rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/>');
-export function tourView(){
+export function tourView(standalone){
   return `<section id="tour" aria-label="Cửa hàng 3D">
-  <div class="tour-title"><h2>Dạo chợ <em>3D</em></h2>
-    <button data-tour="map">${icon('map')}Đến quầy${svg('<path d="m6 9 6 6 6-6"/>')}</button>
+  <div class="tour-title">
+    <div class="tour-heading"><${standalone?'h1':'h2'}>Dạo chợ <em>3D</em></${standalone?'h1':'h2'}>
+      <p>Mua thử không cần đăng nhập. Không phát sinh đơn thật.</p>
+    </div>
+    <div class="tour-links">
+      ${standalone?'<a href="/">'+ico('store',17)+' Cửa hàng chính</a>':'<a href="/cho-3d.html">Mở riêng '+ico('upRight',17)+'</a>'}
+      <button data-tour="map">${icon('map')}Đến quầy${svg('<path d="m6 9 6 6 6-6"/>')}</button>
+    </div>
   </div>
   <div id="viewport">
     <div class="cv-sky"></div>
-    <canvas id="market-canvas" aria-label="Đi chợ với WASD, kéo để xoay, nhấn E hoặc chạm một quầy để mua hàng" tabindex="0"></canvas>
+    <canvas id="market-canvas" aria-label="Dùng WASD để đi, giữ Shift để chạy. Kéo để xoay, nhấn E hoặc chạm quầy hàng." tabindex="0"></canvas>
     <div class="tour-wait"><img src="/mark.svg" width="52" height="52" alt="">Đang mở cửa hàng 3D…</div>
     <div class="tour-tools">${Object.entries(controls).map(([k,[s]])=>`<button data-tour="${k}" aria-label="${s}" title="${s}">${icon(k)}</button>`).join('')}</div>
+    <div class="role-switch" role="group" aria-label="Đổi vai">
+      <button data-role="buyer" aria-pressed="true">${ico('user',18)}Người mua</button>
+      <button data-role="seller" aria-pressed="false">${ico('store',18)}Người bán</button>
+    </div>
     <button id="interact" data-tour="use" hidden><kbd>E</kbd><span></span></button>
     <span class="tour-status" role="status" hidden></span>
     <div id="joystick" aria-label="Cần điều khiển di chuyển"><span></span></div>
-    <button id="tour-bag" data-shop="cart" aria-label="Giỏ hàng 3D">${svg('<path d="M2 4h3l3 12h11l3-9H6M10 20h.1m8 0h.1"/>')}<b>0</b></button>
+    <div class="tour-actions">
+      <button data-demo="orders" id="tour-orders" title="Đơn thử">${ico('receipt',20)}<span>Đơn thử</span><b hidden></b></button>
+      <button data-demo="cart" id="tour-bag">${ico('basket',20)}<span>Giỏ thử</span><b>0</b></button>
+      <button data-tour="map" id="tour-stock" hidden>${ico('box',20)}<span>Nhập hàng</span></button>
+    </div>
   </div>
   <div class="tour-tips">
     <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Di chuyển</span>
+    <span><kbd>Shift</kbd> Chạy</span>
     <span>${mouse} Kéo để xoay</span>
     <span><kbd>E</kbd> Tương tác</span>
-    <span class="touch-tip">Dùng cần để đi, vuốt để xoay, chạm quầy để mua.</span>
+    <span class="touch-tip">Đẩy cần để đi, đẩy hết để chạy. Vuốt để xoay.</span>
     <button data-tour="help">${icon('help')}Hướng dẫn</button>
   </div>
+  <dialog id="tour-dialog" aria-labelledby="tour-dialog-title"></dialog>
   </section>`;
 }
-export function createTour({products,close,interact,cartCount,popup}){
+
+export function createTour({products,close,interact,cartCount,popup,role}){
   const area=document.querySelector('#tour'),surface=area.querySelector('#viewport');
   const cn=area.querySelector('canvas'),hint=area.querySelector('#interact'),notice=area.querySelector('.tour-status');
   let ren,scene;
   const camera=new PerspectiveCamera(49,1,.095,90),ray=new Vector3(),focus=new Vector3();
-  const player={x:-.16,z:4.39},keys=new Set();
-  let yaw=0,tilt=.257,zoom=4.81,face=pi,first=false,night=false,mode=true,dirty=true,running=true;
-  let old=0,time=0,phase=0,anim=0,movedAt=0,nextDraw=0,hires=false;
-  let drag=null,route=[],goal=null,near=null,atShop=null,turn=null,timer,request=0;
-  let stickX=0,stickY=0,joyId=null,onScreen=true;
+  const walker=createWalker(),player=walker.p,keys=new Set(),taps=new Map();
+  const look={yaw:0,tilt:.257,zoom:4.81,x:player.x,z:player.z};
+  let yaw=0,tilt=.257,zoom=4.81,first=false,night=false,dirty=true,running=true;
+  let old=0,time=0,nextDraw=0,hires=false,settle=0;
+  let drag=null,goal=null,near=null,timer,request=0;
+  let stickX=0,stickY=0,joyId=null,onScreen=true,boost=false;
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const visibility=new IntersectionObserver(([entry])=>{
     onScreen=entry.isIntersecting;
     if(!onScreen)stop();else dirty=true;
@@ -75,8 +96,9 @@ export function createTour({products,close,interact,cartCount,popup}){
     if(ms)timer=setTimeout(()=>notice.hidden=true,ms);
   }
   function reset(welcome=false){
-    player.x=-.16;player.z=4.39;face=pi;tilt=.257;zoom=4.81;yaw=0;route=[];goal=null;turn=null;
-    first=false;atShop=null;hint.hidden=true;dirty=true;
+    stop();walker.reset();tilt=.257;zoom=4.81;yaw=0;goal=null;near=null;
+    Object.assign(look,{x:player.x,z:player.z,yaw,tilt,zoom});
+    first=false;hint.hidden=true;dirty=true;settle=0;
     area.querySelector('[data-tour=camera]').setAttribute('aria-pressed','false');
     if(!welcome)message('Đã về lối vào');
   }
@@ -85,12 +107,12 @@ export function createTour({products,close,interact,cartCount,popup}){
   }
   function help(){
     popup('help','Cách đi chợ',`<div class="tour-help">
-      <p><b>Chọn quầy</b> Bấm trực tiếp vào quầy hoặc chọn “Đến quầy”. Nhân vật sẽ tự đi tới đó.</p>
-      <p><b>Đi tự do</b> Dùng WASD, phím mũi tên, cần điều khiển hoặc chạm xuống nền.</p>
-      <p><b>Nhìn quanh</b> Kéo để xoay, giữ Shift và lăn chuột để thu phóng, nhấn C để đổi sang góc nhìn thứ nhất.</p>
-      <p><b>Mua sắm</b> Đứng gần quầy và bấm E hoặc chạm nút xem hàng. Chọn món rồi tới quầy thanh toán hoặc mở giỏ.</p>
-      <p><b>Phím tắt</b> M mở bản đồ, R về lối vào, F phóng to, Esc đóng cửa sổ.</p>
-      <button class="shop-primary" data-shop="close">Tiếp tục đi chợ</button></div>`);
+      <p><b>Người mua</b>Chạm vào quầy để chọn món. Mở giỏ thử, kiểm tra số lượng rồi đặt đơn. Không cần tài khoản hay tiền thật.</p>
+      <p><b>Người bán</b>Đổi vai ngay trong chợ. Mở Đơn thử để xác nhận, hoàn tất hoặc hủy đơn. Tại từng quầy, bạn có thể nhập thêm hàng.</p>
+      <p><b>Di chuyển</b>Dùng WASD hoặc phím mũi tên, giữ Shift để chạy. Chạm sàn để tự đi hoặc đẩy cần điều khiển. Di chuyển thủ công để đổi đường đi.</p>
+      <p><b>Góc nhìn</b>Kéo để xoay hoặc giữ J và L. Giữ Shift và lăn chuột để thu phóng. Nhấn C đổi góc nhìn, E mở quầy.</p>
+      <p><b>Phím tắt</b>M mở bản đồ, R về lối vào, F phóng to, Esc dừng tự đi hoặc đóng cửa sổ.</p>
+      <button class="shop-primary" data-demo="close">Tiếp tục đi chợ</button></div>`);
   }
   function expanded(on){
     document.body.classList.toggle('tour-expanded',on);
@@ -100,7 +122,7 @@ export function createTour({products,close,interact,cartCount,popup}){
     dirty=true;
   }
   function toggle(action){
-    if(!mode||document.querySelector('dialog[open]'))return;
+    if(document.querySelector('dialog[open]'))return;
     if(action==='help')return help();
     if(action==='quality'){
       return popup('quality','Chất lượng hình ảnh',`<div class="quality-list">${qualityOptions.map(([value,title,summary])=>`<button data-quality="${value}" aria-pressed="${quality===value}"><b>${title}</b><span>${summary}</span></button>`).join('')}</div>`);
@@ -115,7 +137,7 @@ export function createTour({products,close,interact,cartCount,popup}){
       btn.setAttribute('aria-pressed',String(night));dirty=true;
     }
     if(action==='camera'){
-      first=!first;tilt=first?.155:.257;dirty=true;
+      first=!first;look.tilt=first?.155:.257;dirty=true;
       area.querySelector('[data-tour=camera]').setAttribute('aria-pressed',String(first));
       message(first?'Góc nhìn thứ nhất':'Góc nhìn thứ ba');
     }
@@ -131,59 +153,91 @@ export function createTour({products,close,interact,cartCount,popup}){
       const rect=surface.getBoundingClientRect();
       if(rect.top<0||rect.bottom>innerHeight)surface.scrollIntoView({block:'center'});
     }
-    const path=pathTo(player,b.front);
-    if(!path.length){message('Hãy chọn lối đi khác.');return}
-    route=path;goal=b;atShop=null;hint.hidden=true;
-    turn=b.angle;tilt=first?.145:.257;
+    if(!walker.go(b.front)){message('Hãy chọn lối đi khác.');return}
+    goal=b;hint.hidden=true;
+    look.yaw=b.angle;look.tilt=first?.145:.257;
     if(dist(player,b.front)>1)message('Đang đến quầy '+b.name.toLowerCase()+'…',0);
     dirty=true;
   }
+  function releaseStick(){
+    stickX=0;stickY=0;joyId=null;boost=false;joy.firstChild.style.transform='';
+    joy.classList.remove('running');
+  }
   function stop(){
-    keys.clear();stickX=stickY=0;joyId=null;joy.firstChild.style.transform='';drag=null;
+    keys.clear();taps.clear();releaseStick();drag=null;
+    walker.halt();goal=null;notice.hidden=true;
+    look.x=player.x;look.z=player.z;dirty=true;
   }
   function walk(dt){
-    let x=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'))+stickX;
-    let z=Number(keys.has('s')||keys.has('arrowdown'))-Number(keys.has('w')||keys.has('arrowup'))+stickY;
-    const len=Math.hypot(x,z),v=dt*2.28;
-    let dx=0,dz=0;
-    if(len>.09){
-      if(goal)notice.hidden=true;
-      route=[];atShop=null;goal=null;turn=null;
-      dx=(x*Math.cos(yaw)+z*Math.sin(yaw))*v/Math.max(1,len);
-      dz=(z*Math.cos(yaw)-x*Math.sin(yaw))*v/Math.max(1,len);
-      if(!open(player.x+dx,player.z))dx=0;
-      if(!open(player.x+dx,player.z+dz))dz=0;
-    }else if(route.length){
-      const q=route[0],d=dist(q,player),m=Math.min(1,dt*3.66/(d||1));
-      dx=(q.x-player.x)*m;dz=(q.z-player.z)*m;
-      if(d<.00001||m===1)route.shift();
+    const held=k=>keys.has(k)||(taps.get(k)||0)>time;
+    const down=(key,alt)=>Number(held(key)||held(alt));
+    const x=down('d','arrowright')-down('a','arrowleft')+stickX;
+    const z=down('s','arrowdown')-down('w','arrowup')+stickY;
+    const rotate=down('j')-down('l');
+    if(Math.hypot(x,z)>.085&&goal){
+      goal=null;notice.hidden=true;look.yaw=yaw;
     }
-    if(turn!==null){
-      yaw=mixAngle(yaw,turn,Math.min(1,dt*6.7));dirty=true;
-      if(Math.cos(yaw-turn)>.9998){yaw=turn;turn=null}
+    look.yaw+=rotate*dt*2.7;
+    const turning=angleDelta(yaw,look.yaw);
+    const limit=dt*(drag?16:4.8);
+    yaw+=clamp(turning*ease(drag?35:11,dt),-limit,limit);
+    tilt+=(look.tilt-tilt)*ease(26,dt);
+    zoom+=(look.zoom-zoom)*ease(14,dt);
+    const moving=walker.active||x||z;
+    walker.step(dt,x,z,yaw,boost||keys.has('shift'));
+    for(const [key,end] of taps)if(time>=end)taps.delete(key);
+    const damp=first||reduced?1:ease(18,dt);
+    look.x+=(player.x-look.x)*damp;
+    look.z+=(player.z-look.z)*damp;
+    if(moving||rotate||Math.abs(turning)>.0005||Math.abs(look.tilt-tilt)>.0005||
+        Math.abs(look.zoom-zoom)>.001||dist(look,player)>.001){
+      dirty=true;settle=time+.13;
     }
-    if(!route.length&&goal&&turn===null){
-      const b=goal;goal=null;near=b;atShop=b;
-      face=b.angle+pi;notice.hidden=true;
-      interact(b);dirty=true;
+    if(!walker.walkingTo&&goal){
+      const target=goal.angle+pi;
+      player.face=mixAngle(player.face,target,ease(18,dt));
+      if(Math.abs(angleDelta(player.face,target))<.05&&Math.abs(turning)<.045){
+        const b=goal;goal=null;near=b;
+        player.face=target;walker.halt();notice.hidden=true;
+        interact(b);dirty=true;
+      }
     }
-    const step=Math.hypot(dx,dz);
-    if(step>.0001){
-      player.x+=dx;player.z+=dz;
-      phase+=step*4.63;
-      face=mixAngle(face,Math.atan2(dx,dz),Math.min(1,dt*15));
-      movedAt=time;dirty=true;
+  }
+  function showRoute(){
+    const {target,trail}=scene;
+    const finish=walker.walkingTo;
+    target.visible=!!finish&&walker.remaining>.28;
+    if(target.visible){
+      target.position.set(finish.x,.031,finish.z);
+      target.scale.setScalar(reduced?1:1+.072*Math.sin(7*time));
     }
-    if(atShop&&!goal){face=atShop.angle+pi;anim=0;}
-    anim+=((step>.0001?1:0)-anim)*Math.min(1,dt*18);
+    let from=player,at=0,offset=.52;
+    for(const q of walker.waypoints){
+      if(at===trail.length)break;
+      const d=dist(from,q);
+      while(offset<d&&at<trail.length){
+        const t=offset/d;
+        const dot=trail[at++];
+        dot.position.set(from.x+(q.x-from.x)*t,.029,from.z+(q.z-from.z)*t);
+        dot.visible=dist(dot.position,finish)>.35;
+        offset+=.39;
+      }
+      offset-=d;from=q;
+    }
+    while(at<trail.length)trail[at++].visible=false;
   }
   function pose(atCounter=false){
-    const {player:a,shadow,people,stands,panes}=scene;
+    const {shadow,people,stands,panes}=scene;
     const t=time;
-    a.body.position.set(player.x,0,player.z);a.body.rotation.y=face;
-    a.body.visible=!first&&!atCounter;shadow.visible=!first&&!atCounter;shadow.position.set(player.x,.024,player.z);
-    articulate(a,t,phase,anim);
-    a.contents.forEach((o,i)=>o.visible=i<cartCount());
+    const a=role()==='seller'?scene.seller:scene.player;
+    scene.player.body.visible=false;scene.seller.body.visible=false;
+    a.body.position.set(player.x,0,player.z);a.body.rotation.y=player.face;
+    a.body.visible=!first&&!atCounter;shadow.visible=a.body.visible;
+    shadow.position.set(player.x,.024,player.z);
+    articulate(a,t,player.phase,player.anim,0,player.run,player.lean);
+    const n=cartCount();
+    scene.player.contents.forEach((o,i)=>o.visible=i<n);
+    showRoute();
     for(let i=0;i<people.length;i++){
       const npc=people[i];
       articulate(npc,t,0,0,i*1.39);
@@ -198,7 +252,7 @@ export function createTour({products,close,interact,cartCount,popup}){
     const narrow=surface.clientWidth/surface.clientHeight<1.1;
     const r=first?0:zoom*(narrow?1.09:1);
     const pitch=first?tilt:tilt+(narrow?.045:0);
-    camera.position.set(player.x+Math.sin(yaw)*r,first?1.61:1.635+Math.tan(pitch)*r,player.z+Math.cos(yaw)*r);
+    camera.position.set(look.x+Math.sin(yaw)*r,first?1.61:1.635+Math.tan(pitch)*r,look.z+Math.cos(yaw)*r);
     camera.rotation.set(-pitch,yaw,0,'YXZ');
     // In conversation, frame the cashier beside the dialog.
     if(atCounter){
@@ -239,10 +293,12 @@ export function createTour({products,close,interact,cartCount,popup}){
       const distance=Math.hypot(Math.max(0,Math.abs(u)-b.w/2),d-.99);
       if(distance<best){near=b;best=distance}
     }
-    hint.hidden=true;if(!near||goal||route.length||document.querySelector('dialog[open]'))return;
+    if(!near||goal||walker.walkingTo||document.querySelector('dialog[open]')){hint.hidden=true;return}
     const uv=focus.set(near.anchor.x,first?1.43:1.505,near.anchor.z).project(camera);
-    if(uv.z>1||uv.z<0||Math.abs(uv.x)>1.13||Math.abs(uv.y)>1.07)return;
-    hint.lastChild.textContent=near.id==='pay'?'Thanh toán':'Xem quầy '+near.name;
+    if(uv.z>1||uv.z<0||Math.abs(uv.x)>1.13||Math.abs(uv.y)>1.07){hint.hidden=true;return}
+    const selling=role()==='seller';
+    const text=near.id==='pay'?(selling?'Xử lý đơn':'Thanh toán'):(selling?'Nhập hàng · ':'Xem quầy ')+near.name;
+    if(hint.lastChild.textContent!==text)hint.lastChild.textContent=text;
     hint.hidden=false;
     const w=surface.clientWidth,h=surface.clientHeight;
     const half=hint.offsetWidth/2;
@@ -251,7 +307,7 @@ export function createTour({products,close,interact,cartCount,popup}){
       if(w>640)x=w/2+(x<w/2?-1:1)*(half+h*.115);
       else {x=w/2;y=h*.31}
     }
-    hint.style.left=clamp(x,half+12,w-half-12)+'px';hint.style.top=clamp(y,82,h-81)+'px';
+    hint.style.left=clamp(x,half+12,w-half-12)+'px';hint.style.top=clamp(y,w<720?125:82,h-85)+'px';
   }
   function pick(cx,cy){
     const rect=cn.getBoundingClientRect();
@@ -271,8 +327,7 @@ export function createTour({products,close,interact,cartCount,popup}){
     if(hit)return visit(hit);
     if(ray.y<-.04){
       const target={x:p.x-ray.x*p.y/ray.y,z:p.z-ray.z*p.y/ray.y};
-      const path=pathTo(player,target);
-      if(path.length){route=path;turn=null;goal=null;atShop=null;notice.hidden=true;return}
+      if(walker.go(floorTarget(target))){goal=null;notice.hidden=true;dirty=true;return}
     }
     message('Chạm vào quầy hoặc khoảng trống trên sàn.');
   }
@@ -298,34 +353,35 @@ export function createTour({products,close,interact,cartCount,popup}){
     request=requestAnimationFrame(loop);
     const dialog=document.querySelector('dialog[open]');
     const atCounter=!!dialog?.classList.contains('panel-cash')&&surface.clientWidth>960;
-    if(!mode||!onScreen||document.hidden||!scene||dialog){
-      if(keys.size||joyId!==null||drag)stop();
-      if(!mode||!onScreen||document.hidden||!scene||!atCounter){old=stamp;return}
+    if(!onScreen||document.hidden||!scene||dialog){
+      if(keys.size||joyId!==null||drag||taps.size)stop();
+      if(!onScreen||document.hidden||!scene||!atCounter){old=stamp;return}
     }
-    const dt=Math.min(.149,(stamp-(old||stamp-16))/1000);old=stamp;time+=dt;
+    const dt=clamp((stamp-(old||stamp-16))/1000,.001,.125);
+    old=stamp;time+=dt;
     if(!dialog)walk(dt);
-    const active=!!(drag||goal||route.length||(!atShop&&(time-movedAt<.27||anim>.03)));
+    const active=!!(drag||goal||walker.active||time<settle);
     const high=!active;
     if(!dirty&&stamp<nextDraw&&high===hires)return;
-    if(!ren.gpu&&active&&stamp<nextDraw-6&&hires===high)return;
+
     resize(high);
-    pose(surface.clientWidth>960&&!!document.querySelector('.panel-cash[open]'));
+    pose(!!document.querySelector('#tour-dialog.panel-cash[open]')&&surface.clientWidth>960);
     updateHint();
-    ren.draw(camera,scene.draws,night,quality);
+    ren.draw(camera,scene.draws,night,quality,!hires);
     // Keep the full still-frame resolution and tune only the moving viewport.
     if(quality==='auto'&&active&&dt>0){
       perfTotal+=dt;perfCount++;
       if(perfCount>=25){
         const rate=perfCount/perfTotal;
-        if(rate<(ren.gpu?34:15))scale=Math.max(.62,scale-.13);
-        else if(rate>(ren.gpu?49:23))scale=Math.min(1,scale+.1);
+        if(rate<(ren.gpu?42:26))scale=Math.max(.62,scale-.1);
+        else if(rate>(ren.gpu?55:38))scale=Math.min(1,scale+.075);
         perfCount=0;perfTotal=0;
       }
     }
-    nextDraw=stamp+(ren.gpu?(active?13:43):(active?38:560));
+    nextDraw=stamp+(active?0:ren.gpu?40:620);
     dirty=false;
   }
-  listen(document,'click',e=>{
+  listen(area,'click',e=>{
     const el=e.target.closest('[data-tour],[data-visit],[data-quality]');
     if(!el)return;
     if(el.dataset.quality){
@@ -339,49 +395,56 @@ export function createTour({products,close,interact,cartCount,popup}){
     else toggle(el.dataset.tour);
   });
   listen(window,'keydown',e=>{
-    if(!mode||!onScreen||document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,textarea,select'))return;
+    if(!onScreen||document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,textarea,select'))return;
     const key=e.key.toLowerCase();
-    if(['w','a','s','d','arrowup','arrowleft','arrowright','arrowdown'].includes(key)){
-      e.preventDefault();keys.add(key);
+    if(key==='shift')keys.add(key);
+    else if(['w','a','s','d','arrowup','arrowleft','arrowright','arrowdown','j','l'].includes(key)){
+      e.preventDefault();if(!e.repeat)taps.set(key,time+.079);keys.add(key);
     }else if(!e.repeat){
-      if(key==='escape'){expanded(false);goal=null;turn=null;route=[];notice.hidden=true}
+      if(key==='escape'){if(!walker.walkingTo)expanded(false);stop()}
       else if(['e','m','c','r','f','?'].includes(key))toggle(({e:'use',m:'map',c:'camera',r:'reset',f:'expand','?':'help'})[key]);
     }
   });
   listen(window,'keyup',e=>keys.delete(e.key.toLowerCase()));listen(window,'blur',stop);
+  listen(document,'visibilitychange',()=>{old=0;if(document.hidden)stop()});
   listen(cn,'pointerdown',e=>{
-    if(drag)return;cn.setPointerCapture(e.pointerId);
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle:yaw,tilt,moved:false};
+    if(drag||e.button!==0)return;cn.setPointerCapture(e.pointerId);
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle:look.yaw,tilt:look.tilt,moved:false};
   });
   listen(cn,'pointermove',e=>{
     if(!drag||drag.id!==e.pointerId)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
     if(Math.hypot(dx,dy)>4)drag.moved=true;
     if(!drag.moved)return;
-    yaw=drag.angle-dx*.0068;
-    tilt=clamp(drag.tilt+dy*(first?.0039:.0029),first?-.4:.066,first?.98:.89);
-    dirty=true;turn=null;
+    look.yaw=drag.angle-dx*(e.pointerType==='touch'?.009:.0068);
+    look.tilt=clamp(drag.tilt+dy*(first?.0039:.0029),first?-.4:.066,first?.98:.89);
+    dirty=true;
   });
   listen(cn,'pointerup',e=>{
     if(drag?.id!==e.pointerId)return;
     if(!drag.moved&&scene)pick(e.clientX,e.clientY);
     drag=null;dirty=true;
   });
-  listen(cn,'pointercancel',()=>drag=null);
+  listen(cn,'lostpointercapture',e=>{if(drag?.id===e.pointerId)drag=null});
   listen(cn,'wheel',e=>{
     if(first||e.ctrlKey||(!e.shiftKey&&!document.body.classList.contains('tour-expanded')))return;
-    e.preventDefault();zoom=clamp(zoom+e.deltaY*.0036,2.72,7.7);dirty=true;
+    e.preventDefault();look.zoom=clamp(look.zoom+(e.deltaY||e.deltaX)*.0036,2.72,7.7);dirty=true;
   },{passive:false});
   function joyMove(e){
     if(e.pointerId!==joyId)return;
     const r=joy.getBoundingClientRect(),dx=e.clientX-r.x-r.width/2,dy=e.clientY-r.y-r.height/2;
-    const amount=Math.max(31,Math.hypot(dx,dy));
+    const reach=Math.hypot(dx,dy),radius=r.width*.29;
+    const amount=Math.max(radius,reach);
     stickX=dx/amount;stickY=dy/amount;
-    joy.firstChild.style.transform='translate('+stickX*28+'px,'+stickY*28+'px)';
+    boost=reach>r.width*(boost?.37:.455);
+    joy.classList.toggle('running',boost);
+    joy.firstChild.style.transform='translate('+stickX*radius+'px,'+stickY*radius+'px)';
   }
-  listen(joy,'pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(e.pointerId);joyMove(e)});
-  listen(joy,'pointermove',joyMove);listen(joy,'lostpointercapture',stop);
-  listen(document.getElementById('shopping-dialog'),'close',()=>{dirty=true});
+  listen(joy,'pointerdown',e=>{if(joyId!==null)return;joyId=e.pointerId;joy.setPointerCapture(e.pointerId);joyMove(e)});
+  listen(joy,'pointermove',joyMove);
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])
+    listen(joy,event,e=>{if(e.pointerId===joyId)releaseStick()});
+  listen(area.querySelector('#tour-dialog'),'close',()=>{dirty=true});
   listen(cn,'webglcontextlost',e=>{e.preventDefault();if(running)message('Đang khôi phục đồ họa…',0)});
   listen(cn,'webglcontextrestored',()=>{if(running){ren=renderer(cn);dirty=true;notice.hidden=true}});
   const observer=new ResizeObserver(()=>dirty=true);observer.observe(surface);
@@ -389,13 +452,13 @@ export function createTour({products,close,interact,cartCount,popup}){
     area.querySelector('#tour-bag b').textContent=cartCount();dirty=true;
   }
   function failure(){
-    surface.querySelector('.tour-wait').innerHTML='<strong>Chưa mở được không gian 3D.</strong><button data-tour="map">Chọn quầy hàng</button><button data-shop="browse">Xem sản phẩm</button>';
+    surface.querySelector('.tour-wait').innerHTML='<strong>Chưa mở được không gian 3D.</strong><button data-tour="map">Chọn quầy hàng</button>';
   }
   function launch(){
     if(!running)return;
     try{
       ren=renderer(cn);scene=buildMarket(products);sync();reset(true);
-      time=1;resize(true);pose();updateHint();ren.draw(camera,scene.draws,night,quality);
+      time=1;resize(true);pose();updateHint();ren.draw(camera,scene.draws,night,quality,!hires);
       surface.querySelector('.tour-wait').hidden=true;
       request=requestAnimationFrame(loop);
     }catch(e){scene=null;console.error(e);failure()}
@@ -406,6 +469,6 @@ export function createTour({products,close,interact,cartCount,popup}){
     if(scene)scene.updatePrices(list,pic=>ren.invalidate(pic));
     dirty=true;
   }
-  return {sync,visit,updateProducts,setMode(on){mode=on;if(!on){expanded(false);stop();goal=null;route=[];turn=null;notice.hidden=true}dirty=true},
+  return {sync,visit,updateProducts,stop,message,
     dispose(){document.body.classList.remove('tour-expanded');running=false;cancelAnimationFrame(request);events.abort();observer.disconnect();visibility.disconnect();clearTimeout(timer);ren?.dispose()}};
 }

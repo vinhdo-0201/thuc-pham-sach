@@ -378,7 +378,17 @@ function casework(g,b,products,tickets){
   }
   box(g,0,.461,.96,w*.72,.367,.056,color,.026);
   for(const s of [-1,1])box(g,0,.455+s*.146,.995,w*.706,.012,.013,gold);
-  for(let i=-2;i<=2;i++)box(g,i*.331,.454,.998,.102,.102,.019,gold,0,0,0,.785);
+  for(let i=-2;i<=2;i++)if(i)box(g,i*.409,.454,.998,.063,.063,.019,gold,0,0,0,.785);
+  for(const side of [-1,1]){
+    ball(g,side*.063,.465,1.003,.053,.109,.017,'#ffe2a3',10,0,0,-side*.745);
+    box(g,side*.052,.447,1.022,.007,.121,.009,color,0,0,0,-side*.749);
+  }
+  for(const side of [-1,1]){
+    // A brass rim, fasteners and a narrow return panel on either end of the counter.
+    box(g,side*(w/2-.058),.44,.951,.088,.631,.058,trim,.01);
+    for(const y of [.184,.685])ball(g,side*(w/2-.058),y,.987,.024,.024,.011,gold,7);
+    for(let j=-3;j<=3;j++)box(g,side*(w/2-.091),.429,j*.244,.027,.617,.237,j%2?oak:wood).pic=grain;
+  }
 }
 function awning(g,b){
   const {w,color,id}=b;
@@ -403,6 +413,18 @@ function awning(g,b){
   for(let s of [-1,1]){
     tube(g,s*.736,y-.517,1.195,.019,.019,.44,gold,8);
     ball(g,s*.736,y-.293,1.206,.043,.043,.043,gold,7);
+  }
+  if(['fruit','veg','meal','grain'].includes(id)){
+    // Bay-leaf garlands stay clear of the central lettering.
+    for(const s of [-1,1]){
+      for(let j=0;j<13;j++){
+        const x=s*(1.165+j*.095),y=yGarland(j);
+        box(g,x,y,1.237,.104,.013,.017,trim,0,0,0,s*(j-6)*.061);
+        ball(g,x,y-.032,1.26,.048,.109,.023,['#4f8544','#80a948','#3a7341'][j%3],7,-.21,0,s*(j%2?.8:-.7));
+        if(j%4===2)ball(g,x+.029,y-.118,1.275,.043,.05,.042,'#ffc863',8);
+      }
+      function yGarland(j){return y-.582+.0034*(j-6)**2}
+    }
   }
   const ww=id==='pay'?2.71:id==='grain'?2.387:1.925;
   sign(g,0,y-.75,1.204,ww,.48,b.name,id==='pay'?'#15473a':shade(color,-18));
@@ -453,7 +475,10 @@ export function buildMarket(products=[]){
     c.fillStyle=grd;c.fillRect(0,0,W,H);
   });
   const shadow=group(world,0,.014,0,0,true);
+  shadow.transparent=true;
   plane(shadow,0,0,0,.922,.623,cloth,-half);
+  const seller=person(world,0,0,pi,{...employee,player:true,basket:true,locks:'#3b221c'});
+  seller.body.visible=false;
   const player=person(world,0,0,pi,{style:'ponytail',shirt:'#217761',pants:'#2d394d',basket:true,player:true,locks:'#3b221c'});
   player.carrying=hold(player);
   player.contents=[];
@@ -462,6 +487,16 @@ export function buildMarket(products=[]){
     ball(add,0,0,0,.128,i===2?.232:.126,.125,['#ec4a27','#f49422','#72ad39','#ffc135','#6e9b31'][i],9);
     player.contents.push(add);
   }
+  // One reusable destination marker and a short trail in world space.
+  const target=group(world,0,.031,0,0,true);
+  target.visible=false;target.noShadow=true;
+  for(const [r,c] of [[.268,'#1a6553'],[.232,'#fff2b0']])
+    hoop(target,0,0,0,r,.019,c,tau,half).unlit=true;
+  const trail=Array.from({length:14},()=>{
+    const dot=group(world,0,.028,0,0,true);
+    ball(dot,0,0,0,.053,.012,.053,'#287761',8).unlit=true;
+    dot.visible=false;return dot;
+  });
   function updatePrices(products,invalidate){
     const catalog=new Map(products.map(p=>[p.sku,p]));
     for(const label of tickets){
@@ -472,5 +507,5 @@ export function buildMarket(products=[]){
       c.drawImage(art,0,0);label.label=value;invalidate(label.pic);
     }
   }
-  return {world,stands,people,player,shadow,...roomParts,draws:bake(world),updatePrices};
+  return {world,stands,people,player,seller,shadow,trail,target,...roomParts,draws:bake(world),updatePrices};
 }

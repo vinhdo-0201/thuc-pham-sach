@@ -51,6 +51,35 @@ export function seeded(){
   let state=974341;
   return ()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
 }
+// Collapse vertices that project to a few pixels on small or distant objects.
+// Never merge textured UVs. The original buffers stay available for close views.
+function simplify(b){
+  if(b.pic || b.idx.length<900)return;
+  const src=b.data,ids=new Uint32Array(src.length/8);
+  const n=b.radius<.8?70:b.radius>6?9:24;
+  const grid=new Map(),out=[],idx=[];
+  for(let i=0;i<src.length;i+=8){
+    const key=(Math.round(src[i]*n)*8192+Math.round(src[i+1]*n))*8192+Math.round(src[i+2]*n);
+    let id=grid.get(key);
+    if(id===undefined){
+      id=out.length/8;grid.set(key,id);
+      out.push(src[i],src[i+1],src[i+2],src[i+3],src[i+4],src[i+5],0,1);
+    }else{
+      const j=id*8,m=1/++out[j+7];
+      for(let k=0;k<6;k++)out[j+k]+=(src[i+k]-out[j+k])*m;
+    }
+    ids[i/8]=id;
+  }
+  for(let i=0;i<b.idx.length;i+=3){
+    const a=ids[b.idx[i]],c=ids[b.idx[i+1]],d=ids[b.idx[i+2]];
+    if(a!==c&&a!==d&&c!==d)idx.push(a,c,d);
+  }
+  if(idx.length && idx.length<b.idx.length*.82){
+    for(let j=7;j<out.length;j+=8)out[j]=0;
+    b.fast={...b,data:new Float32Array(out),idx:new Uint32Array(idx)};
+  }
+}
+
 // Bake the light on the mesh normals, weld each static subscene into one draw per texture.
 // Moving limbs retain their own transform. No scene graph traversal per frame for scenery.
 export function bake(root){
@@ -94,6 +123,7 @@ export function bake(root){
     for(const b of set.values()){
       b.data=new Float32Array(b.data);b.idx=new Uint32Array(b.idx);
       b.center=b.min.clone().lerp(b.max,.5);b.radius=b.max.distanceTo(b.center);
+      simplify(b);
       packets.push(b);
     }
 

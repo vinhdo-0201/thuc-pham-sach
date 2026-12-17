@@ -86,7 +86,6 @@ function setCart() {
   requestId = crypto.randomUUID();
   const n = $('#basket-quantity');
   if (n) n.textContent = num(count());
-  tour?.sync();
 }
 function normalizeCart() {
   if (!cart || Array.isArray(cart) || typeof cart !== 'object') cart = {};
@@ -95,54 +94,19 @@ function normalizeCart() {
   if (!Array.isArray(orders)) orders = [];
   persist(key, cart);
 }
-let tour=null,selectedBooth=null;
+let tour = null;
 async function setupTour() {
-  const slot=document.querySelector('#market-3d');
-  if(!slot)return;
+  const slot = document.querySelector('#market-3d');
+  if (!slot) return;
   try {
-    const {createTour,tourView}=await import('./tour3.js?v=20261217-3d');
-    if(!slot.isConnected)return;
-    slot.innerHTML=tourView();
-    tour=createTour({products,close,interact:boothView,cartCount:count,popup:dialog});
-    if(location.hash==='#market-3d')slot.scrollIntoView({block:'start'});
-  } catch (e) {
-    console.warn('Không tải được cửa hàng 3D',e);
-    slot.innerHTML='<p class="tour-loading">Chưa mở được cửa hàng 3D. <a href="#catalog">Xem danh sách sản phẩm</a></p>';
+    const { mountDemo } = await import('./demo3.js?v=20261217-play');
+    if (!slot.isConnected) return;
+    tour = mountDemo(slot);
+    if (location.hash === '#market-3d') slot.scrollIntoView({ block: 'start' });
+  } catch (error) {
+    console.warn('Không tải được cửa hàng 3D', error);
+    slot.innerHTML = '<p class="tour-loading"><a href="/cho-3d.html">Mở riêng cửa hàng 3D</a></p>';
   }
-}
-function boothView(b){
-  if(!b)return;
-  selectedBooth=b;
-  if(b.id==='pay'){
-    const n=count();
-    dialog('cash','Quầy thanh toán',`<div class="counter-in">
-      <div class="cash-message">${ico('store',26)}<p>${n?'Giỏ của bạn có '+num(n)+' món. Bạn muốn kiểm tra lại giỏ hay đặt hàng ngay?':'Chào bạn! Giỏ hàng đang trống. Bạn có muốn ghé quầy rau củ trước không?'}</p></div>
-      ${n?`<div class="counter-total">Tổng tiền hàng <strong>${money(sum())}</strong></div>
-      <button data-shop="checkout" class="shop-primary">Tiến hành đặt hàng</button><button class="shop-link" data-shop="cart">Kiểm tra giỏ hàng</button>`:
-      '<button class="shop-primary" data-visit="veg">Đến quầy rau củ</button>'}
-      <button class="shop-link" data-shop="history">Đơn của tôi</button>
-      <button class="shop-link" data-shop="close">Tiếp tục đi chợ</button>
-    </div>`);return;
-  }
-  const list=products.filter(p=>p.category===b.category).sort((a,b)=>Number(b.available>0)-Number(a.available>0));
-  const top=panel==='stall'?$('#shopping-dialog .stall-lines')?.scrollTop:0;
-  dialog('stall','Quầy '+b.name,`<div class="stall-lines">
-    ${list.map(p=>{
-      const id=esc(p.id),name=esc(p.name),q=cart[p.id]||0;
-      return `<div class="stall-item">
-        <button data-shop="product" data-id="${id}" class="stall-photo" aria-label="Chi tiết ${name}">${productImg(p)}</button>
-        <div><button data-shop="product" class="stall-name" data-id="${id}">${name}</button>
-          <small>${esc(p.unit)} · ${p.available?'Còn '+num(p.available):'Tạm hết hàng'}</small>
-          <strong>${money(p.price)}</strong></div>
-        ${q?`<div class="stepper"><button data-shop="stall-minus" data-id="${id}" aria-label="Bớt ${name}">${ico('minus',17)}</button><b>${q}</b><button data-shop="stall-add" data-id="${id}" aria-label="Thêm ${name}" ${q>=p.available?'disabled':''}>${ico('plus',17)}</button></div>`:
-        `<button class="add-food" data-shop="stall-add" data-id="${id}" aria-label="Thêm ${name} vào giỏ" ${p.available?'':'disabled'}>${ico('plus',22)}</button>`}
-      </div>`;
-    }).join('')||'<p class="empty-stall">Quầy đang chờ nhập hàng. Bạn có thể chọn một quầy khác trên bản đồ.</p>'}
-    </div><div class="stall-bottom">
-      <button class="shop-link" data-shop="close">Đi tiếp</button>
-      <button class="shop-primary" data-shop="cart">${ico('basket',18)} Giỏ hàng (${num(count())})${count()?' · '+money(sum()):''}</button>
-    </div>`);
-  if(top)$('#shopping-dialog .stall-lines').scrollTop=top;
 }
 function template() {
   return `<a class="shop-skip" href="#catalog">Đến danh sách thực phẩm</a><header class="food-header"><div class="food-wrap food-nav">${brand()}<nav aria-label="Điều hướng cửa hàng"><a class="chosen" href="#catalog">Cửa hàng</a><button data-shop="history">Đơn của tôi</button></nav><div class="shop-tools">${member ? '' : '<button class="register-link" data-shop="register">Đăng ký</button>'}<button class="account-link" data-shop="account">${member ? 'Ví của tôi' : 'Đăng nhập'}</button><button class="food-search-link" data-shop="find" aria-label="Tìm thực phẩm">${ico('search', 19)}</button><button class="basket-link" data-shop="cart">${ico('basket', 19)}<span>Giỏ hàng</span><b id="basket-quantity">${num(count())}</b></button></div></div></header>
@@ -217,7 +181,7 @@ async function start() {
     shopNotice = b.display?.notice || '';
     products = b.products;
     normalizeCart();
-    tour?.dispose();tour=null;selectedBooth=null;
+    tour?.dispose();tour=null;
     root.innerHTML = template();
     setupTour();
     $('#shopping-dialog').addEventListener('cancel',e=>{e.preventDefault();resumeCheckout=false;close()});
@@ -226,7 +190,7 @@ async function start() {
     if (location.hash.startsWith('#san-pham=')) { try { productDetail(decodeURIComponent(location.hash.slice('#san-pham='.length))); } catch {} }
     if (location.hash === '#catalog') $('#catalog').scrollIntoView();
   } catch (e) {
-    root.innerHTML = `<div class="boot">${brand()}<p>${esc(e.message)}</p><button class="btn primary" data-shop="retry">Mở lại cửa hàng</button></div>`;
+    root.innerHTML = `<div class="boot">${brand()}<p>${esc(e.message)}</p><button class="btn primary" data-shop="retry">Mở lại cửa hàng</button><a href="/cho-3d.html">Dạo chợ 3D không cần đăng nhập</a></div>`;
   }
 }
 let toastTimer;
@@ -254,13 +218,12 @@ function dialog(kind, title, body, drawer = false) {
   d.scrollTop=0;
 }
 function productDetail(id) {
-  const returnToStall=panel==='stall';
   const p = pd(id);
   if (!p) return;
   dialog(
     'detail',
     p.name,
-    `<div class="food-detail"><div class="food-detail-photo">${productImg(p)}</div><div><span class="food-unit">${esc(p.category)} · ${esc(p.unit)}</span><h3>${esc(p.name)}</h3><strong class="detail-price">${money(p.price)}</strong><p>${esc(rich[p.sku] || 'Sản phẩm được bán theo đơn vị niêm yết tại cửa hàng.')}</p><p class="shop-stock">${ico('box', 16)}${p.available ? 'Còn ' + num(p.available) + ' ' + esc(p.unit) : p.sku === 'GA-LUOC-NGUYEN-CON' ? (storeAddress ? 'Liên hệ đặt món tại ' + esc(storeAddress) : 'Liên hệ cửa hàng để đặt món') : 'Tạm hết hàng'}</p><button class="shop-primary" data-shop="add-go" data-id="${p.id}" ${p.available ? '' : 'disabled'}>${ico('basket', 17)}Thêm vào giỏ</button>${returnToStall?'<button class="quiet" data-shop="back-stall">Quay lại quầy</button>':''}</div></div>`,
+    `<div class="food-detail"><div class="food-detail-photo">${productImg(p)}</div><div><span class="food-unit">${esc(p.category)} · ${esc(p.unit)}</span><h3>${esc(p.name)}</h3><strong class="detail-price">${money(p.price)}</strong><p>${esc(rich[p.sku] || 'Sản phẩm được bán theo đơn vị niêm yết tại cửa hàng.')}</p><p class="shop-stock">${ico('box', 16)}${p.available ? 'Còn ' + num(p.available) + ' ' + esc(p.unit) : p.sku === 'GA-LUOC-NGUYEN-CON' ? (storeAddress ? 'Liên hệ đặt món tại ' + esc(storeAddress) : 'Liên hệ cửa hàng để đặt món') : 'Tạm hết hàng'}</p><button class="shop-primary" data-shop="add-go" data-id="${p.id}" ${p.available ? '' : 'disabled'}>${ico('basket', 17)}Thêm vào giỏ</button></div></div>`,
   );
 }
 function change(id, delta) {
@@ -293,7 +256,7 @@ function cartView() {
     'cart',
     'Giỏ hàng của bạn',
     lines.length
-      ? `<div class="cart-body">${lines.map(({ p, q }) => `<div class="cart-line"><div class="cart-pic">${productImg(p)}</div><div><b>${esc(p.name)}</b><small>${esc(p.unit)} · ${money(p.price)}</small><div class="qty-control"><button data-shop="minus" data-id="${p.id}" aria-label="Giảm ${esc(p.name)}">${ico('minus', 14)}</button><strong>${q}</strong><button data-shop="plus" data-id="${p.id}" aria-label="Tăng ${esc(p.name)}">${ico('plus', 14)}</button></div></div><div class="cart-end"><strong>${money(p.price * q)}</strong><button class="icon-btn" data-shop="remove" data-id="${p.id}" aria-label="Xóa ${esc(p.name)}">${ico('trash', 15)}</button></div></div>`).join('')}<p class="form-error" id="cart-error" hidden></p></div><div class="cart-foot"><div><span>Tổng tiền hàng</span><b>${money(sum())}</b></div><button class="shop-primary" data-shop="checkout">${ico('basket', 17)}Tiến hành đặt hàng</button>${tour?'<button class="quiet" type="button" data-visit="pay">Đến quầy thanh toán 3D</button>':''}</div>`
+      ? `<div class="cart-body">${lines.map(({ p, q }) => `<div class="cart-line"><div class="cart-pic">${productImg(p)}</div><div><b>${esc(p.name)}</b><small>${esc(p.unit)} · ${money(p.price)}</small><div class="qty-control"><button data-shop="minus" data-id="${p.id}" aria-label="Giảm ${esc(p.name)}">${ico('minus', 14)}</button><strong>${q}</strong><button data-shop="plus" data-id="${p.id}" aria-label="Tăng ${esc(p.name)}">${ico('plus', 14)}</button></div></div><div class="cart-end"><strong>${money(p.price * q)}</strong><button class="icon-btn" data-shop="remove" data-id="${p.id}" aria-label="Xóa ${esc(p.name)}">${ico('trash', 15)}</button></div></div>`).join('')}<p class="form-error" id="cart-error" hidden></p></div><div class="cart-foot"><div><span>Tổng tiền hàng</span><b>${money(sum())}</b></div><button class="shop-primary" data-shop="checkout">${ico('basket', 17)}Tiến hành đặt hàng</button></div>`
       : `<div class="food-empty">${ico('basket', 37)}<b>Giỏ hàng đang trống</b><button class="shop-primary" data-shop="browse">Chọn thực phẩm</button></div>`,
     true,
   );
@@ -345,7 +308,7 @@ async function submit(f) {
     cart = {};
     setCart();
     if(member) wallet=await api('member/wallet').catch(()=>null);
-    try { const rows = await api('shop'); products = rows.products; tour?.updateProducts(products); filterProducts(); } catch {}
+    try { const rows = await api('shop'); products = rows.products; filterProducts(); } catch {}
     dialog(
       'placed',
       'Đã nhận đơn hàng',
@@ -364,7 +327,7 @@ async function submit(f) {
     }
     try {
       const r = await api('shop');
-      products = r.products; tour?.updateProducts(products);
+      products = r.products;
       filterProducts();
     } catch {}
   } finally {
@@ -484,11 +447,6 @@ document.addEventListener('click', async (ev) => {
         $('#search-food').value = '';
         filterProducts();
         break;
-      case 'stall-add':
-      case 'stall-minus':
-        if (selectedBooth && change(id,a==='stall-add'?1:-1)) boothView(selectedBooth);
-        break;
-      case 'back-stall': boothView(selectedBooth);break;
       case 'product':
         productDetail(id);
         break;

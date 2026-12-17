@@ -4,7 +4,7 @@ export default function Storefront() {
       <link rel="canonical" href="/" />
       <link rel="stylesheet" href="/ui/style.css" />
       <link rel="stylesheet" href="/ui/shop.css" />
-      <link rel="stylesheet" href="/ui/tour3.css?v=20261217-3d" />
+      <link rel="stylesheet" href="/ui/tour3.css?v=20261217-play" />
       <div id="food-shop">
 <main className="food-wrap catalog"><h1>Thực phẩm sạch</h1><p>Chọn thịt tươi, thịt hộp, hải sản, rau củ và trái cây cho bữa cơm nhà. Xem giá theo từng khay, túi hoặc hộp trước khi đặt hàng.</p><a className="harvest-btn" href="/thuc-pham">Xem danh mục và giá bán</a></main>
       </div>
