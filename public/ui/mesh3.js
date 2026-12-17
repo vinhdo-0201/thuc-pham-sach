@@ -2,6 +2,7 @@ import {Group,Vector3,Matrix4,Matrix3,BoxGeometry,SphereGeometry,CylinderGeometr
 import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js';
 const models=new Map();
 const reuse=(key,fn)=>{if(!models.has(key))models.set(key,fn());return models.get(key)};
+const sunlight=new Matrix3(),localNormal=new Vector3();
 const V=new Vector3(),N=new Vector3(),normal=new Matrix3(),mx=new Matrix4(),inv=new Matrix4();
 export const tau=2*Math.PI,half=Math.PI/2;
 export function group(parent,x=0,y=0,z=0,ry=0,moving=false){
@@ -51,21 +52,43 @@ export function seeded(){
   let state=974341;
   return ()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
 }
+// Sample every other row and column of the produce profiles. Retain the UV
+// seam at both ends instead of collapsing it into the opposite side of a fruit.
+function simplifyProfiles(b){
+  if(!b.profiles)return;
+  const data=[],surface=[],indices=[];
+  for(const [start,w,h] of b.profiles){
+    const row=w/2+1;
+    for(let y=0;y<=h;y+=2)for(let x=0;x<=w;x+=2){
+      const a=data.length/8,i=8*(start+y*(w+1)+x);
+      for(let j=0;j<8;j++){data.push(b.data[i+j]);surface.push(b.surface[i+j])}
+      if(y&&x){
+        if(y!==2)indices.push(a-row,a-1-row,a);
+        if(y!==h)indices.push(a-1-row,a-1,a);
+      }
+    }
+  }
+  delete b.profiles;
+  b.fast={...b,surface:new Uint8ClampedArray(surface),data:new Float32Array(data),idx:new Uint32Array(indices)};
+}
 // Collapse vertices that project to a few pixels on small or distant objects.
 // Never merge textured UVs. The original buffers stay available for close views.
 function simplify(b){
+  if(b.profiles)return simplifyProfiles(b);
   if(b.pic || b.idx.length<900)return;
   const src=b.data,ids=new Uint32Array(src.length/8);
   const n=b.radius<.8?70:b.radius>6?9:24;
-  const grid=new Map(),out=[],idx=[];
+  const grid=new Map(),out=[],idx=[],surface=[];
   for(let i=0;i<src.length;i+=8){
     const key=(Math.round(src[i]*n)*8192+Math.round(src[i+1]*n))*8192+Math.round(src[i+2]*n);
     let id=grid.get(key);
     if(id===undefined){
       id=out.length/8;grid.set(key,id);
+      for(let k=0;k<8;k++)surface.push(b.surface[i+k]);
       out.push(src[i],src[i+1],src[i+2],src[i+3],src[i+4],src[i+5],0,1);
     }else{
       const j=id*8,m=1/++out[j+7];
+      for(let k=0;k<7;k++)if(k!==3)surface[j+k]+=(b.surface[i+k]-surface[j+k])*m;
       for(let k=0;k<6;k++)out[j+k]+=(src[i+k]-out[j+k])*m;
     }
     ids[i/8]=id;
@@ -76,10 +99,22 @@ function simplify(b){
   }
   if(idx.length && idx.length<b.idx.length*.82){
     for(let j=7;j<out.length;j+=8)out[j]=0;
-    b.fast={...b,data:new Float32Array(out),idx:new Uint32Array(idx)};
+    b.fast={...b,surface:new Uint8ClampedArray(surface),data:new Float32Array(out),idx:new Uint32Array(idx)};
   }
 }
 
+// Extra normal, surface type, albedo and cavity term for the GPU. Keep
+// pre-lit colours in the original buffer for the software renderer.
+export const finish={flat:0,cloth:1,paint:2,produce:3,stone:4,skin:5,metal:6,wood:7,city:8};
+function material(o,gate,node){
+  if(o.finish)return finish[o.finish];
+  if(node.floor)return finish.stone;
+  if(o.unlit)return finish.flat;
+  if(node.city)return finish.city;
+  if(gate?.character)return o.geo.attributes.color||o.tint==='#e7af8c'?finish.skin:finish.cloth;
+  if(o.tint==='#eabb6e'||o.tint==='#dda759')return finish.metal;
+  return o.pic?finish.wood:finish.paint;
+}
 // Bake the light on the mesh normals, weld each static subscene into one draw per texture.
 // Moving limbs retain their own transform. No scene graph traversal per frame for scenery.
 export function bake(root){
@@ -94,15 +129,24 @@ export function bake(root){
       if(o.tone)tone=o.tone;
       if(o.geo){
         const key=o.pic||tone;
-        if(!set.has(key))set.set(key,{node,gate,idx:[],data:[],pic:o.pic,dark:tone,min:new Vector3(1e4,1e4,1e4),max:new Vector3(-1e4,-1e4,-1e4)});
+        if(!set.has(key))set.set(key,{node,gate,idx:[],data:[],surface:[],pic:o.pic,dark:tone,min:new Vector3(1e4,1e4,1e4),max:new Vector3(-1e4,-1e4,-1e4)});
         const b=set.get(key),off=b.data.length/8;
         const {position,normal:norm,uv,color:tones}=o.geo.attributes;
         const color=parseInt(o.tint.slice(1),16),r=color>>16,g=color>>8&255,blue=color&255;
         mx.multiplyMatrices(inv,o.matrixWorld);
-        normal.getNormalMatrix(o.matrixWorld);
+        const kind=material(o,gate,node);
+        if(o.pic&&kind===finish.produce&&o.geo.type==='SphereGeometry'){
+          const {widthSegments:w,heightSegments:h}=o.geo.parameters;
+          if(!(w%2||h%2))(b.profiles??=[]).push([off,w,h]);
+        }
+        normal.getNormalMatrix(mx);
+        sunlight.getNormalMatrix(o.matrixWorld);
         for(let i=0;i<position.count;i++){
           V.fromBufferAttribute(position,i).applyMatrix4(mx);b.min.min(V);b.max.max(V);
-          N.fromBufferAttribute(norm,i).applyNormalMatrix(normal);
+          N.fromBufferAttribute(norm,i);
+          localNormal.copy(N).applyNormalMatrix(normal);
+          const ao=kind===finish.produce?.83+.17*N.y:kind===finish.skin?.95+.05*N.y:1;
+          N.applyNormalMatrix(sunlight);
           const sun=Math.max(0,-.54*N.x+.77*N.y+.349*N.z);
           const rim=Math.max(0,.7*N.x+.5*N.y-.5*N.z);
           const light=o.unlit?1:.754+.144*N.y+.307*sun+.071*rim;
@@ -112,6 +156,7 @@ export function bake(root){
           const green=g*(tones?tones.getY(i):1);
           const navy=blue*(tones?tones.getZ(i):1);
 
+          b.surface.push(127.5*(1+localNormal.x),127.5*(1+localNormal.y),127.5*(1+localNormal.z),kind,red,green,navy,255*ao);
           b.data.push(V.x,V.y,V.z,clamp(red*(light+.16*warmth)+glow),clamp(green*light+glow),clamp(navy*(light-warmth+.047*!o.unlit)+glow),uv.getX(i),1-uv.getY(i));
         }
         if(o.geo.index)for(const i of o.geo.index.array)b.idx.push(off+i);
@@ -121,6 +166,7 @@ export function bake(root){
     }
     walk(node,dark);
     for(const b of set.values()){
+      b.surface=new Uint8ClampedArray(b.surface);
       b.data=new Float32Array(b.data);b.idx=new Uint32Array(b.idx);
       b.center=b.min.clone().lerp(b.max,.5);b.radius=b.max.distanceTo(b.center);
       simplify(b);

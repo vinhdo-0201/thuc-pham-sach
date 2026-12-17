@@ -1,5 +1,5 @@
-import { createPractice } from './store3.js?v=20261217-play';
-import { createTour, tourView } from './tour3.js?v=20261217-play';
+import { createPractice } from './store3.js?v=20261217-till1';
+import { createTour, tourView } from './tour3.js?v=20261217-till1';
 import { esc, ico, money } from './kit.js?v=20261212-2';
 
 const labels = {pending:'Chờ xác nhận', confirmed:'Đang chuẩn bị', completed:'Đã giao', cancelled:'Đã hủy'};
@@ -59,7 +59,7 @@ export function mountDemo(slot){
     if(store.role===role || !store.switchRole(role))return;
     tour.stop();
     sync();
-    tour.message(buyer()?'Người mua · Chọn món ở các quầy':'Người bán · Nhập hàng hoặc xử lý đơn');
+    tour.message(buyer()?'Người mua · Chọn món ở các quầy':'Chọn Vào quầy hoặc chạm quầy thanh toán');
   }
   function buttons(p){
     const sku=p.sku,name=esc(p.name);

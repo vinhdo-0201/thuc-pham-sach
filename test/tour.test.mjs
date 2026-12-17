@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { booths, local, open, line, pathTo, plants, visitors, slide, floorTarget, bounds } from '../public/ui/plan3.js';
+import { booths, checkout, register, local, open, line, pathTo, plants, visitors, slide, floorTarget, bounds } from '../public/ui/plan3.js';
 import { PerspectiveCamera } from '../public/ui/lib/three.core.min.js';
 import { group, box, bake } from '../public/ui/mesh3.js';
 import { renderer } from '../public/ui/render3.js';
 import { buildMarket } from '../public/ui/market3.js';
-import { createWalker } from '../public/ui/motion3.js';
+import { createWalker, strideMetres } from '../public/ui/motion3.js';
 import { createPractice } from '../public/ui/store3.js';
 import { articulate } from '../public/ui/people3.js';
 import * as catalogue from '../core/seed-catalog.mjs';
@@ -96,9 +96,33 @@ test('Mô hình đầy đủ có tọa độ hợp lệ, giỏ hàng, thu ngân 
       }
     }
   }
+  // For a steady stride the sole should have nearly zero ground velocity.
+  const seller=model.seller;
+  seller.body.rotation.y=0;
+  for(const run of [0,.5,1]){
+    const stride=strideMetres(1,run);
+    const positions=[];
+    for(let i=0;i<120*Math.min(.555,.756/stride);i++){
+      articulate(seller,i/120,i*Math.PI/60,1,0,run);
+      seller.body.updateMatrixWorld(true);
+      const m=seller.legs[1].foot.matrixWorld.elements;
+      const pivot=m[9]<0?.198:-.067;
+      positions.push(m[14]+pivot*m[10]-.083*m[6]-pivot+i*stride/120);
+    }
+    assert.ok(Math.max(...positions)-Math.min(...positions)<.003);
+  }
+  const arm=seller.arms[0];
+  for(const active of [true,false,true]){
+    articulate(seller,1.4,0,0,0,0,0,active);
+    assert.equal(seller.board.visible,!active);
+    assert.equal(arm.palm.visible,active);
+    assert.equal(arm.fist.visible,!active);
+  }
   const fast=model.draws.filter(b=>b.fast).map(b=>b.fast);
-  assert.ok(fast.length>0);
+  assert.ok(fast.some(b=>b.pic));
+  assert.equal(model.cashier.body.position.z,register.z);
   for(const b of [...model.draws,...fast]){
+    assert.equal(b.surface.length,b.data.length);
     assert.ok(b.data.every(Number.isFinite));
     assert.equal(b.data.length%8,0);
     assert.equal(b.idx.length%3,0);
@@ -271,8 +295,66 @@ test('Mô phỏng dùng đủ ảnh sản phẩm và không gọi mô-đun đăn
     assert.ok(p.available>0);
     await readFile(new URL('../public/food/'+p.sku.toLowerCase()+'.webp',import.meta.url));
   }
-  for(const file of ['demo3','store3','tour3','motion3','plan3','market3']){
+  for(const file of ['demo3','store3','tour3','motion3','plan3','market3','register3','produce3','render3','people3','mesh3']){
     const code=await readFile(new URL('../public/ui/'+file+'.js',import.meta.url),'utf8');
     assert.doesNotMatch(code,/\bfetch\s*\(|session\.js|data-shop=|\/api\/|ktp-cart-v1/);
   }
+});
+
+test('Thu ngân vào và rời quầy qua hai lối bên, khách chỉ đứng phía trước',()=>{
+  const w=createWalker();
+  assert.ok(!open(register.x,register.z));
+  assert.ok(open(register.x,register.z,0,true));
+  assert.ok(!line(checkout.front,register,0,true));
+  assert.ok(!w.go(register));
+  assert.ok(w.visit(checkout));
+  assert.equal(w.walkingTo,checkout.front);
+  w.setStaff(true);
+  const sides=new Set();
+  for(const fps of [15,60,120]){
+    for(const start of [entrance,...booths.map(b=>b.front)]){
+      w.reset();Object.assign(w.p,start);
+      assert.ok(w.visit(checkout));
+      assert.equal(w.walkingTo,register);
+      for(const destination of [register,start]){
+        if(destination===start)assert.ok(w.go(start));
+        for(let i=0;w.walkingTo&&i<fps*24;i++){
+          const before={x:w.p.x,z:w.p.z};
+          w.step(1/fps);
+          assert.ok(open(w.p.x,w.p.z,0,true));
+          assert.ok(Math.hypot(w.p.x-before.x,w.p.z-before.z)<3.16/fps);
+          if(Math.abs(w.p.z-checkout.z)<.11){
+            assert.ok(Math.abs(w.p.x)>checkout.w/2);
+            sides.add(Math.sign(w.p.x));
+          }
+        }
+        assert.equal(w.p.x,destination.x);assert.equal(w.p.z,destination.z);
+        assert.equal(w.atRegister,destination===register);
+        if(w.atRegister){
+          for(let i=0;i<fps&&!w.face(checkout.angle,1/fps);i++)w.step(1/fps);
+          assert.ok(Math.cos(w.p.face)>.998);
+        }
+      }
+    }
+  }
+  assert.equal(sides.size,2);
+});
+
+test('Ngắt đường vào quầy và đổi vai không khiến khách kẹt phía sau bàn',()=>{
+  const w=createWalker();
+  w.setStaff(true);w.visit(checkout);w.step(.75);
+  w.step(.02,1,0);assert.equal(w.walkingTo,undefined);
+  w.visit(checkout);
+  for(let i=0;i<950&&w.walkingTo;i++)w.step(1/60);
+  assert.ok(w.atRegister);
+  slide(w.p,0,1.5,true);
+  assert.ok(w.p.z<checkout.z);
+  w.setStaff(false);
+  assert.ok(open(w.p.x,w.p.z));
+  assert.equal(w.p.z,checkout.front.z);
+  assert.equal(w.atRegister,false);
+  assert.ok(w.visit(booths[0]));
+  w.setStaff(true);w.visit(checkout);w.step(.12);
+  w.setStaff(false);
+  assert.ok(!w.active&&open(w.p.x,w.p.z));
 });

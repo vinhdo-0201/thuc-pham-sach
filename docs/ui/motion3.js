@@ -1,4 +1,4 @@
-import { line, pathTo, slide } from './plan3.js?v=20261217-play';
+import { line, pathTo, slide, open, checkout, register } from './plan3.js?v=20261217-till1';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
@@ -7,8 +7,12 @@ const mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t});
 export const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 export const ease=(rate,dt)=>1-Math.exp(-rate*dt);
 
+// Distance per left/right stride. At full pace the cadence stays below
+// 180 steps/min rather than speeding up the leg cycle without limit.
+export const strideMetres=(weight,run)=>.69+.84*weight+1.01*run;
+
 // Quadratic fillets, reduced until the entire polyline fits in the aisle.
-export function roundRoute(start,waypoints){
+export function roundRoute(start,waypoints,staff=false){
   const nodes=[{x:start.x,z:start.z},...waypoints],points=[nodes[0]];
   for(let i=1;i<nodes.length-1;i++){
     const a=nodes[i-1],b=nodes[i],c=nodes[i+1];
@@ -20,7 +24,7 @@ export function roundRoute(start,waypoints){
         const t=j/8;
         arc.push(mix(mix(first,b,t),mix(b,last,t),t));
       }
-      if(arc.every((q,j)=>line(j?arc[j-1]:points.at(-1),q))&&line(last,c)){
+      if(arc.every((q,j)=>line(j?arc[j-1]:points.at(-1),q,0,staff))&&line(last,c,0,staff)){
         points.push(...arc);rounded=true;break;
       }
     }
@@ -34,21 +38,28 @@ export function roundRoute(start,waypoints){
 // Integration uses seconds, not the number of times the display repaints.
 export function createWalker(){
   const p={};
+  let staff=false;
   let route=[],remaining=0,cruise=0,vx=0,vz=0;
   function cancel(){
     route=[];remaining=0;cruise=0;
   }
   function halt(){
-    cancel();vx=0;vz=0;p.speed=0;p.anim=0;p.run=0;p.lean=0;
+    cancel();vx=0;vz=0;p.speed=0;p.anim=0;p.run=0;p.lean=0;p.brake=0;
   }
   function reset(){
     halt();Object.assign(p,{x:-.16,z:4.39,face:Math.PI,phase:0});
   }
   reset();
+  function setStaff(on){
+    if(on===staff)return;
+    halt();staff=on;
+    // A customer cannot inherit the staff-only position, even mid-route.
+    if(!staff&&!open(p.x,p.z))Object.assign(p,checkout.front,{face:Math.PI});
+  }
   function go(end){
-    const raw=pathTo(p,end);
+    const raw=pathTo(p,end,staff);
     if(!raw.length)return false;
-    route=roundRoute(p,raw);
+    route=roundRoute(p,raw,staff);
     remaining=route.reduce((s,q,i)=>s+distance(i?route[i-1]:p,q),0);
     cruise=Math.min(p.speed,2.7);
     return true;
@@ -56,7 +67,11 @@ export function createWalker(){
   function guide(dt){
     const old=cruise;
     const corner=route.length>1&&distance(p,route[0])<.58;
-    const target=Math.min(corner?2.08:3.15,Math.sqrt(2*10*remaining));
+    const q=route[0];
+    const angle=Math.abs(angleDelta(p.face,Math.atan2(q.x-p.x,q.z-p.z)));
+    const approach=route.at(-1)===register && remaining<2.8;
+    const target=Math.min(approach?1.55:corner?1.88:3.15,Math.sqrt(2*6*remaining)) *
+      (1-.82*clamp((angle-.45)/1.7,0,1));
     cruise=toward(cruise,target,(target>cruise?10:13)*dt);
     let travel=dt*(old+cruise)*.5;
     while(route.length){
@@ -84,14 +99,24 @@ export function createWalker(){
     const t=delta?Math.min(1,limit/delta):1;
     const px=vx,pz=vz;
     vx+=(tx-vx)*t;vz+=(tz-vz)*t;
-    if(px||pz||vx||vz)slide(p,(px+vx)*dt*.5,(pz+vz)*dt*.5);
+    if(px||pz||vx||vz)slide(p,(px+vx)*dt*.5,(pz+vz)*dt*.5,staff);
+  }
+  function face(target,dt){
+    const delta=angleDelta(p.face,target);
+    const rotation=clamp(delta*ease(15,dt),-6.2*dt,6.2*dt);
+    p.face+=rotation;
+    // Take a short adjusting step on the ball of the foot when turning.
+    p.phase=(p.phase+Math.abs(rotation)*2.4)%(2*Math.PI);
+    p.anim=Math.max(p.anim,.28*clamp(Math.abs(delta),0,1));
+    p.lean+=ease(10,dt)*(clamp(delta,-.29,.29)-p.lean);
+    return Math.abs(angleDelta(p.face,target))<.042;
   }
   function step(dt,x=0,z=0,yaw=0,sprint=false){
     if(dt<=0)return;
     if(Math.hypot(x,z)>.085)cancel();
     const count=Math.ceil(dt*120),h=dt/count;
     for(let i=0;i<count;i++){
-      const x0=p.x,z0=p.z,guided=route.length>0;
+      const x0=p.x,z0=p.z,prev=p.speed,guided=route.length>0;
       if(guided)guide(h);
       else move(h,x,z,yaw,sprint);
       const dx=p.x-x0,dz=p.z-z0,d=Math.hypot(dx,dz);
@@ -103,15 +128,18 @@ export function createWalker(){
       const turn=p.speed>.025?angleDelta(p.face,Math.atan2(dx,dz)):0;
       p.face+=clamp(turn*ease(17,h),-12*h,12*h);
       p.lean+=(clamp(turn,-.75,.75)*Math.min(p.speed/2,1)-p.lean)*ease(10,h);
+      p.brake+=(clamp((prev-p.speed)/(12*h),-1,1)-p.brake)*ease(10,h);
       const run=clamp((p.speed-2.2)/1.15,0,1);
       const weight=clamp(p.speed/1.47,0,1);
       p.anim+=(weight-p.anim)*ease(22,h);
       p.run+=(run-p.run)*ease(12,h);
       // Shorter steps when creeping. Advance the gait by actual travel, even beside a wall.
-      p.phase=(p.phase+d*2*Math.PI/(.68+.69*weight+.54*p.run))%(2*Math.PI);
+      p.phase=(p.phase+d*2*Math.PI/(Math.max(.14,p.anim)*strideMetres(p.anim,p.run)))%(2*Math.PI);
     }
   }
-  return {p,reset,go,cancel,halt,step,
+  return {p,reset,go,cancel,halt,step,setStaff,face,
+    get atRegister(){return staff&&!route.length&&distance(p,register)<.01},
+    visit(b){return go(staff&&b.id==='pay'?register:b.front)},
     get active(){return !!(route.length||p.speed>.001||p.anim>.01||Math.abs(p.lean)>.005)},
     get walkingTo(){return route.at(-1)},
     get waypoints(){return route},

@@ -1,5 +1,6 @@
 // Articulated adults. The local frame of each limb starts at its joint, in metres.
-import {BufferGeometry,Float32BufferAttribute,Vector3,CatmullRomCurve3,TubeGeometry} from './lib/three.core.min.js';
+import {strideMetres} from './motion3.js';
+import {Euler,Quaternion,BufferGeometry,Float32BufferAttribute,Vector3,CatmullRomCurve3,TubeGeometry} from './lib/three.core.min.js';
 import {parts} from './lib/portrait.js';
 import {group,shape,box,ball,tube,hoop,shade,tau,half} from './mesh3.js';
 const PI=Math.PI,cream='#fff2d6',seam='#eacb94',brass='#dda759',ink='#2b2221';
@@ -127,9 +128,9 @@ function portrait(h,woman,hairColor,style,employee,tone){
   }
   hair(h,woman,style,hairColor);
   if(employee){
-    const cap=group(h,0,.012,-.002);
+    const cap=group(h,0,.017,-.002);
     cut(cap,[[.135,.001,.001],[.132,.041,.048],[.119,.07,.083],[.096,.103,.129],[.064,.113,.137],[.042,.111,.134]],'#174f3c',.009,32);
-    ball(cap,0,.043,.12,.097,.007,.085,'#205743',24,.105);
+    ball(cap,0,.051,.111,.097,.007,.072,'#205743',24,-.015);
     tube(cap,0,.137,0,.008,.008,.006,brass);
     for(const s of [-1,1])ball(cap,s*.009,.082,.135,.007,.015,.004,'#fff1bc',10,-.32,0,s*-.58);
   }
@@ -173,9 +174,12 @@ function apron(core,mobile){
     ball(core,.067+s*.037,.142,-.143,.05,.017,.014,'#1f7853',9,0,0,s*.34);
     box(core,.067+s*.024,.075,-.144,.023,.139,.009,green,0,.15,0,s*.29);
   }
-  cut(core,[[.174,.175,.136],[.153,.176,.138],[.116,.184,.149]],'#1e6848',.004);
+  cut(core,[[.174,.186,.146],[.153,.191,.155],[.116,.198,.162]],'#1e6848',.003);
+  for(const side of [-1,1]){
+    stroke(core,[[side*.094,.443,.151],[side*.094,.354,.151],[side*.094,.268,.151]],.0012,'#bda673');
+  }
   if(mobile){
-    cut(core,[[.3,.158,.131],[.204,.163,.133],[.113,.186,.15],[.034,.204,.154],[-.046,.209,.175]],green);
+    cut(core,[[.3,.174,.146],[.204,.17,.139],[.113,.193,.155],[.034,.204,.161],[-.046,.209,.175]],green,.009);
     return;
   }
   cut(core,[[.302,.165,.143],[.245,.159,.131],[.175,.164,.127],[.121,.177,.145],[.078,.196,.148],[-.023,.208,.16],[-.101,.211,.165],[-.201,.22,.179]],green);
@@ -213,6 +217,7 @@ export function person(parent,x,z,angle,opt){
     cut(knee,[[-.331,.062,.063],[-.363,.061,.064]],shade(pants,18));
     const foot=group(knee,0,-.396,0,.07*s,true);
     trainers(foot,player?'#287554':'#805031');
+    hip.rotation.order='ZXY';
     legs.push({hip,knee,foot,s});
     const arm=group(core,s*shoulders,.428,0,0,true);
     cut(arm,[[.048,.007,.006],[.042,.041,.042],[.021,.061,.07],[-.02,.065,.078],[-.123,.059,.068],[-.209,.053,.064],[-.245,.054,.063],[-.271,.052,.057],[-.293,.054,.054]],shirt,.029);
@@ -222,13 +227,22 @@ export function person(parent,x,z,angle,opt){
     cut(elbow,[[-.058,.063,.063],[-.092,.061,.06],[-.091,.039,.039]],shade(shirt,-18));
     cut(elbow,[[-.076,.049,.052],[-.112,.048,.05],[-.165,.039,.042],[-.232,.028,.032],[-.263,.028,.033],[-.285,.021,.029]],skin,.003,16);
     if(s===1)tube(elbow,0,-.22,0,.036,.034,.02,player?'#a0582c':'#51362b',16);
-    const grip=!!opt.basket&&s===-1;
+    const grip=(!!opt.basket||(player&&employee))&&s===-1;
     const wrist=group(elbow,0,-.265,0,0,true);
-    shape(wrist,asset('hand',s,grip),0,0,0,1,1,1,tone);
-    arms.push({arm,elbow,wrist,s,grip});
+    const switchHand=employee&&player&&grip;
+    const fist=switchHand?group(wrist,0,0,0,0,true):wrist;
+    shape(fist,asset('hand',s,grip),0,0,0,1,1,1,tone);
+    let palm;
+    if(switchHand){
+      palm=group(wrist,0,0,0,0,true);
+      shape(palm,asset('hand',s,false),0,0,0,1,1,1,tone);
+      palm.visible=false;
+    }
+    arms.push({arm,elbow,wrist,s,grip,fist,palm});
   }
+  let board;
   if(player&&employee){
-    const board=group(arms[0].wrist,-.025,-.155,0,0,true);
+    board=group(arms[0].wrist,-.025,-.155,0,0,true);
     board.rotation.z=-.12;
     box(board,0,0,0,.027,.273,.196,'#6e3921',.009);
     box(board,-.015,0,0,.008,.247,.174,cream);
@@ -240,63 +254,102 @@ export function person(parent,x,z,angle,opt){
     const badge=group(core,0,.354,-.13);
     for(const s of [-1,1])ball(badge,s*.013,0,0,.012,.024,.005,'#ffc96b',9,0,0,-s*.66);
   }
-  return {body,pivot,core,head,legs,arms,eyes,employee,player};
+  return {body,pivot,core,head,legs,arms,eyes,employee,player,board};
 }
 
-// Two-link leg IK. During stance the shoe travels back at walking speed.
-// The return stroke clears the floor, then rolls down on the heel.
-function stride(leg,phase,amount,run,pelvis){
+// Stance, toe-off, swing and heel strike. Resolve each target in pelvis
+// space before solving the leg so a rotating hip does not drag the shoe.
+const sole=new Quaternion(),angles=new Euler();
+const sat=x=>Math.max(0,Math.min(1,x));
+const smooth=x=>x*x*(3-2*x);
+function stride(leg,phase,amount,run,pivot){
   const {hip,knee,foot,s}=leg;
   const u=(phase/tau+(s===1?0:.5))%1;
-  const contact=.5-.145*run;
+  const length=strideMetres(amount,run);
+  // Shorten support time at speed instead of truncating the planted path.
+  const contact=Math.min(.555,.756/length);
   const planted=u<contact;
   const t=planted?u/contact:(u-contact)/(1-contact);
+  const push=smooth(sat((t-.69)/.31)),heel=smooth(sat(t*5));
   const lift=planted?0:Math.sin(t*PI);
-  const strideLength=.68+.69*amount+.54*run;
-  const travel=planted?1-2*t:-Math.cos(PI*t);
-  const forward=amount*travel*strideLength*contact*.5;
   const roll=amount*(planted
-    ?.23*Math.max(0,(t-.78)/.22)-.09*Math.max(0,1-t*5)
-    :.07+.16*Math.cos(PI*t)+(.25+.39*run)*Math.sin(t*tau)*lift);
-  const toe=roll>0?.186:.063;
-  const y=.084+toe*Math.abs(Math.sin(roll))+lift**2*(.085+.114*run)*amount;
-  const down=pelvis-y;
+    ?(.35+.18*run)*push-.14*(1-heel)
+    :(.35+.18*run)-(.49+.18*run)*smooth(t)+(.25+.34*run)*Math.sin(t*tau)*lift);
+  const support=roll>0?.198:-.067;
+  const y=.085*Math.cos(roll)+support*Math.sin(roll)+lift*lift*(.078+.085*run)*amount;
+  // Keep the same point of the sole on the ground while the ankle rolls.
+  const reach=length*contact*.5;
+  const sweep=planted?1-2*t:-1+2*smooth(t)-.22*Math.sin(t*tau);
+  const z=s*.038*(1-amount)+amount*reach*sweep+support*(1-Math.cos(roll))+.082*Math.sin(roll);
+  const x=s*(.123-.041*amount+.016*lift)-pivot.position.x;
+  const co=Math.cos(pivot.rotation.y),si=Math.sin(pivot.rotation.y);
+  const side=x*co-z*si-hip.position.x;
+  const forward=z*co+x*si;
+  const dy=pivot.position.y-y,down=Math.hypot(dy,side);
   const a=.406,b=.396;
-  const bend=Math.acos(Math.max(-1,Math.min(.999,(down*down+forward*forward-a*a-b*b)/(2*a*b))));
+  const bend=Math.acos(Math.max(-1,Math.min(.99998,(down*down+forward*forward-a*a-b*b)/(2*a*b))));
   hip.rotation.x=-Math.atan2(forward,down)-Math.atan2(b*Math.sin(bend),a+b*Math.cos(bend));
-  hip.rotation.z=s*(.032-.024*amount);
+  hip.rotation.z=Math.atan2(side,dy);
   knee.rotation.x=bend;
-  foot.rotation.x=roll-hip.rotation.x-bend;
+  sole.setFromEuler(angles.set(roll,s*(.113-.07*amount),0,'YXZ'));
+  foot.quaternion.copy(knee.quaternion).premultiply(hip.quaternion).premultiply(pivot.quaternion).invert().multiply(sole);
 }
 
-export function articulate(a,t,phase,amount,seed=0,run=0,lean=0){
-  const k=Math.cos(phase),idle=Math.sin(t*1.73+seed);
-  const hips=.883+.0018*idle-amount*(.012+.066*k*k+.012*run);
-  a.pivot.position.set(-.026*Math.sin(phase)*amount,hips,0);
-  a.pivot.rotation.y=k*(.066+.023*run)*amount;
-  a.core.rotation.y=-(.164+.069*run)*k*amount+.018*idle;
-  a.core.rotation.x=(.045+.133*run)*amount-.012*idle;
-  a.core.rotation.z=.032*amount*Math.sin(phase)-.19*lean;
-  a.head.rotation.set(.027+.021*Math.sin(t*1.43+seed)-.093*run,
-    Math.sin(t*.74+seed)*.13+.091*k*amount+.34*lean,.024*idle+.08*lean);
+// Work the till without waving through the monitor. A brief downward glance
+// precedes the reach, then the employee looks up at the customer again.
+function serve(a,t,seed,blend){
+  const mix=(start,end)=>start+blend*(end-start);
+  const cycle=(t+seed)%6.8;
+  const reach=smooth(sat((cycle-.42)*2.2))*smooth(sat((2.82-cycle)*1.85));
+  const glance=smooth(sat((cycle-.13)*2.2))*smooth(sat((3.08-cycle)*1.7));
+  const tap=reach*(.5+.5*Math.sin(10*t));
+  a.core.rotation.x+=blend*.056*reach;
+  a.core.rotation.y-=blend*.145*reach;
+  a.head.rotation.x+=blend*.272*glance;
+  a.head.rotation.y-=blend*.36*glance;
+  for(const {arm,elbow,wrist,s} of a.arms){
+    const use=s<0?reach:0;
+    arm.rotation.x=mix(arm.rotation.x,-.36-.2*use+.034*Math.sin(t*1.9+s));
+    arm.rotation.z=mix(arm.rotation.z,s*(.175+.117*use));
+    elbow.rotation.x=mix(elbow.rotation.x,-1.046-.147*use+.071*(s<0?tap:0));
+    const r=wrist.rotation;
+    r.set(mix(r.x,-.19+.492*use),mix(r.y,s*use*1.27),mix(r.z,s*.26));
+  }
+}
+
+export function articulate(a,t,phase,amount,seed=0,run=0,lean=0,serving=false,brake=0){
+  const k=Math.cos(phase),swing=Math.sin(phase),idle=Math.sin(t*1.73+seed);
+  const weight=Math.sin(t*.83+seed);
+  const step=Math.cos(phase+.37*run);
+  const hips=.88+.0018*idle-amount*(.012+.069*step*step+.008*run);
+  a.pivot.position.set((.031-.012*run)*swing*amount+.017*weight*(1-amount),hips,0);
+  a.pivot.rotation.y=-k*(.092+.045*run)*amount-.03*weight*(1-amount);
+  a.core.rotation.y=(.203+.107*run)*Math.cos(phase-.16)*amount+.024*idle;
+  a.core.rotation.x=(.052+.16*run)*amount-.009*idle-.056*brake;
+  a.core.rotation.z=-.046*amount*swing-.21*lean+.021*weight*(1-amount);
+  a.head.rotation.set(.044+.021*Math.sin(t*1.43+seed)-.145*run+.022*amount*Math.sin(2*phase),
+    Math.sin(t*.74+seed)*(.129-.093*amount)-.093*k*amount+.49*lean,.024*idle+.105*lean);
   if(a.head.tail){
-    a.head.tail.rotation.x=.04+amount*(.14+.15*run+.13*Math.sin(2*phase-.48));
+    a.head.tail.rotation.x=.04+amount*(.14+.18*run+.13*Math.sin(2*phase-.48))-.16*brake;
     a.head.tail.rotation.z=.031*idle+.174*Math.sin(phase-.9)*amount+.33*lean;
   }
   const blink=(t+seed*3.3)%4.31;
-  for(const eye of a.eyes)eye.scale.y=.7+.3*Math.min(1,Math.abs(blink-.1)*13);
-  for(const leg of a.legs)stride(leg,phase,amount,run,hips);
-  for(const {arm,elbow,wrist,s,grip} of a.arms){
-    const staff=a.employee&&!a.player;
-    const wave=staff&&s===1?(1+Math.sin(t*1.64+seed))*.5:0;
-    arm.rotation.z=s*((grip?.38:.111)+.018*idle+.8*wave);
-    arm.rotation.x=(grip?-.017:.11)+(grip?.105:.416+.11*run)*s*k*amount-(staff?.23:0)-.56*wave;
-    elbow.rotation.x=-(grip?.34:.29)-.025*idle-(staff?.85:0)-.86*wave-(grip?.09:.55)*run;
-    wrist.rotation.y=s*(wave*1.9+.16);
-    wrist.rotation.z=wave*.23*Math.sin(t*6);
-    if(grip){
-      wrist.rotation.z=-arm.rotation.z+.13*lean;
-      wrist.rotation.x=-arm.rotation.x-elbow.rotation.x-a.core.rotation.x+.101*amount*Math.sin(phase-.55);
-    }
+  for(const eye of a.eyes)eye.scale.y=.13+.87*smooth(sat(Math.abs(blink-.1)*11));
+  for(const leg of a.legs)stride(leg,phase,amount,run,a.pivot);
+  if(a.board){
+    const free=serving>.15;
+    a.board.visible=!free;
+    a.arms[0].palm.visible=free;
+    a.arms[0].fist.visible=!free;
   }
+  for(const {arm,elbow,wrist,s,grip} of a.arms){
+    const arc=s*Math.cos(phase-.19)*amount;
+    arm.rotation.z=s*((grip?.393:.126)+.018*idle+.05*amount+.04*swing*s*amount);
+    arm.rotation.x=(grip?-.017:.136)+(grip?.119:.412+.17*run)*arc+.19*run;
+    elbow.rotation.x=-(grip?.34:.32)-.026*idle+(grip?.03:.12)*arc-(grip?.13:.75)*run;
+    wrist.rotation.y=s*.16;
+    wrist.rotation.z=grip?-arm.rotation.z+.13*lean:.047*arc;
+    wrist.rotation.x=grip?-arm.rotation.x-elbow.rotation.x-a.core.rotation.x+.098*amount*Math.sin(phase-.55)+.14*brake:.055*arc;
+  }
+  if(serving)serve(a,t,seed,Number(serving));
 }

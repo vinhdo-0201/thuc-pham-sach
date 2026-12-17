@@ -10,7 +10,7 @@ function prepare(cam,draws,lightweight=false) {
     if(!b.node.visible || (b.gate&&!b.gate.visible))continue;
     center.copy(b.center).applyMatrix4(b.node.matrixWorld);
     if(!frustum.planes.every(p=>p.distanceToPoint(center)>=-b.radius))continue;
-    const far=lightweight&&b.fast&&center.distanceToSquared(cam.position)>(b.radius<1?3.3:17);
+    const far=lightweight&&b.fast&&center.distanceToSquared(cam.position)>(b.gate?.character?6.25:b.pic?21:17);
     visible.push(far?b.fast:b);
   }
   return visible;
@@ -30,38 +30,94 @@ function hardware(canvas,gl) {
   }
   const program=link(`#version 300 es
   layout(location=0) in vec3 pos;
-  layout(location=1) in vec3 tint;
   layout(location=2) in vec2 uv;
-  uniform mat4 proj, sun;
-  out vec3 color, shadowPos;
+  layout(location=3) in vec4 normalType;
+  layout(location=4) in vec4 colorAO;
+  uniform mat4 proj, sun, model;
+  out vec3 shadowPos, world, normal;
+  out vec4 albedo;
   out vec2 vUv;
+  flat out int kind;
   void main(){
     gl_Position=proj*vec4(pos,1.0);
-    color=tint/255.0;
+    world=(model*vec4(pos,1.0)).xyz;
+    normal=mat3(model)*(normalType.xyz*2.0-1.0);
+    albedo=colorAO;
+    kind=int(normalType.w*255.0+0.5);
     vUv=uv;
     shadowPos=(sun*vec4(pos,1.0)).xyz*0.5+0.5;
   }`,`#version 300 es
   precision highp float;
-  in vec3 color, shadowPos;
+  in vec3 shadowPos, world, normal;
+  in vec4 albedo;
   in vec2 vUv;
-  uniform sampler2D pic;
+  flat in int kind;
+  uniform sampler2D pic, grain;
   uniform highp sampler2DShadow depth;
-  uniform vec3 light;
+  uniform vec3 light,eye;
   uniform float strength;
+  uniform bool night,detail;
   out vec4 pixel;
+  float shade(float incidence){
+    if(strength==0.0||any(lessThan(shadowPos,vec3(0.001)))||any(greaterThan(shadowPos,vec3(0.999))))return 0.0;
+    vec3 a=shadowPos-vec3(0.0,0.0,0.00033+0.00053*(1.0-incidence));
+    vec2 d=0.76/vec2(textureSize(depth,0));
+    float lit=texture(depth,a+vec3(d,0.0))+texture(depth,a-vec3(d,0.0));
+    d.x=-d.x;
+    lit+=texture(depth,a+vec3(d,0.0))+texture(depth,a-vec3(d,0.0));
+    return (1.0-0.25*lit)*strength;
+  }
   void main(){
-    vec4 t=texture(pic,vUv);
-    if(t.a<0.002)discard;
-    float shadow=0.0;
-    if(strength>0.0&&all(greaterThan(shadowPos,vec3(0.001)))&&all(lessThan(shadowPos,vec3(0.999)))){
-      vec3 a=shadowPos-vec3(0.0,0.0,0.00064);
-      vec2 d=0.62/vec2(textureSize(depth,0));
-      float lit=texture(depth,a+vec3(d,0.0))+texture(depth,a-vec3(d,0.0));
-      d.x=-d.x;
-      lit+=texture(depth,a+vec3(d,0.0))+texture(depth,a-vec3(d,0.0));
-      shadow=(1.0-0.25*lit)*strength;
+    vec4 texel=texture(pic,vUv);
+    if(texel.a<0.002)discard;
+    vec3 base=texel.rgb*albedo.rgb;
+    if(kind==0){pixel=vec4(base*light,texel.a);return;}
+    vec3 n=normalize(normal+vec3(0.00001));
+    vec3 v=normalize(eye-world);
+    vec3 sunDir=normalize(vec3(-13.,21.,7.5));
+    float diffuse=max(0.,dot(n,sunDir));
+    float occlusion=shade(diffuse);
+    float distanceToEye=length(eye-world);
+    float fresnel=pow(1.-clamp(dot(n,v),0.,1.),3.);
+    bool skin=kind==5, fruit=kind==3, stone=kind==4,metal=kind==6;
+    // Large cool skylight and warm reflected light from the floor.
+    vec3 irradiance=mix(vec3(.54,.44,.39),vec3(.84,.89,.99),n.y*.5+.5);
+    irradiance+=vec3(.095,.08,.053)*max(0.,dot(n,vec3(.72,.24,.66)));
+    irradiance+=vec3(.41,.365,.276)*diffuse*(1.-occlusion);
+    irradiance*=1.-occlusion*vec3(.153,.121,.077);
+    float rough=metal?.23:fruit?.35:stone?.48:kind==1?.86:skin?.62:.58;
+    float micro=0.;
+    if(detail&&kind!=8){
+      vec2 coord=stone?world.xz:vUv+(world.xy+world.zy*.72)*.16;
+      vec2 noise=texture(grain,coord*(stone?1.65:3.6)).rg-.5;
+      micro=noise.x*(fruit?.16:stone?.043:.067);
+      rough+=noise.y*.14;
+      base*=1.+micro;
     }
-    pixel=vec4(t.rgb*color*light*(1.0-shadow*vec3(1.0,0.86,0.56)),t.a);
+    vec3 specLight=sunDir;
+    if(night){
+      // Pools of light beneath the two rows of brass pendant lamps.
+      float x=abs(world.x)<4.85?2.55:7.15;
+      float z=world.z< -3.1?-5.5:world.z<3.05?-.7:world.z<9.05?6.8:11.3;
+      vec3 l=vec3(sign(world.x+.001)*x,4.2,z)-world;
+      specLight=normalize(l);
+      float pool=1./(1.+.175*dot(l.xz,l.xz));
+      irradiance=irradiance*light*.76+vec3(.67,.466,.228)*pool*(.52+.48*max(0.,dot(n,specLight)));
+    }
+    // Softbox reflection plus a sharper highlight for waxy skin and brass.
+    float hl=max(0.,dot(n,normalize(specLight+v)));
+    float spec=pow(hl,exp2(8.-6.*rough))*(1.-rough)*(metal?.78:fruit?.36:.19);
+    float edge=fresnel*(metal?.37:stone?.115:skin?.066:.088);
+    vec3 lit=base*irradiance*albedo.a;
+    lit+=vec3(1.,.9,.73)*spec*(1.-occlusion)+edge*vec3(.82,.91,1.)*(.62+.38*n.y);
+    if(skin)lit+=vec3(.076,.042,.029)*(1.-diffuse);
+    if(stone&&!night)lit*=.84;
+    // Compress sunlit stone and cream canvas instead of clipping to white.
+    vec3 shoulder=max(lit-.81,vec3(0.));
+    lit=min(lit,vec3(.81))+.19*(1.-exp(-shoulder*5.26));
+    vec3 haze=night?vec3(.18,.27,.43):vec3(.82,.89,.92);
+    lit=mix(lit,haze,smoothstep(9.,36.,distanceToEye)*(kind==8?.82:.41));
+    pixel=vec4(lit,texel.a);
   }`);
   const caster=link(`#version 300 es
   layout(location=0) in vec3 pos;
@@ -90,6 +146,18 @@ function hardware(canvas,gl) {
   const uniform=k=>gl.getUniformLocation(program,k);
   const proj=uniform('proj'),light=uniform('light'),shadowMat=uniform('sun'),weight=uniform('strength');
   const toSun=gl.getUniformLocation(caster,'toSun');
+  const model=uniform('model'),eye=uniform('eye'),nightMode=uniform('night'),detail=uniform('detail');
+  const noise=gl.createTexture();
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,noise);
+  const values=new Uint8Array(256*256*2);
+  let seed=147;
+  for(let j=0;j<values.length;j++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    values[j]=seed>>>24;
+  }
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,256,256,0,gl.RG,gl.UNSIGNED_BYTE,values);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.uniform1i(uniform('grain'),2);gl.activeTexture(gl.TEXTURE0);
   const texes=new Map();
   function texture(pic){
     if(texes.has(pic))return texes.get(pic);
@@ -111,7 +179,9 @@ function hardware(canvas,gl) {
       if(!buffers.has(b)){
         const vao=gl.createVertexArray();gl.bindVertexArray(vao);
         gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,b.data,gl.STATIC_DRAW);
-        for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?2:3,gl.FLOAT,false,32,i*12);}
+        for(const i of [0,2]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?2:3,gl.FLOAT,false,32,i*12);}
+        gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,b.surface,gl.STATIC_DRAW);
+        for(const i of [3,4]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.UNSIGNED_BYTE,true,8,(i-3)*4)}
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,b.idx,gl.STATIC_DRAW);
         buffers.set(b,vao);
       }
@@ -121,14 +191,14 @@ function hardware(canvas,gl) {
   return {gpu:true,invalidate(pic){
     const tex=texes.get(pic);if(tex)gl.deleteTexture(tex);texes.delete(pic);
   },draw(cam,draws,night,quality='auto',moving=false){
-    const fast=quality==='low'||(moving&&quality==='auto'&&canvas.width*canvas.height<1280000);
+    const fast=quality==='low'||(moving&&quality==='auto');
     const sunOn=shadows&&!night&&quality!=='low';
     if(sunOn){
       gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.useProgram(caster);
       gl.viewport(0,0,shadowSize,shadowSize);
       gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.7,1.2);
       for(const full of draws){
-        const b=full.fast||full;
+        const b=full.gate?.character&&!fast?full:full.fast||full;
         if(!b.gate||!b.gate.visible||!b.node.visible||b.gate.noShadow)continue;
         bind(b);gl.uniformMatrix4fv(toSun,false,mvp.multiplyMatrices(sunClip,b.node.matrixWorld).elements);
         send(b);
@@ -136,11 +206,15 @@ function hardware(canvas,gl) {
       gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     }
     gl.useProgram(program);
+    gl.uniform1i(nightMode,night?1:0);
+    gl.uniform1i(detail,quality==='low'?0:1);
+    gl.uniform3f(eye,cam.position.x,cam.position.y,cam.position.z);
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     for(const b of prepare(cam,draws,fast)){
       bind(b);gl.bindTexture(gl.TEXTURE_2D,texture(b.pic));
-      gl.uniform1f(weight,sunOn?(b.node.floor?.235:b.gate?.158:0):0);
+      gl.uniform1f(weight,sunOn?(b.node.floor?.83:b.gate?.character?.54:b.gate?.75:0):0);
+      gl.uniformMatrix4fv(model,false,b.node.matrixWorld.elements);
       gl.uniformMatrix4fv(shadowMat,false,mvp.multiplyMatrices(sunClip,b.node.matrixWorld).elements);
       gl.uniform3fv(light,night?b.dark:[1,1,1]);
       gl.uniformMatrix4fv(proj,false,mvp.multiplyMatrices(clip,b.node.matrixWorld).elements);

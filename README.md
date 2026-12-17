@@ -25,6 +25,12 @@ Gian hàng có các nhóm rau củ, trái cây, thịt tươi, hải sản, th�
 - Đặt hàng, nhập thông tin nhận hàng, thanh toán COD hoặc bằng ví cửa hàng.
 - Theo dõi trạng thái đơn, xem số dư và lịch sử giao dịch ví.
 
+### [Dạo chợ 3D](https://vinhdo-0201.github.io/thuc-pham-sach/cho-3d/)
+
+Chọn **Người bán** rồi chạm quầy thanh toán, chọn **Vào quầy** hoặc chọn **Thanh toán** trên bản đồ. Nhân vật đi vòng qua lối bên hông và đứng sau máy tính tiền. Chọn **Xử lý đơn** hoặc nhấn E để xem đơn thử, sau đó chọn **Rời quầy** để trở lại lối mua hàng.
+
+Chợ 3D lưu giỏ hàng, tồn kho và đơn thử trong phiên của tab hiện tại. Các thao tác này không gửi đơn hoặc thay đổi kho thật. Trong phần chất lượng hình ảnh, chọn **Sắc nét** để giữ độ chi tiết khi di chuyển, hoặc **Tự động** để điều chỉnh theo tốc độ thiết bị.
+
 ### Quản trị và nhân viên
 
 - Quản trị viên chọn và sắp xếp tối đa 6 sản phẩm nổi bật ở đầu danh mục, đặt thời gian hiển thị thông báo theo giờ Việt Nam.
@@ -69,7 +75,7 @@ Lần chạy đầu tiên khởi tạo hai kho và dữ liệu mẫu. Muốn s�
 Kiểm thử các chức năng nghiệp vụ:
 
 ```bash
-node --test test/business.test.mjs
+node --test test/business.test.mjs test/tour.test.mjs
 ```
 
 Đổi cổng bằng biến môi trường `PORT`. Có thể đặt thư mục lưu cơ sở dữ liệu thông qua `KHO_THUC_PHAM_DATA`.

@@ -300,3 +300,33 @@ body.tour-expanded #viewport{height:100vh;height:100dvh}
 @media(max-width:535px) and (max-height:480px) and (orientation:landscape){
   .tour-expanded .role-switch{top:54px}
 }
+
+/* Keep the checkout controls in reach, including in the embedded tour. */
+#station{
+  position:absolute;left:17px;top:79px;display:flex;align-items:center;gap:8px;
+  font-size:.9rem;font-weight:650;border-radius:11px;padding:11px 15px;
+  color:#fff9e7;background:#14583f;border:1px solid #ffefbc94;box-shadow:0 4px 14px #151b1836;
+}
+#station[aria-pressed=true]{background:#fff4dd;color:#65311e;border-color:#d9be95}
+#station:hover{filter:brightness(1.1)}
+.at-register #tour-orders{background:#ffda91;color:#472c0f}
+.at-register #joystick{opacity:.55}
+@media(min-width:961px){
+  #tour:has(.at-register) #tour-dialog.panel-orders[open]{
+    margin:auto max(4vw,calc((100vw - 1460px)/2)) auto auto;width:min(39vw,455px);
+  }
+  #tour:has(.at-register) #tour-dialog.panel-orders::backdrop{background:#12180f14;backdrop-filter:none}
+}
+@media(max-width:760px){
+  #station{top:66px;left:10px;font-size:.8rem;padding:9px 12px;min-height:39px}
+}
+@media(max-width:620px){
+  #station{top:64px;left:auto;right:10px;min-height:46px}
+}
+@media(max-width:400px){
+  #station{padding:8px 10px}
+  #station svg{display:none}
+}
+@media(max-width:355px){
+  #station{top:120px;left:10px;right:auto;min-height:37px}
+}
