@@ -1,27 +1,26 @@
 // Separate shopping lists, baskets and a FIFO queue. Sales use the tab's practice store.
-import {booths,checkout,visitors,slide,open,frontZ,bounds} from './plan3.js?v=20261223-visual1';
-import {steer,queuePoint,clearance} from './navigation3.js?v=20261223-visual1';
-import {createWalker,angleDelta} from './motion3.js?v=20261223-visual1';
-import {pickupSpot} from './shelf3.js?v=20261223-visual1';
-import {take,till,paymentStart,registerState} from './timing3.js?v=20261223-visual1';
-import {seeded} from './mesh3.js?v=20261223-visual1';
+import {booths,checkout,visitors,slide,open,frontZ,bounds} from './plan3.js?v=20261223-cast1';
+import {steer,queuePoint,clearance} from './navigation3.js?v=20261223-cast1';
+import {createWalker,angleDelta} from './motion3.js?v=20261223-cast1';
+import {pickupSpot} from './shelf3.js?v=20261223-cast1';
+import {take,till,paymentStart,registerState} from './timing3.js?v=20261223-cast1';
+import {seeded} from './mesh3.js?v=20261223-cast1';
 const pi=Math.PI, distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const shelves=booths.filter(b=>b.category);
 const entrance={x:-.79,z:13.13},outward={x:.8,z:13.18};
-const destinations=['veg','fruit','meat','grain'];
 export function createCrowd(store,onChange=()=>{}){
-  const rand=seeded(),queue=[];
-  const customers=visitors.map(([x,z,face],i)=>{
-    const walker=createWalker(1.17+rand()*.45);
-    if(i===3){x=-.79;z=18.6;face=pi}
+  const rand=seeded(),extraPace=seeded(),queue=[];
+  const customers=visitors.map(([x,z,face,firstShelf],i)=>{
+    // Additional walkers must not consume the first shopping list's seed.
+    const walker=createWalker(1.17+(i<4?rand():extraPace())*.45);
     Object.assign(walker.p,{x,z,face});
-    return {id:i,visible:true,visit:0,walker,x,z,face,stage:'arrive',clock:0,phase:0,anim:0,turn:0,
+    return {id:i,firstShelf,visible:true,visit:0,walker,x,z,face,stage:'arrive',clock:0,phase:0,anim:0,turn:0,
       items:[],packs:[],route:[],pace:1,last:false,delay:0};
   });
   const bins=new Map(shelves.map(b=>[b,store.products.filter(p=>p.category===b.category)]));
   const choices=(b,locked)=>bins.get(b).filter(p=>p.available>p.qty&&!locked?.has(p.sku));
   function go(c,stage,point){
-    c.stage=stage;c.clock=0;c.goal=point;
+    c.stage=stage;c.clock=0;c.goal=point;c.blocked=0;
     if(!c.walker.go(point))c.stage='retry';
   }
   function next(c,locked){
@@ -45,8 +44,8 @@ export function createCrowd(store,onChange=()=>{}){
     }else go(c,'exit',outward);
   }
   function start(c,locked){
-    c.items=[];c.packs=[];c.hand=null;c.chosen=false;
-    const home=shelves.find(b=>b.id===destinations[c.id]);
+    c.items=[];c.packs=[];c.hand=null;c.chosen=false;c.lane=0;
+    const home=shelves.find(b=>b.id===c.firstShelf);
     const candidates=shelves.filter(b=>choices(b,locked).length);
     c.route=[];
     for(let i=0,len=1+Math.floor(rand()*3);i<len&&candidates.length;i++){
@@ -87,7 +86,9 @@ export function createCrowd(store,onChange=()=>{}){
       store.drop(c);c.items=[];c.packs=[];c.hand=null;onChange();
       return go(c,'exit',outward);
     }
+    // Leave the side lane free until the previous buyer has cleared the till.
     if(c.stage==='queue'&&c.index!==queue.indexOf(c)){
+      if(customers.some(v=>v.stage==='depart'&&Math.abs(v.x)<1.08))return;
       c.index=queue.indexOf(c);go(c,'queue',queuePoint(c.index));
     }
     if(w.walkingTo){
@@ -95,6 +96,12 @@ export function createCrowd(store,onChange=()=>{}){
       c.face=w.p.face;c.turn=w.p.turn;
       return;
     }
+    // The guide may already be at the door while the shopper waits behind
+    // someone else. Never advance to a new target through a wall or a queue.
+    if(c.stage==='shop'&&distance(c,c.goal)>.35)return;
+    if(c.stage==='depart'&&Math.abs(c.x)<1.08)return;
+    if(c.stage==='enter'&&c.z>frontZ-.48)return;
+    if(c.stage==='exit'&&(c.z<outward.z-1.1||Math.abs(c.x)>1.65))return;
     const aim=c.stage==='align'?c.shelf.angle+pi:c.stage==='queue'?pi:null;
     if(aim!==null){
       w.face(aim,dt);c.face=w.p.face;c.turn=w.p.turn;
@@ -146,7 +153,8 @@ export function createCrowd(store,onChange=()=>{}){
           const receipt=store.pay(c);
           queue.shift();
           if(receipt)onChange('sale',receipt);
-          go(c,'depart',checkout.spot(1.34,1.92));
+          c.lane=player&&player.x>.32&&player.x<2&&player.z<-.9&&player.z>-4.3?-1:1;
+          go(c,'depart',checkout.spot(c.lane*1.34,1.92));
         }
         break;
       }

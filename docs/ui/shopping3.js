@@ -1,12 +1,12 @@
 // All animation targets below are world positions in metres. Products use the
 // exact baked surfaces from the shelf, including their individual colour, UVs
 // and orientation. No new meshes or texture uploads when a visit starts.
-import {sockets} from './characterSystem3.js?v=20261223-visual1';
+import {sockets} from './characterSystem3.js?v=20261223-cast1';
 import {Vector3,Quaternion} from './lib/three.core.min.js';
-import {group,box,tube,hoop,half} from './mesh3.js?v=20261223-visual1';
-import {smooth} from './life3.js?v=20261223-visual1';
-import {checkout} from './plan3.js?v=20261223-visual1';
-import {take,till,tillTime,registerState} from './timing3.js?v=20261223-visual1';
+import {group,box,tube,hoop,half} from './mesh3.js?v=20261223-cast1';
+import {smooth} from './life3.js?v=20261223-cast1';
+import {checkout} from './plan3.js?v=20261223-cast1';
+import {take,till,tillTime,registerState} from './timing3.js?v=20261223-cast1';
 
 const gripOffset=-sockets.basketHandle[0];
 const V=(x=0,y=0,z=0)=>new Vector3(x,y,z);
@@ -25,7 +25,8 @@ export function outfitCart(a,id){
   a.handle=group(a.arms[0].wrist,...sockets.basket,0,true);
   const carrier=group(a.body,0,0,0,0,true);
   carrier.finish='paint';
-  const tint=['#176655','#266677','#a65334','#225e4e'][id];
+  const palette=['#176655','#266677','#a65334','#225e4e','#245877','#774756'];
+  const tint=palette[id%palette.length];
   const cream='#f9deb0',dark='#193d37';
   // Slotted basket with a hollow interior. Offset grip leaves a free loading
   // path on the open side and keeps the contents visible through the slats.

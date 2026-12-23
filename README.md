@@ -27,7 +27,7 @@ Gian hàng có các nhóm rau củ, trái cây, thịt tươi, hải sản, th�
 
 ### [Dạo chợ 3D](https://vinhdo-0201.github.io/thuc-pham-sach/cho-3d/)
 
-Chọn **Vào siêu thị** để đi qua cửa kính tự động. Nhấn **V** để nhìn từ trên cao và chọn điểm đến, hoặc nhấn **M** để mở danh sách các quầy. Khách tự đi mua sắm, lấy hàng, xếp hàng ở máy tính tiền và mang túi ra cửa trước. Khi chạm dải gạch vàng ở mép đường, khách tự động biến mất. Khách mới đi vào từ làn bên kia. Người chơi dừng tại mép đường ở cả hai vai và có thể đi ngược vào.
+Chọn **Vào siêu thị** để đi qua cửa kính tự động. Nhấn **V** để nhìn từ trên cao và chọn điểm đến, hoặc nhấn **M** để mở danh sách các quầy. Chín khách tự đi mua sắm, lấy hàng, xếp hàng ở máy tính tiền và mang túi ra cửa trước. Khi chạm dải gạch vàng ở mép đường, khách tự động biến mất. Khách mới đi vào từ làn bên kia. Người chơi dừng tại mép đường ở cả hai vai và có thể đi ngược vào.
 
 - **Theo dõi khách** hoặc phím **K** đưa máy quay đến cạnh một khách đang mua sắm. Xem khách với tay lấy từng món trên kệ, xem hàng và bỏ vào giỏ. Ở quầy tính tiền, khách đặt từng món lên băng chuyền, thu ngân quét mã và đóng túi. Màn hình ghi số món đã quét và tổng tiền. Khách chạm thẻ rồi xách túi đi ra.
 - Bấm **0,5×** để xem chậm, **Khách tiếp theo** để đổi người hoặc **Esc** để về nhân vật của mình. Chế độ xem chậm áp dụng cho cả mô phỏng. Vị trí của người chơi được giữ nguyên.
@@ -47,7 +47,7 @@ Dùng WASD để đi, giữ Shift để chạy, kéo để xoay góc nhìn và n
 - **Cao** ưu tiên độ nét và bóng mềm khi máy hỗ trợ WebGL 2. Mức này cần nhiều bộ nhớ đồ họa hơn.
 - **Mượt** giảm số điểm ảnh và tắt bóng đổ theo hướng nắng, vẫn giữ bóng tiếp xúc dưới chân.
 
-Khách và thu ngân hỗ trợ [GLB có khung xương, animation và vật liệu PBR](public/ui/models/README.md). Khi chưa có GLB tương thích hoặc máy đang dùng CPU, nhân vật dùng khớp và chuyển động tính tại chỗ trong `public/ui/people3.js` và `public/ui/life3.js`. Hình học khuôn mặt và bàn tay có nguồn gốc MakeHuman, xem [ghi công và giấy phép](public/ui/lib/HUMAN-CREDITS.txt). Chạy `node --test test/*.test.mjs` để kiểm tra và `node local/build-pages.mjs` để tạo lại thư mục `docs/`.
+Bản WebGL 2 dùng [ba GLB MakeHuman có khung xương và vật liệu PBR](public/ui/models/README.md) cho 5 khách nữ, 4 khách nam và 1 thu ngân. Mỗi khách có giỏ và lượt thanh toán riêng. Tổng dung lượng của ba tệp khoảng 9,44 MiB. Khi chưa có GLB tương thích hoặc máy đang dùng CPU, nhân vật dùng khớp và chuyển động tính tại chỗ trong `public/ui/people3.js` và `public/ui/life3.js`. Hình học khuôn mặt và bàn tay có nguồn gốc MakeHuman, xem [ghi công và giấy phép](public/ui/lib/HUMAN-CREDITS.txt). Chạy `node --test test/*.test.mjs` để kiểm tra và `node local/build-pages.mjs` để tạo lại thư mục `docs/`.
 
 ### Quản trị và nhân viên
 

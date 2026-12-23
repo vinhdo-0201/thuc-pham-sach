@@ -28,7 +28,7 @@ test('Khách khuất tại ranh giới sau khi ra cửa, lượt mới vào từ
       }
     }
   }
-  assert.equal(entered.size,4);assert.ok(s.sales>4);
+  assert.equal(entered.size,crowd.customers.length);assert.ok(s.sales>4);
   crowd.dispose();
 });
 test('Cả hai vai người chơi dừng ở mép đường và đi lại được',()=>{
@@ -168,7 +168,7 @@ test('Người chơi đứng chắn điểm ra vẫn không làm khách kẹt ho
   for(const fps of [6,30,60]){
     const s=createPractice(),crowd=createCrowd(s);
     const seen=new Set();
-    for(let i=0;i<fps*150&&seen.size<4;i++){
+    for(let i=0;i<fps*150&&seen.size<crowd.customers.length;i++){
       const exiting=crowd.customers.find(a=>a.stage==='outside');
       const old=crowd.customers.map(c=>({x:c.x,z:c.z,visible:c.visible}));
       crowd.step(1/fps,exiting?.goal);
@@ -181,7 +181,7 @@ test('Người chơi đứng chắn điểm ra vẫn không làm khách kẹt ho
         }
       }
     }
-    assert.equal(seen.size,4);
+    assert.equal(seen.size,crowd.customers.length);
     crowd.dispose();
   }
 });

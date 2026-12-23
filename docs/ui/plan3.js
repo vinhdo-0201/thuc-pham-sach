@@ -24,7 +24,14 @@ export const exit={id:'exit',name:'Ra cửa trước',front:street,anchor:entry.
 export const dock={id:'dock',name:'Xe giao hàng',front:unloading,anchor:{x:0,z:-12.45},angle:0};
 export const destinations=[...booths,entry,exit,dock];
 export const plants=[[-8.8,-5.65],[8.8,-5.65],[-5.57,-7.4],[5.57,-7.4],[-6.96,2.4],[6.96,2.4],[-8.55,9.8],[8.55,9.8],[-6.64,12.8],[6.64,12.8]];
-export const visitors=[[-3.415,4.295,2.91],[3.25,4.315,-2.91],[2.07,-1.9,-2.33],[-6.35,5.76,-.36]];
+// Entry pose and preferred first shelf for each independent shopper.
+export const visitors=[
+  [-3.415,4.295,2.91,'veg'],[3.25,4.315,-2.91,'fruit'],
+  [2.07,-1.9,-2.33,'meat'],[-.79,18.6,Math.PI,'grain'],
+  [5.11,-1.42,2.85,'fish'],[-3.19,9.77,-.23,'bean'],
+  [3.27,9.51,.24,'tin'],[5.68,5.48,.32,'meal'],
+  [-5.46,-1.43,-2.8,'meat']
+];
 export function local(b,x,z){
   return [(x-b.x)*b.co-(z-b.z)*b.si,(x-b.x)*b.si+(z-b.z)*b.co];
 }
@@ -143,8 +150,14 @@ export function floorTarget(target,staff=false){
   return null;
 }
 // Uniform grid search, then remove waypoints in a straight line of sight.
-export function pathTo(a,b,staff=false){
-  const clear=(p,q,pad=0)=>line(p,q,pad,staff);
+export function pathTo(a,b,staff=false,avoid=[]){
+  const clear=(p,q,pad=0)=>{
+    if(avoid.length){
+      const dx=q.x-p.x,dz=q.z-p.z,inv=1/(dx*dx+dz*dz||1);
+      for(const t of avoid)if(clipsDisk(p.x-t.x,p.z-t.z,dx,dz,inv,t.r))return false;
+    }
+    return line(p,q,pad,staff);
+  };
   if(!b)return [];
   if(!open(b.x,b.z,0,staff))return [];
   if(clear(a,b))return [b];

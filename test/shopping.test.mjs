@@ -91,10 +91,11 @@ test('Khóa mặt hàng khi khách đang với tay không sinh sản phẩm tron
 
 test('Camera theo đúng khách, bỏ qua người đã rời đi và khôi phục tốc độ',()=>{
   const c=createCrowd(createPractice()).customers;
-  c[0].visible=false;
+  for(const customer of c)customer.visible=customer.id>=1&&customer.id<=3;
   c[1].stage='queue';c[2].stage='pay';c[3].stage='outside';
   assert.equal(subject(c),c[2]);
   assert.equal(subject(c,c[3]),c[1]);
+  c[4].visible=true;assert.equal(subject(c,c[3]),c[4]);
   const bar={firstElementChild:{children:[{},{},{}]},querySelector:()=>({setAttribute(){}})};
   const view=createWatch({classList:{toggle(){}},querySelector:()=>bar});
   view.set(c[3]);view.slow();

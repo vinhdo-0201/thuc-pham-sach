@@ -1,4 +1,4 @@
-import { backZ, line, pathTo, slide, open, checkout, register } from './plan3.js?v=20261223-visual1';
+import { backZ, line, pathTo, slide, open, checkout, register } from './plan3.js?v=20261223-cast1';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
@@ -58,10 +58,10 @@ export function createWalker(pace=3.15){
       Object.assign(p,p.z<backZ+.6?{x:0,z:backZ+.72}:checkout.front,{face:Math.PI});
     }
   }
-  function go(end){
-    const raw=pathTo(p,end,staff);
+  function go(end,avoid=[]){
+    const raw=pathTo(p,end,staff,avoid);
     if(!raw.length)return false;
-    route=roundRoute(p,raw,staff);
+    route=avoid.length?raw:roundRoute(p,raw,staff);
     remaining=route.reduce((s,q,i)=>s+distance(i?route[i-1]:p,q),0);
     cruise=Math.min(p.speed,2.7);
     return true;

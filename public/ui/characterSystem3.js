@@ -1,4 +1,4 @@
-import {AnimationMixer,Group,Vector3,Quaternion,Euler,LoopOnce,Box3} from './lib/three.core.min.js';
+import {AnimationMixer,Group,Vector3,Quaternion,Euler,LoopOnce,Box3,Frustum,Matrix4,Sphere,Color} from './lib/three.core.min.js';
 import {AssetLoader} from './assetLoader3.js';
 import {models} from './models3.js';
 import {createLighting} from './lighting3.js';
@@ -58,7 +58,7 @@ export function solveArm(chain,guide){
   hand.quaternion.copy(hand.parent.getWorldQuaternion(q()).invert())
     .multiply(guide.wrist.getWorldQuaternion(q())).multiply(correction);
 }
-export function makeRig(actor,root,clips){
+export function makeRig(actor,root,clips,ponytail){
   const bones=new Map(),blinks=[];
   let skin=false;
   root.traverse(o=>{
@@ -78,6 +78,12 @@ export function makeRig(actor,root,clips){
   root.updateMatrixWorld(true); // Clone may carry stale bind matrices until the first render.
   const box=new Box3().setFromObject(root,true),height=box.max.y-box.min.y;
   if(!(height>1.46&&height<2.06&&Math.abs(box.min.y)<.09))throw Error('Kiểm tra đơn vị mét và gốc chân');
+  // This bind pose was fitted to the store's exact stride and hand guides.
+  // Other compatible GLBs retain their own rest pose and general IK solver.
+  const hips=bone('Hips'),spine=bone(boneMap.spine);
+  const fitted=hips?.userData.marketRig===1;
+  const legs=fitted?['Right','Left'].map(side=>
+    ['UpLeg','Leg','Foot','Toe'].map(key=>bone(side+key))):null;
   const frame=new Group();
   frame.add(root);
   const mixer=new AnimationMixer(root),actions=new Map();
@@ -86,6 +92,25 @@ export function makeRig(actor,root,clips){
     if(clip.duration>0&&clip.tracks.length&&clip.validate())actions.set(name,mixer.clipAction(clip));
   }
   if(!actions.has('idle')||(!actor.employee&&!actions.has('walk')))throw Error('Thiếu idle/walk');
+  const variants=[];
+  if(fitted&&!actor.employee)root.traverse(o=>{
+    if(!o.isMesh)return;
+    if(o.name==='Glasses')o.visible=actor.glasses;
+    // Both female characters use the same skeleton and hair bind position.
+    // Borrow the tied hairstyle when available without a fourth download.
+    if(ponytail&&actor.woman&&actor.style!=='long'&&o.name==='HairCards'){
+      o.geometry=ponytail.geometry;o.material=ponytail.material;
+    }
+    const slot=o.material.name;
+    if(!['Fabric_shirt','Fabric_denim','Hair','Skin'].includes(slot))return;
+    // Clone only the tint. All actors continue to share geometry and PBR maps.
+    const material=o.material.clone();
+    if(slot==='Fabric_shirt')material.color.set(actor.shirt);
+    if(slot==='Fabric_denim')material.color.set(actor.pants).lerp(new Color(0xffffff),.42);
+    if(slot==='Hair')material.color.set(actor.locks).multiplyScalar(8).addScalar(.36);
+    if(slot==='Skin')material.color.multiply(new Color(actor.tone));
+    variants.push(material);o.material=material;
+  });
   // Restore the last animated pose before the next mixer sample so additive
   // eye, head, garment and IK corrections can never accumulate on idle bones.
   const corrected=[head,hem,...eyes,...arms.flatMap(a=>[a.upper,a.lower,a.hand])].filter(Boolean);
@@ -96,7 +121,8 @@ export function makeRig(actor,root,clips){
     actor.body.rigged=frame.visible;
     if(!frame.visible){last=undefined;return}
     const dt=Math.max(0,Math.min(.08,time-(last??time)));last=time;
-    frame.position.copy(actor.body.position);frame.position.y+=ground(frame.position.x,frame.position.z);
+    frame.position.copy(actor.body.position);
+    if(!fitted)frame.position.y+=ground(frame.position.x,frame.position.z);
     frame.quaternion.copy(actor.body.quaternion);frame.scale.copy(actor.body.scale);
     corrected.forEach((o,i)=>o.quaternion.copy(saved[i]));
     const state=motionState(c,actor.employee),moving=c?.anim>.065&&!actor.employee;
@@ -116,20 +142,47 @@ export function makeRig(actor,root,clips){
       const elapsed=name==='reach_pick'?c.clock-c.pause:name==='pay'?pay.paid:pay.progress;
       action.paused=true;
       action.time=Math.max(0,Math.min(1,elapsed/duration))*action.getClip().duration;
+    }else if(fitted&&(name==='walk'||name==='carry_bag')){
+      action.paused=true;
+      action.time=(c.phase%(2*Math.PI))/(2*Math.PI)*action.getClip().duration;
     }else action.setEffectiveTimeScale(moving?Math.max(.35,c.anim):1);
     cycle=key;
     mixer.update(dt);
     corrected.forEach((o,i)=>saved[i].copy(o.quaternion));
-    head.rotateY(actor.head.rotation.y*.64);head.rotateX(actor.head.rotation.x*.6);
+    if(fitted){
+      // Apply foot placement after animation blending. The ground offset is
+      // already present in pivot, including the ramp at the entrance.
+      hips.position.copy(actor.pivot.position);
+      hips.quaternion.copy(actor.pivot.quaternion);
+      for(const [i,leg] of actor.legs.entries()){
+        const guides=[leg.hip,leg.knee,leg.foot,leg.toe];
+        legs[i].forEach((joint,j)=>joint.quaternion.copy(guides[j].quaternion));
+      }
+      spine.scale.copy(actor.core.scale);
+      // Match the guide spine whenever a hand has a constrained prop.
+      if(!actor.employee||pay)spine.quaternion.copy(actor.core.quaternion);
+      else spine.quaternion.slerp(actor.core.quaternion,.55);
+      head.quaternion.copy(actor.head.quaternion);
+      arms.forEach((chain,i)=>chain.upper.position.copy(actor.arms[i].arm.position));
+    }else{
+      head.rotateY(actor.head.rotation.y*.64);head.rotateX(actor.head.rotation.x*.6);
+    }
     if(hem)hem.rotateZ(.045*(c?.anim||0)*Math.sin((c?.phase||0)-.6));
     eyes.forEach((eye,i)=>{if(eye)eye.quaternion.multiply(actor.eyes[i].quaternion)});
     for(const [o,i] of blinks)o.morphTargetInfluences[i]=actor.eyes[0].lid.rotation.x/.526;
     for(const [i,chain] of arms.entries()){
       if(actor.employee?!pay:i===1&&state!=='reach_pick'&&!pay)continue;
-      solveArm(chain,actor.arms[i]);
+      const guide=actor.arms[i];
+      if(fitted){
+        // The live IK has already solved the exact SKU and bag grip in
+        // shopping3.js. Transfer it in the identical local joint space.
+        chain.upper.quaternion.copy(guide.arm.quaternion);
+        chain.lower.quaternion.copy(guide.elbow.quaternion);
+        chain.hand.quaternion.copy(guide.wrist.quaternion);
+      }else solveArm(chain,guide);
     }
   },dispose(){
-    actor.body.rigged=false;mixer.stopAllAction();mixer.uncacheRoot(root);
+    actor.body.rigged=false;variants.forEach(m=>m.dispose());mixer.stopAllAction();mixer.uncacheRoot(root);
     root.traverse(o=>o.skeleton?.dispose());frame.removeFromParent();
   }};
 }
@@ -137,6 +190,7 @@ export function makeRig(actor,root,clips){
 export function characterSystem(canvas,gl,actors,maxAniso){
   if(!Object.keys(models).length)return null;
   const assets=new AssetLoader(Math.min(maxAniso,4)),rigs=[];
+  const frustum=new Frustum(),projection=new Matrix4(),bounds=new Sphere();
   let stopped=false,init,lights,failed=false;
   async function load(){
     const roster=await Promise.all(actors.map(async actor=>{
@@ -146,9 +200,12 @@ export function characterSystem(canvas,gl,actors,maxAniso){
     if(stopped||!roster.some(([,asset])=>asset))return;
     const [{clone},factory]=await Promise.all([import('./lib/SkeletonUtils.js'),createLighting(canvas,gl)]);
     if(stopped)return;
+    const clerk=roster.find(([actor])=>actor.employee)?.[1]?.scene;
+    const ponytail=clerk?.getObjectByName('Hips')?.userData.marketRig===1?
+      clerk.getObjectByName('HairCards'):null;
     for(const [actor,asset] of roster)if(asset){
       const root=clone(asset.scene);
-      try{rigs.push(makeRig(actor,root,asset.animations))}
+      try{rigs.push(makeRig(actor,root,asset.animations,ponytail))}
       catch(e){
         root.traverse(o=>o.skeleton?.dispose());
         console.warn('Giữ nhân vật dự phòng:',e.message);
@@ -169,7 +226,16 @@ export function characterSystem(canvas,gl,actors,maxAniso){
         lights=init();
         for(const rig of rigs)lights.scene.add(rig.frame);
       }
-      for(const rig of rigs)rig.update(rig.actor.renderTime,rig.actor.subject);
+      cam.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(projection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+      for(const rig of rigs){
+        const {actor,frame}=rig;
+        bounds.center.copy(actor.body.position);bounds.center.y+=.91;
+        bounds.radius=1.37*actor.body.scale.x;
+        if(!frustum.intersectsSphere(bounds)){
+          frame.visible=false;actor.body.rigged=actor.body.visible;
+        }else rig.update(actor.renderTime,actor.subject);
+      }
       lights.draw(cam,night);
     }catch(e){
       failed=true;dispose();console.warn('Khôi phục nhân vật dự phòng:',e.message);

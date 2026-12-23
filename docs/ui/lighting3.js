@@ -6,29 +6,63 @@ export const presets={
   ultra:{dpr:2,anisotropy:8,pixels:5760000,shadow:4096}
 };
 
+// Three r180 leaves its empty textures, scratch framebuffers and a PMREM
+// buffer alive when renderer.dispose() runs. This context belongs to the
+// store too, so losing the entire context would also discard all the shelves.
+// Track only the objects created through the character renderer's GL view.
+export function characterContext(gl){
+  const owned=new Map(),methods=new Map();
+  for(const type of ['Buffer','Framebuffer','Texture']){
+    const make='create'+type,drop='delete'+type;
+    methods.set(make,()=>{
+      const obj=gl[make]();
+      if(obj)owned.set(obj,drop);
+      return obj;
+    });
+    methods.set(drop,obj=>{owned.delete(obj);gl[drop](obj)});
+  }
+  const context=new Proxy(gl,{get(target,key){
+    if(methods.has(key))return methods.get(key);
+    const value=target[key];
+    if(typeof value!=='function')return value;
+    const fn=value.bind(target);
+    methods.set(key,fn);
+    return fn;
+  },set(target,key,value){
+    // Native properties such as drawingBufferColorSpace check the receiver.
+    return Reflect.set(target,key,value,target);
+  }});
+  return {context,dispose(){
+    for(const [obj,drop] of owned)gl[drop](obj);
+    owned.clear();
+  }};
+}
+
 export async function createLighting(canvas,context){
   const [T,{RoomEnvironment}]=await Promise.all([
     import('./lib/three.module.min.js'),import('./lib/RoomEnvironment.js')
   ]);
   // Schedule construction on demand in draw(), never between two raw GL calls.
   return ()=>{
-    const view=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true});
-    view.autoClear=false;
-    view.outputColorSpace=T.SRGBColorSpace;
-    view.toneMapping=T.ACESFilmicToneMapping;
-    view.toneMappingExposure=1.04;
-    const scene=new T.Scene(),room=new RoomEnvironment();
-    const pmrem=new T.PMREMGenerator(view);
-    let target;
+    const gpu=characterContext(context);
+    const scene=new T.Scene();
+    let view,room,pmrem,target;
     try{
+      view=new T.WebGLRenderer({canvas,context:gpu.context,alpha:true,antialias:true});
+      view.autoClear=false;
+      view.outputColorSpace=T.SRGBColorSpace;
+      view.toneMapping=T.ACESFilmicToneMapping;
+      view.toneMappingExposure=.89;
+      room=new RoomEnvironment();
+      pmrem=new T.PMREMGenerator(view);
       target=pmrem.fromScene(room,.026);
       scene.environment=target.texture;
-    }catch(e){view.dispose();throw e}
-    finally{pmrem.dispose();room.dispose()}
+    }catch(e){view?.dispose();gpu.dispose();throw e}
+    finally{pmrem?.dispose();room?.dispose()}
     const sky=new T.HemisphereLight(0xfff8ec,0xb89a78,1.06);
     const key=new T.DirectionalLight(0xffefd5,1.72);
     key.position.set(-13,21,7.5);
-    const fill=new T.PointLight(0xfff1dd,1.9,3.1,2);
+    const fill=new T.PointLight(0xfff1dd,1.22,3.1,2);
     fill.position.set(0,1.91,-4.16);
     const warm=new T.PointLight(0xffc284,4.1,5);
     warm.position.set(-3.9,2.6,2.5);
@@ -42,7 +76,7 @@ export async function createLighting(canvas,context){
       view.setViewport(0,0,canvas.width,canvas.height);
       view.render(scene,camera);
       view.resetState();
-    },dispose(){target.dispose();scene.clear();view.dispose()}};
+    },dispose(){target.dispose();scene.clear();view.dispose();gpu.dispose()}};
   };
 }
 

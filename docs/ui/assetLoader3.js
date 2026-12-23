@@ -1,5 +1,5 @@
 // One embedded glTF 2.0 per role. No remote buffers, external images or decoders.
-import {models} from './models3.js?v=20261223-visual1';
+import {models} from './models3.js?v=20261223-cast1';
 import {SRGBColorSpace,LinearMipmapLinearFilter} from './lib/three.core.min.js';
 
 export const roles={female:'customer-female.glb',male:'customer-male.glb',cashier:'cashier.glb'};

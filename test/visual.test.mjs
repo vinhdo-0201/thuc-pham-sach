@@ -7,7 +7,7 @@ import {Group,Bone,Vector3,Quaternion} from '../public/ui/lib/three.core.min.js'
 import {createCrowd} from '../public/ui/crowd3.js';
 import {createPractice} from '../public/ui/store3.js';
 import {queuePoint,queuePitch,clearance} from '../public/ui/navigation3.js';
-import {open,street} from '../public/ui/plan3.js';
+import {open,street,visitors} from '../public/ui/plan3.js';
 import {paymentStart,till} from '../public/ui/timing3.js';
 import {readFile} from 'node:fs/promises';
 
@@ -76,7 +76,8 @@ test('Trạng thái clip theo đúng đồng hồ giao dịch và không đổi 
 });
 
 test('Làn chờ không đi xuyên nhau, khách vẫn mua và rời quầy trong 5 phút',()=>{
-  for(let i=0;i<4;i++){
+  assert.equal(visitors.length,9);
+  for(let i=0;i<visitors.length;i++){
     const p=queuePoint(i);assert.ok(open(p.x,p.z));
     if(i)assert.ok(Math.abs(p.z-queuePoint(i-1).z-queuePitch)<1e-6);
   }

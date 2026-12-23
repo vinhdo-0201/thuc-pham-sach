@@ -637,7 +637,12 @@ export function buildMarket(products=[],photos){
     {style:'long',shirt:'#b35368',pants:'#f3d8b5',size:1,basket:true},
     {style:'short',shirt:'#6393b3',tone:'#f1e2d1',pants:'#394358',woman:false,locks:'#261d19',size:1.068},
     {style:'bun',shirt:'#df9937',tone:'#fcefe4',pants:'#91604b',size:.967,locks:'#51301d'},
-    {style:'short',shirt:'#986045',tone:'#ddc8bc',locks:'#554639',pants:'#3c514c',woman:false,size:1.04}
+    {style:'short',glasses:true,shirt:'#986045',tone:'#ddc8bc',locks:'#554639',pants:'#3c514c',woman:false,size:1.04},
+    {style:'ponytail',glasses:true,shirt:'#338678',tone:'#f7e4d9',pants:'#35445a',size:1.017,locks:'#39221e'},
+    {style:'short',shirt:'#855880',tone:'#ffede4',pants:'#303b4b',woman:false,size:1.009},
+    {style:'bun',glasses:true,shirt:'#5978af',tone:'#f5d6c2',pants:'#3e3946',size:.94,locks:'#201919'},
+    {style:'short',shirt:'#287058',tone:'#e9c6b0',pants:'#414247',woman:false,size:1.056},
+    {style:'long',shirt:'#c76b46',pants:'#f6ceb7',size:.982,locks:'#4a2517'}
   ];
   const people=visitors.map(([x,z,yaw],i)=>person(world,x,z,yaw,{...visitorsStyle[i],basket:true,walking:true}));
   people.forEach(outfitCart);

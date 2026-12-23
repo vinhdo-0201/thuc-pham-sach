@@ -1,16 +1,16 @@
-import {presets} from './lighting3.js?v=20261223-visual1';
-import {sockets} from './characterSystem3.js?v=20261223-visual1';
-import {watchView,subject,createWatch} from './watch3.js?v=20261223-visual1';
-import {registerState,till} from './timing3.js?v=20261223-visual1';
-import {createCrowd} from './crowd3.js?v=20261223-visual1';
-import {createDelivery} from './delivery3.js?v=20261223-visual1';
-import {articulate,cratePose} from './people3.js?v=20261223-visual1';
+import {presets} from './lighting3.js?v=20261223-cast1';
+import {sockets} from './characterSystem3.js?v=20261223-cast1';
+import {watchView,subject,createWatch} from './watch3.js?v=20261223-cast1';
+import {registerState,till} from './timing3.js?v=20261223-cast1';
+import {createCrowd} from './crowd3.js?v=20261223-cast1';
+import {createDelivery} from './delivery3.js?v=20261223-cast1';
+import {articulate,cratePose} from './people3.js?v=20261223-cast1';
 import {PerspectiveCamera,Vector3} from './lib/three.core.min.js';
-import {shelfProducts} from './shelf3.js?v=20261223-visual1';
-import {buildMarket} from './market3.js?v=20261223-visual1';
-import {renderer} from './render3.js?v=20261223-visual1';
-import {booths,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261223-visual1';
-import {angleDelta,createWalker,ease} from './motion3.js?v=20261223-visual1';
+import {shelfProducts} from './shelf3.js?v=20261223-cast1';
+import {buildMarket} from './market3.js?v=20261223-cast1';
+import {renderer} from './render3.js?v=20261223-cast1';
+import {booths,visitors,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261223-cast1';
+import {angleDelta,createWalker,ease} from './motion3.js?v=20261223-cast1';
 import {ico} from './kit.js?v=20261212-2';
 
 const pi=Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -62,7 +62,7 @@ export function tourView(standalone){
         ${booths.map(b=>`<rect x="-8" y="-4" width="16" height="8" rx="2" fill="${b.color}" opacity=".83"
           transform="translate(${48+4.34*b.x} ${39+3.29*b.z}) rotate(${-b.angle*180/pi})"/>`).join('')}
         <path d="M42 8h12m-12 81h12" stroke="#36a26d" stroke-width="3.5"/>
-        <g class="locator-people" fill="#d47b39" stroke="white" stroke-width=".75">${'<circle r="2.4"/>'.repeat(4)}</g>
+        <g class="locator-people" fill="#d47b39" stroke="white" stroke-width=".75">${'<circle r="2.4"/>'.repeat(visitors.length)}</g>
         <path class="locator-me" fill="#0e5a48" stroke="white" stroke-width="1.2" d="M0 6 -5 -5 0 -3 5 -5Z"/>
       </svg>
       <span><b>Cửa trước</b><small></small></span>

@@ -1,5 +1,5 @@
-import {checkout,slide} from './plan3.js?v=20261223-visual1';
-import {strideMetres} from './motion3.js?v=20261223-visual1';
+import {checkout,slide} from './plan3.js?v=20261223-cast1';
+import {strideMetres} from './motion3.js?v=20261223-cast1';
 
 export const queuePitch=1.34, clearance=1.04;
 export const queuePoint=i=>checkout.spot(.008,1.434+queuePitch*i);
@@ -9,6 +9,21 @@ const queued=c=>c.stage==='queue'||c.stage==='pay';
 // instead of letting a waiting shopper cut diagonally across another lane.
 export function steer(c,dt,player,customers){
   const p=c.walker.p,ox=c.x,oz=c.z;
+  if(!c.goal)return;
+  // When several pedestrians meet in the narrow middle aisle, replan from
+  // the actual feet, with occupied places as temporary discs. Retain the
+  // original destination, reservation and FIFO position.
+  if(c.blocked>.55){
+    const avoid=[];
+    for(const other of customers){
+      if(other===c||!other.visible)continue;
+      const r=Math.min(clearance+.04,Math.hypot(other.x-ox,other.z-oz)-.001);
+      if(Math.hypot(other.x-c.goal.x,other.z-c.goal.z)>r)avoid.push({x:other.x,z:other.z,r});
+    }
+    Object.assign(p,{x:ox,z:oz,face:c.face});
+    if(!c.walker.go(c.goal,avoid))c.walker.go(c.goal);
+    c.blocked=0;
+  }
   let dx=p.x-ox,dz=p.z-oz,pace=1;
   const speed=Math.hypot(dx,dz);
   const planted=c.stage==='browse'||c.stage==='pay';
@@ -28,11 +43,15 @@ export function steer(c,dt,player,customers){
       const push=(gap-d)*1.38/d;
       dx+=x*push;dz+=z*push;
     }
-    if(approach>.48&&d<gap+.37&&speed>.016){
+    if(c.stage!=='depart'&&approach>.48&&d<gap+.37&&speed>.016&&!(line&&Math.abs(x)<.25&&c.index>other.index)){
       // Always pass to the same relative side, even on a head-on approach.
       const slideBy=(gap+.37-d)*(line&&yieldTo ? .42 : 1.35);
       dx+=slideBy*z/d;dz-=slideBy*x/d;
     }
+  }
+  if(c.stage==='exit'&&c.z<2.7&&c.x*c.lane>.45&&customers.some(o=>queued(o)&&o.z>oz-1.2)){
+    // Just over one metre between the queue and the angled produce racks.
+    dx=c.lane*1.124-ox;
   }
   c.delay=pace<1?c.delay+dt:Math.max(0,c.delay-dt*.3);
   c.pace=speed>.57&&c.walker.walkingTo ? .12 : pace;
@@ -53,6 +72,8 @@ export function steer(c,dt,player,customers){
     c.x=ox;c.z=oz;
   }
   const travel=Math.hypot(c.x-ox,c.z-oz);
+  const waiting=!planted&&Math.hypot(c.x-c.goal.x,c.z-c.goal.z)>.06;
+  c.blocked=waiting&&(travel<dt*.19||speed>.64)?c.blocked+dt:0;
   c.anim+=(Math.min(1,travel/(dt*1.42))-c.anim)*(1-Math.exp(-19*dt));
   c.phase=(c.phase+travel*2*Math.PI/(Math.max(.25,c.anim)*strideMetres(c.anim,0)))%(2*Math.PI);
 }

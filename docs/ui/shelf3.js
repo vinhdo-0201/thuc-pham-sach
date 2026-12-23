@@ -1,8 +1,8 @@
 // An item here represents one sale unit (one tray, bag, carton, bunch, etc.).
 // Index the model by SKU, never by the order of rows in the catalogue.
-import {labelPack} from './storeEnvironment3.js?v=20261223-visual1';
+import {labelPack} from './storeEnvironment3.js?v=20261223-cast1';
 import {Box3,Vector3} from './lib/three.core.min.js';
-import {ball,box,group,hoop,tube,half,shade,tau} from './mesh3.js?v=20261223-visual1';
+import {ball,box,group,hoop,tube,half,shade,tau} from './mesh3.js?v=20261223-cast1';
 
 const layout={
   veg:[['CA-CHUA','tomato'],['CA-ROT','carrot'],['CAI-THIA','greens'],

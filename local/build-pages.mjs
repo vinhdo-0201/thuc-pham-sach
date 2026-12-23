@@ -36,10 +36,10 @@ const home = 'https://vinhdo-0201.github.io' + base;
 const service = 'https://thuc-pham-sach.kh-ng-gian-l-1704.chatgpt.site';
 const read = path => readFile('public/'+path,'utf8');
 const save = (path, text) => writeFile('docs/'+path, text);
-const rules = [
+const rules = allowModels => [
   "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
   "font-src 'self'", "img-src 'self' data: blob: https://vietqr.app "+service,
-  'connect-src '+service+(modelAccess?' '+modelAccess:''), "base-uri 'none'", "object-src 'none'", "form-action 'none'",
+  'connect-src '+service+(allowModels&&modelAccess?' '+modelAccess:''), "base-uri 'none'", "object-src 'none'", "form-action 'none'",
 ].join('; ');
 const demoRules = [
   "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
@@ -47,8 +47,8 @@ const demoRules = [
   "base-uri 'none'", "object-src 'none'", "form-action 'none'",
 ].join('; ');
 const revision = '20261212-2';
-const shopRevision = '20261223-visual1';
-const marketRevision = '20261223-visual1';
+const shopRevision = '20261223-cast1';
+const marketRevision = '20261223-cast1';
 function urls(s) {
   return s.replace(/(src="[^"]+\.js|from '\.\/[^']+\.js)(["'])/g, (match,src,quote) => {
       // Keep the Three.js module shared with RoundedBoxGeometry's relative import.
@@ -73,7 +73,7 @@ for (const name of await readdir('public/ui')) {
     await save('ui/'+name.replace(/\.mjs$/,'.js'), urls(await read('ui/'+name)));
 }
 for (const [source,dest] of [['index.html','index.html'],['cho-3d.html','cho-3d/index.html'],['quan-tri.html','quan-tri/index.html']]) {
-  const policy=source==='cho-3d.html'?demoRules:rules;
+  const policy=source==='cho-3d.html'?demoRules:rules(source==='index.html');
   const html=(await read(source))
     .replace('<link rel="canonical" href="/">','<link rel="canonical" href="'+home+'">')
     .replace('<meta charset="utf-8" />','<meta charset="utf-8" />\n    <meta http-equiv="Content-Security-Policy" content="'+policy+'">\n    <meta name="referrer" content="strict-origin-when-cross-origin">');

@@ -238,10 +238,10 @@ function portrait(h,woman,hairColor,style,employee,tone){
     }
     if(!woman&&hairColor==='#554639'){
       const rim=group(h,x,.001,.098,s*.168);
-      rim.scale.y=.778;
+      rim.name='Frames';rim.scale.y=.778;
       hoop(rim,0,0,0,.026,.002,'#302c2b').finish='metal';
-      stroke(h,[[s*.056,.007,.094],[s*.068,.007,.061],[s*.079,.01,.001],[s*.08,.002,-.018]],.0018,'#37312b');
-      if(s===1)stroke(h,[[-.009,.005,.101],[0,.008,.106],[.009,.005,.101]],.002,brass);
+      stroke(h,[[s*.056,.007,.094],[s*.068,.007,.061],[s*.079,.01,.001],[s*.08,.002,-.018]],.0018,'#37312b').name='Frames';
+      if(s===1)stroke(h,[[-.009,.005,.101],[0,.008,.106],[.009,.005,.101]],.002,brass).name='Frames';
     }
     if(!employee&&style==='long'){
       hoop(h,x,0,.099,.024,.00145,'#7a4c32',tau,0,.14*s);
@@ -251,7 +251,7 @@ function portrait(h,woman,hairColor,style,employee,tone){
   }
   hair(h,woman,style,hairColor);
   if(employee){
-    const cap=group(h,0,.017,-.002);
+    const cap=group(h,0,.017,-.002);cap.name='Cap';
     cut(cap,[[.135,.001,.001],[.132,.041,.048],[.119,.07,.083],[.096,.103,.129],[.064,.113,.137],[.042,.111,.134]],'#174f3c',.009,32);
     ball(cap,0,.057,.107,.097,.006,.061,'#205743',24,-.108);
     stroke(cap,[[-.085,.059,.13],[-.052,.062,.157],[0,.064,.168],[.052,.062,.157],[.085,.059,.13]],.0016,'#81a98b');
@@ -408,10 +408,10 @@ export function person(parent,x,z,angle,opt){
     }
     cut(elbow,[[-.076,.049,.052],[-.112,.048,.05],[-.165,.039,.042],[-.232,.028,.032],[-.259,.022,.028],[-.28,.014,.022]],skin,.003,16);
     if(s===1&&!knit){
-      tube(elbow,0,-.22,0,.036,.034,.021,player?'#a0582c':'#51362b',16);
-      tube(elbow,.036,-.22,0,.018,.019,.009,brass,16,0,0,half);
-      tube(elbow,.042,-.22,0,.015,.015,.004,'#203239',16,0,0,half);
-      box(elbow,.045,-.216,.002,.002,.011,.003,cream);
+      tube(elbow,0,-.22,0,.036,.034,.021,player?'#a0582c':'#51362b',16).name='Watch';
+      tube(elbow,.036,-.22,0,.018,.019,.009,brass,16,0,0,half).name='Watch';
+      tube(elbow,.042,-.22,0,.015,.015,.004,'#203239',16,0,0,half).name='Watch';
+      box(elbow,.045,-.216,.002,.002,.011,.003,cream).name='Watch';
     }
     if(opt.walking){
       stroke(arm,[[s*.052,.009,0],[s*.064,-.053,.005],[s*.057,-.151,.003],[s*.054,-.267,0]],.0019,shade(shirt,-31));
@@ -457,7 +457,7 @@ export function person(parent,x,z,angle,opt){
     const badge=group(core,0,.354,-.13);
     for(const s of [-1,1])ball(badge,s*.013,0,0,.012,.024,.005,'#ffc96b',9,0,0,-s*.66);
   }
-  return {body,pivot,core,head,legs,arms,eyes,employee,player,board,skirt,woman,walking:opt.walking};
+  return {body,pivot,core,head,legs,arms,eyes,style,shirt,pants,tone,locks,glasses:!!opt.glasses,employee,player,board,skirt,woman,walking:opt.walking};
 }
 
 const sat=x=>Math.max(0,Math.min(1,x));

@@ -25,7 +25,8 @@ export function outfitCart(a,id){
   a.handle=group(a.arms[0].wrist,...sockets.basket,0,true);
   const carrier=group(a.body,0,0,0,0,true);
   carrier.finish='paint';
-  const tint=['#176655','#266677','#a65334','#225e4e'][id];
+  const palette=['#176655','#266677','#a65334','#225e4e','#245877','#774756'];
+  const tint=palette[id%palette.length];
   const cream='#f9deb0',dark='#193d37';
   // Slotted basket with a hollow interior. Offset grip leaves a free loading
   // path on the open side and keeps the contents visible through the slats.
