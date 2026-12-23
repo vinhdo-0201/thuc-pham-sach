@@ -1,0 +1,179 @@
+import {AnimationMixer,Group,Vector3,Quaternion,Euler,LoopOnce,Box3} from './lib/three.core.min.js';
+import {AssetLoader} from './assetLoader3.js?v=20261223-visual1';
+import {models} from './models3.js?v=20261223-visual1';
+import {createLighting} from './lighting3.js?v=20261223-visual1';
+import {registerState,till,take} from './timing3.js?v=20261223-visual1';
+import {ground} from './life3.js?v=20261223-visual1';
+
+// +Z forward means anatomical right at -X. Hand space is fingers down,
+// thumb towards +Z. Correct different local bind axes here, in XYZ radians.
+export const sockets={
+  basket:[.032,-.08317,.004], bag:[.032,-.08317,.004],
+  product:[-.063,-.108,.006], card:[-.041,-.122,.015],
+  basketHandle:[-.151,.264,0], bagHandle:[0,.257,0]
+};
+export const boneMap={
+  head:'Head',eyes:['RightEye','LeftEye'],hem:'Skirt',spine:'Spine',
+  arms:[
+    {chain:['RightArm','RightForeArm','RightHand'],rotation:[0,0,0]},
+    {chain:['LeftArm','LeftForeArm','LeftHand'],rotation:[0,0,0]}
+  ]
+};
+const canonical=s=>s.replace(/^mixamorig[:_]?/i,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
+export function motionState(c,cashier=false){
+  if(cashier)return c?.stage==='pay'&&registerState(c).paid<0?'scan_item':'idle';
+  if(!c)return 'idle';
+  if(c.stage==='browse'&&c.clock>=c.pause)return 'reach_pick';
+  if(c.stage==='pay'){
+    const {paid}=registerState(c);
+    return paid>=till.pickup?'carry_bag':paid>=0?'pay':'place_on_counter';
+  }
+  if(['depart','exit','outside'].includes(c.stage)&&c.items.length)return 'carry_bag';
+  return c.anim>.065?'walk':'hold_basket';
+}
+const once=new Set(['reach_pick','place_on_counter','scan_item','pay']);
+const v=()=>new Vector3(),q=()=>new Quaternion();
+function aim(bone,child,point){
+  const pos=bone.getWorldPosition(v());
+  const a=child.getWorldPosition(v()).sub(pos).normalize(),b=point.clone().sub(pos).normalize();
+  if(!a.lengthSq()||!b.lengthSq())return;
+  const rot=q().setFromUnitVectors(a,b).multiply(bone.getWorldQuaternion(q()));
+  bone.quaternion.copy(bone.parent.getWorldQuaternion(q()).invert().multiply(rot));
+}
+// Match the same contact frame used by shelf/receipt simulation without
+// parenting stock to a disposable skin or stretching a bone.
+export function solveArm(chain,guide){
+  const {upper,lower,hand,correction}=chain;
+  const a=upper.getWorldPosition(v()),b=lower.getWorldPosition(v()),d=hand.getWorldPosition(v());
+  const L=a.distanceTo(b),R=b.distanceTo(d);
+  const end=guide.wrist.getWorldPosition(v()),axis=end.clone().sub(a);
+  const dist=Math.max(Math.abs(L-R)+1e-5,Math.min(L+R-1e-5,axis.length()));
+  axis.normalize();
+  const pole=guide.elbow.getWorldPosition(v()).sub(a);
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+  const along=(dist*dist+L*L-R*R)/(2*dist);
+  const elbow=a.clone().addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,L*L-along*along)));
+  aim(upper,lower,elbow);
+  aim(lower,hand,end);
+  hand.quaternion.copy(hand.parent.getWorldQuaternion(q()).invert())
+    .multiply(guide.wrist.getWorldQuaternion(q())).multiply(correction);
+}
+export function makeRig(actor,root,clips){
+  const bones=new Map(),blinks=[];
+  let skin=false;
+  root.traverse(o=>{
+    if(o.isBone)bones.set(canonical(o.name),o);
+    if(o.isSkinnedMesh){skin=true;o.frustumCulled=false}
+    for(const [name,i] of Object.entries(o.morphTargetDictionary||{}))
+      if(/^(eye)?blink(left|right|l|r)?$/.test(canonical(name)))blinks.push([o,i]);
+  });
+  const bone=name=>bones.get(canonical(name));
+  const arms=boneMap.arms.map(({chain,rotation})=>{
+    const [upper,lower,hand]=chain.map(bone);
+    if(!upper||!lower||!hand)throw Error('Thiếu xương '+chain.join('/'));
+    return {upper,lower,hand,correction:q().setFromEuler(new Euler(...rotation))};
+  });
+  const head=bone(boneMap.head),hem=bone(boneMap.hem),eyes=boneMap.eyes.map(bone);
+  if(!head||!skin||!bone(boneMap.spine))throw Error('Thiếu đầu, cột sống hoặc skin');
+  root.updateMatrixWorld(true); // Clone may carry stale bind matrices until the first render.
+  const box=new Box3().setFromObject(root,true),height=box.max.y-box.min.y;
+  if(!(height>1.46&&height<2.06&&Math.abs(box.min.y)<.09))throw Error('Kiểm tra đơn vị mét và gốc chân');
+  const frame=new Group();
+  frame.add(root);
+  const mixer=new AnimationMixer(root),actions=new Map();
+  for(const clip of clips){
+    const name=clip.name.toLowerCase();
+    if(clip.duration>0&&clip.tracks.length&&clip.validate())actions.set(name,mixer.clipAction(clip));
+  }
+  if(!actions.has('idle')||(!actor.employee&&!actions.has('walk')))throw Error('Thiếu idle/walk');
+  // Restore the last animated pose before the next mixer sample so additive
+  // eye, head, garment and IK corrections can never accumulate on idle bones.
+  const corrected=[head,hem,...eyes,...arms.flatMap(a=>[a.upper,a.lower,a.hand])].filter(Boolean);
+  const saved=corrected.map(o=>o.quaternion.clone());
+  let active,last,cycle;
+  return {frame,actor,update(time,c){
+    frame.visible=actor.body.visible;
+    actor.body.rigged=frame.visible;
+    if(!frame.visible){last=undefined;return}
+    const dt=Math.max(0,Math.min(.08,time-(last??time)));last=time;
+    frame.position.copy(actor.body.position);frame.position.y+=ground(frame.position.x,frame.position.z);
+    frame.quaternion.copy(actor.body.quaternion);frame.scale.copy(actor.body.scale);
+    corrected.forEach((o,i)=>o.quaternion.copy(saved[i]));
+    const state=motionState(c,actor.employee),moving=c?.anim>.065&&!actor.employee;
+    const action=actions.get(state)||actions.get(moving?'walk':'idle');
+    const pay=c?.stage==='pay'?registerState(c):null;
+    const key=pay?c.id+'-'+c.visit+'-'+pay.index:c?.visit;
+    if(action!==active){
+      action.reset().setEffectiveWeight(1).play();
+      if(active)active.crossFadeTo(action,.18,false);
+      active=action;
+    }
+    const name=action.getClip().name.toLowerCase();
+    if(once.has(name)){
+      if(cycle!==key)action.reset().play();
+      action.setLoop(LoopOnce,1);action.clampWhenFinished=true;
+      const duration=name==='reach_pick'?take.end:name==='pay'?till.pickup:till.period;
+      const elapsed=name==='reach_pick'?c.clock-c.pause:name==='pay'?pay.paid:pay.progress;
+      action.paused=true;
+      action.time=Math.max(0,Math.min(1,elapsed/duration))*action.getClip().duration;
+    }else action.setEffectiveTimeScale(moving?Math.max(.35,c.anim):1);
+    cycle=key;
+    mixer.update(dt);
+    corrected.forEach((o,i)=>saved[i].copy(o.quaternion));
+    head.rotateY(actor.head.rotation.y*.64);head.rotateX(actor.head.rotation.x*.6);
+    if(hem)hem.rotateZ(.045*(c?.anim||0)*Math.sin((c?.phase||0)-.6));
+    eyes.forEach((eye,i)=>{if(eye)eye.quaternion.multiply(actor.eyes[i].quaternion)});
+    for(const [o,i] of blinks)o.morphTargetInfluences[i]=actor.eyes[0].lid.rotation.x/.526;
+    for(const [i,chain] of arms.entries()){
+      if(actor.employee?!pay:i===1&&state!=='reach_pick'&&!pay)continue;
+      solveArm(chain,actor.arms[i]);
+    }
+  },dispose(){
+    actor.body.rigged=false;mixer.stopAllAction();mixer.uncacheRoot(root);
+    root.traverse(o=>o.skeleton?.dispose());frame.removeFromParent();
+  }};
+}
+
+export function characterSystem(canvas,gl,actors,maxAniso){
+  if(!Object.keys(models).length)return null;
+  const assets=new AssetLoader(Math.min(maxAniso,4)),rigs=[];
+  let stopped=false,init,lights,failed=false;
+  async function load(){
+    const roster=await Promise.all(actors.map(async actor=>{
+      const role=actor.employee?'cashier':actor.woman?'female':'male';
+      return [actor,await assets.load(role)];
+    }));
+    if(stopped||!roster.some(([,asset])=>asset))return;
+    const [{clone},factory]=await Promise.all([import('./lib/SkeletonUtils.js'),createLighting(canvas,gl)]);
+    if(stopped)return;
+    for(const [actor,asset] of roster)if(asset){
+      const root=clone(asset.scene);
+      try{rigs.push(makeRig(actor,root,asset.animations))}
+      catch(e){
+        root.traverse(o=>o.skeleton?.dispose());
+        console.warn('Giữ nhân vật dự phòng:',e.message);
+      }
+    }
+    if(rigs.length)init=factory;
+  }
+  load().catch(e=>{if(!stopped)console.warn('Không thể bật GLB:',e.message)});
+  function dispose(){
+    stopped=true;
+    for(const rig of rigs)rig.dispose();
+    rigs.length=0;assets.dispose();lights?.dispose();lights=init=null;
+  }
+  return {dispose,draw(cam,night){
+    if(stopped||!init)return false;
+    try{
+      if(!lights){
+        lights=init();
+        for(const rig of rigs)lights.scene.add(rig.frame);
+      }
+      for(const rig of rigs)rig.update(rig.actor.renderTime,rig.actor.subject);
+      lights.draw(cam,night);
+    }catch(e){
+      failed=true;dispose();console.warn('Khôi phục nhân vật dự phòng:',e.message);
+    }
+    return !failed;
+  },get ready(){return !!init&&!stopped}};
+}

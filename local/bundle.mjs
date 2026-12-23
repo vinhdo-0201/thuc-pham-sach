@@ -23,6 +23,7 @@ async function list(dir) {
 export async function sourceZip() {
   const files = [
     'public/index.html',
+    'public/cho-3d.html',
     'public/quan-tri.html',
     ...(await list('public/food')),
     'public/mark.svg',

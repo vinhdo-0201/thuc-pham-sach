@@ -44,10 +44,10 @@ Tồn kho, giỏ, doanh thu và đơn thử chỉ lưu trong phiên của tab hi
 Dùng WASD để đi, giữ Shift để chạy, kéo để xoay góc nhìn và nhấn E để tương tác. Mở **Chất lượng hình ảnh** ở góc trên bên phải để chọn một trong ba mức.
 
 - **Cân bằng** tự điều chỉnh độ phân giải và bóng đổ khi di chuyển.
-- **Tối đa (Ultra)** ưu tiên độ nét và bóng mềm khi máy hỗ trợ WebGL 2. Mức này cần nhiều bộ nhớ đồ họa hơn.
+- **Cao** ưu tiên độ nét và bóng mềm khi máy hỗ trợ WebGL 2. Mức này cần nhiều bộ nhớ đồ họa hơn.
 - **Mượt** giảm số điểm ảnh và tắt bóng đổ theo hướng nắng, vẫn giữ bóng tiếp xúc dưới chân.
 
-Nhân vật dùng khớp và chuyển động tính tại chỗ trong `public/ui/people3.js` và `public/ui/life3.js`. Hình học khuôn mặt và bàn tay có nguồn gốc MakeHuman, xem [ghi công và giấy phép](public/ui/lib/HUMAN-CREDITS.txt). Chạy `node --test test/*.test.mjs` để kiểm tra và `node local/build-pages.mjs` để tạo lại thư mục `docs/`.
+Khách và thu ngân hỗ trợ [GLB có khung xương, animation và vật liệu PBR](public/ui/models/README.md). Khi chưa có GLB tương thích hoặc máy đang dùng CPU, nhân vật dùng khớp và chuyển động tính tại chỗ trong `public/ui/people3.js` và `public/ui/life3.js`. Hình học khuôn mặt và bàn tay có nguồn gốc MakeHuman, xem [ghi công và giấy phép](public/ui/lib/HUMAN-CREDITS.txt). Chạy `node --test test/*.test.mjs` để kiểm tra và `node local/build-pages.mjs` để tạo lại thư mục `docs/`.
 
 ### Quản trị và nhân viên
 

@@ -1,6 +1,6 @@
 // Metres, radians, seconds. The simulation owns no DOM or renderer resources.
 import {Euler,Quaternion,Vector3} from './lib/three.core.min.js';
-import {angleDelta,strideMetres} from './motion3.js?v=20261223-basket2';
+import {angleDelta,strideMetres} from './motion3.js?v=20261223-visual1';
 
 const pi=Math.PI,tau=2*pi;
 const clamp=(x,limit=1)=>Math.min(limit,Math.max(-limit,x));
@@ -205,7 +205,9 @@ export function followLoad(a,state,amount,run,lean,brake){
   const bank=spring('bank',-.15*side-.115*lean-.041*amount,9);
   // Keep the pivot exactly at the middle of the curled fingers. Cancel the
   // parent wrist's orientation, leaving the grip free to follow gravity.
-  vertical.setFromEuler(angles.set(pitch,yaw-.136-twist,bank,'YXZ'));
+  const loaded=a.paperBag?.visible&&amount;
+  const pendulum=loaded ? .069*amount*Math.sin((a.subject?.phase||0)-.73):0;
+  vertical.setFromEuler(angles.set(pitch+pendulum,yaw-.136-twist,bank+.31*pendulum,'YXZ'));
   handle.parent.getWorldQuaternion(wristRotation);
   handle.quaternion.copy(wristRotation).invert().multiply(vertical);
 }

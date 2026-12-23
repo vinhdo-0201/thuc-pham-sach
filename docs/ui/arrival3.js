@@ -1,13 +1,13 @@
 // Street, glazed entrance and receiving bay. All dimensions use the floor plan in metres.
-import {group,box,tube,ball,plane,hoop,image,half,tau,seeded,shade} from './mesh3.js?v=20261223-basket2';
-import {frontZ,backZ,bounds} from './plan3.js?v=20261223-basket2';
+import {group,box,tube,ball,plane,hoop,image,half,tau,seeded,shade} from './mesh3.js?v=20261223-visual1';
+import {frontZ,backZ,bounds} from './plan3.js?v=20261223-visual1';
 const green='#124a3c',teal='#216958',mint='#9bc997',brass='#eabb6e',ivory='#fff4d6',iron='#253f40',copper='#ac643a';
 const light=[1,.94,.77];
 function emissive(o){o.unlit=true;o.tone=light;return o}
 function type(g,x,y,z,w,h,title,ink=ivory,color=green,bold=false){
   const pic=image(1152,Math.round(1152*h/w),(c,W,H)=>{
     c.fillStyle=color;c.fillRect(0,0,W,H);c.fillStyle=ink;
-    c.font='700 '+Math.floor(H*(bold?.72:.57))+'px '+(bold?'"Playfair Display",Georgia,serif':'Inter,Arial,sans-serif');
+    c.font='700 '+Math.floor(H*(bold?.72:.57))+'px '+(bold?'"Playfair Display",Inter,"DejaVu Sans",serif':'Inter,"Segoe UI","DejaVu Sans",Arial,sans-serif');
     c.textAlign='center';c.textBaseline='middle';c.fillText(title,W/2,H*.52,W*.935);
   });
   return emissive(plane(g,x,y,z,w,h,pic));
@@ -36,10 +36,10 @@ function lightbox(node,side,photo){
     const vignette=c.createLinearGradient(0,230,0,640);
     vignette.addColorStop(0,'#082f2600');vignette.addColorStop(1,'#092c25f7');
     c.fillStyle=vignette;c.fillRect(0,0,w,h);
-    c.fillStyle='#ffecae';c.font='bold 24px Inter,Arial,sans-serif';c.fillText('TƯƠI MỖI NGÀY',35,491);
-    c.fillStyle='#fffbec';c.font='bold 55px "Playfair Display",Georgia,serif';
+    c.fillStyle='#ffecae';c.font='bold 24px Inter,"Segoe UI","DejaVu Sans",Arial,sans-serif';c.fillText('TƯƠI MỖI NGÀY',35,491);
+    c.fillStyle='#fffbec';c.font='bold 55px "Playfair Display",Inter,"DejaVu Sans",serif';
     c.fillText(side>0?'Cam sành':'Cà chua',33,560,408);
-    c.font='bold 27px Inter,Arial,sans-serif';c.fillText(side>0?'Vĩnh Long':'Đà Lạt',35,604);
+    c.font='bold 27px Inter,"Segoe UI","DejaVu Sans",Arial,sans-serif';c.fillText(side>0?'Vĩnh Long':'Đà Lạt',35,604);
   });
   box(sign,0,0,0,1.531,2.052,.088,iron,.019);
   for(const d of [-1,1]){
@@ -196,8 +196,8 @@ function sticker(){
   return image(320,160,(c,w,h)=>{
     c.fillStyle='#fff1cb';c.fillRect(0,0,w,h);
     c.fillStyle=green;c.fillRect(0,0,68,h);
-    c.fillStyle=ivory;c.font='bold 54px Arial';c.fillText('↑',16,90);
-    c.fillStyle=green;c.font='bold 30px Arial';c.fillText('TƯƠI MỚI',86,52);
+    c.fillStyle=ivory;c.font='bold 54px Inter,"DejaVu Sans",Arial,sans-serif';c.fillText('↑',16,90);
+    c.fillStyle=green;c.font='bold 30px Inter,"DejaVu Sans",Arial,sans-serif';c.fillText('TƯƠI MỚI',86,52);
     for(let i=0;i<36;i++)c.fillRect(89+i*5.7,74,1+(i*7)%4,57);
   });
 }

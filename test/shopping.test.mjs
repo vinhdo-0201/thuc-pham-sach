@@ -152,7 +152,7 @@ test('Tay chạm đúng mẫu trên kệ, khách giữ đủ ba món đến khi 
   const crowd=createCrowd(store,()=>model.updatePrices(store.products,()=>{}));
   const a=model.people[0],c=crowd.customers[0];
   a.life=null;
-  let seen=0,paid=0,scans=0;
+  let seen=0,paid=0,scans=0,previousBag,contacts=0;
   for(let i=0;i<24*100&&c.visible;i++){
     crowd.step(1/24,street);
     if(!c.visible)break;
@@ -161,7 +161,18 @@ test('Tay chạm đúng mẫu trên kệ, khách giữ đủ ba món đến khi 
     assert.equal(a.goods.filter(g=>g.node.visible).length,c.packs.length);
     if(c.hand)assert.ok(palm(a).distanceTo(world(a.goods[c.packs.length-1].node))<.014);
     if(c.stage==='pay'){
-      const {index,progress}=registerState(c);
+      const {index,progress,paid:seconds}=registerState(c);
+      if(seconds>1.56){
+        const center=world(a.paperBag);
+        if(previousBag)assert.ok(previousBag.distanceTo(center)<.174,'Túi nhảy giữa hai khung hình');
+        if(seconds<till.pickup)assert.ok(Math.abs(center.y-1.083)<.003);
+        if(seconds>=till.pickup){
+          const socket=a.paperBag.localToWorld(new Vector3(0,.257,0));
+          assert.ok(world(a.handle).distanceTo(socket)<.001);
+          contacts++;
+        }
+        previousBag=center;
+      }
       const obj=world(a.goods[index].node);
       if(progress>till.grip&&progress<till.belt)assert.ok(palm(a).distanceTo(obj)<.015);
       if(progress>=till.reader&&progress<2.2){
@@ -184,7 +195,7 @@ test('Tay chạm đúng mẫu trên kệ, khách giữ đủ ba món đến khi 
     if(bag)paid=c.items.length;
     else seen=Math.max(seen,c.items.length);
   }
-  assert.equal(seen,3);assert.equal(scans,seen);assert.equal(paid,seen);
+  assert.ok(contacts>=15);assert.equal(seen,3);assert.equal(scans,seen);assert.equal(paid,seen);
   assert.equal(c.visible,false);
   const instances=model.people.slice(0,4).flatMap(p=>p.goods).reduce((n,g)=>n+g.parts.length,0);
   assert.equal(model.draws.length,start+instances);

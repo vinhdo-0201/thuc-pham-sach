@@ -1,5 +1,6 @@
 // An item here represents one sale unit (one tray, bag, carton, bunch, etc.).
 // Index the model by SKU, never by the order of rows in the catalogue.
+import {labelPack} from './storeEnvironment3.js';
 import {Box3,Vector3} from './lib/three.core.min.js';
 import {ball,box,group,hoop,tube,half,shade,tau} from './mesh3.js';
 
@@ -80,9 +81,16 @@ export function stockBin(parent,id,index,width,products,slots,harvest,random){
     const {x,z,step,depth}=coordinates(kind,n,width);
     const model=group(null);
     unit(model,kind,step,k,harvest,random);
+    labelPack(model,kind,step);
     const size=pack(model,step,depth,kind);
     const bin=group(parent,x,.03+size.y/2,z,0,true);
-    bin.add(model);
+    bin.add(model);bin.packLabel=model.packLabel;
+    // These packs have identical geometry, orientation and finish within a
+    // SKU. Loose produce and hand-held copies keep their own draw packets.
+    if(['tin','egg','rice','tofu','meal'].includes(kind)){
+      bin.repeatSku=sku;
+      bin.rackPosition=bin.position.clone().add(parent.position);
+    }
     // Light strips remain on the shelf when a package is taken away.
     bin.rackLight=['fish','meat','bean'].includes(id)?-1:1;
     bin.visible=(products.get(sku)?.available??0)>=min;
@@ -101,13 +109,13 @@ function unit(a,kind,w,k,harvest,random){
   }
   if(['tomato','orange','avocado','guava','carrot'].includes(kind)){
     const scale=kind==='carrot'?.93:Math.min(1.48,w*4.36);
-    const f=group(a,0,kind==='carrot'?.147:kind==='avocado'?.179:.137*scale,0,jitter(.15));
-    harvest.place(f,kind,scale+jitter(.069));
+    const f=group(a,0,kind==='carrot'?.147:kind==='avocado'?.179:.137*scale,0,jitter(.48));
+    harvest.place(f,kind,scale+jitter(.143));
   }else if(kind==='enoki'){
-    const bunch=group(a,0,.195,0,jitter(.1));
+    const bunch=group(a,0,.195,0,jitter(.072));
     bunch.rotation.x=-.32;
     for(let i=-2;i<=2;i++)for(let j=0;j<2;j++){
-      const h=.34+random()*.082,x=.027*i,z=(j-.5)*.056;
+      const h=.325+random()*.099,x=.027*i,z=(j-.5)*.056;
       tube(bunch,x,0,z,.012,.017,h,'#f6e5bb',6,0,0,-i*.06);
       ball(bunch,x*1.36,h*.5,z,.023,.018,.025,paper,6);
     }
@@ -192,9 +200,9 @@ function unit(a,kind,w,k,harvest,random){
     box(a,0,.151,0,.148,.166,.465,pine,.015);
     box(a,0,.235,0,.098,.003,.124,'#ffe49d');
   }else{
-    tray(w*.949,.501,'#f3e5d5');
+    tray(w*.949,.501,['prawn','squid','salmon'].includes(kind)?'#386579':'#572f29');
     // A paper weight label with a green seal and a small barcode.
-    const tag=group(a,-w*.216,.222,.13,.11);
+    const tag=group(a,-w*.216,.222,.13,.11+jitter(.22));
     box(tag,0,0,0,w*.356,.009,.159,'#fff4d4');
     box(tag,0,.006,-.045,w*.356,.007,.05,pine);
     for(let j=-4;j<=4;j++)box(tag,j*w*.031,.007,.029,.003+(j%2===0?.004:0),.006,.053,'#35231a');

@@ -1,13 +1,14 @@
 // All animation targets below are world positions in metres. Products use the
 // exact baked surfaces from the shelf, including their individual colour, UVs
 // and orientation. No new meshes or texture uploads when a visit starts.
+import {sockets} from './characterSystem3.js?v=20261223-visual1';
 import {Vector3,Quaternion} from './lib/three.core.min.js';
-import {group,box,tube,hoop,half} from './mesh3.js?v=20261223-basket2';
-import {smooth} from './life3.js?v=20261223-basket2';
-import {checkout} from './plan3.js?v=20261223-basket2';
-import {take,till,tillTime,registerState} from './timing3.js?v=20261223-basket2';
+import {group,box,tube,hoop,half} from './mesh3.js?v=20261223-visual1';
+import {smooth} from './life3.js?v=20261223-visual1';
+import {checkout} from './plan3.js?v=20261223-visual1';
+import {take,till,tillTime,registerState} from './timing3.js?v=20261223-visual1';
 
-const gripOffset=.151;
+const gripOffset=-sockets.basketHandle[0];
 const V=(x=0,y=0,z=0)=>new Vector3(x,y,z);
 const down=V(0,-1,0),axisX=V(1,0,0),axisY=V(0,1,0);
 const step=(t,a,b)=>smooth((t-a)/(b-a));
@@ -21,8 +22,9 @@ function arc(a,b,u,h=0){
 }
 
 export function outfitCart(a,id){
-  a.handle=group(a.arms[0].wrist,.032,-.08317,.004,0,true);
+  a.handle=group(a.arms[0].wrist,...sockets.basket,0,true);
   const carrier=group(a.body,0,0,0,0,true);
+  carrier.finish='paint';
   const tint=['#176655','#266677','#a65334','#225e4e'][id];
   const cream='#f9deb0',dark='#193d37';
   // Slotted basket with a hollow interior. Offset grip leaves a free loading
@@ -44,6 +46,7 @@ export function outfitCart(a,id){
   }
   tube(carrier,-gripOffset,.264,0,.013,.013,.157,dark,12,half);
   const sack=group(a.body,0,0,0,0,true);
+  sack.finish='wicker';
   const paper='#d5a567';
   box(sack,0,-.128,0,.396,.013,.364,paper);
   for(const s of [-1,1]){
@@ -53,6 +56,8 @@ export function outfitCart(a,id){
     for(const k of [-1,1])box(sack,k*.017,.066,s*.183,.022,.057,.005,tint,0,0,0,-k*.67);
     hoop(sack,s*.049,.14,0,.117,.008,'#795333',Math.PI,0,half);
   }
+  // A wrapped paper cross-grip joins the two loops at the actual socket.
+  tube(sack,0,sockets.bagHandle[1],0,.012,.012,.112,'#80532d',12,0,0,half);
   carrier.visible=sack.visible=false;
   a.carrying=carrier;a.paperBag=sack;
   a.goods=Array.from({length:3},()=>{
@@ -96,8 +101,8 @@ function reach(a,index,point,pitch,weight,curl=0,handle=false){
     fingers.forEach((m,i)=>m.visible=i===pose);
   }
   if(!weight)return;
-  const handRot=rot(a.body.rotation.y).multiply(new Quaternion().setFromAxisAngle(axisX,pitch));
-  const localHand=handle?V(.032,-.08317,.004):V(-s*.063,-.108,.006);
+  const handRot=pitch?.isQuaternion?pitch:rot(a.body.rotation.y).multiply(new Quaternion().setFromAxisAngle(axisX,pitch));
+  const localHand=handle?V(...sockets.basket):V(-s*.063,...sockets.product.slice(1));
   const wristTarget=point.clone().sub(localHand.applyQuaternion(handRot).multiplyScalar(a.body.scale.x));
   const delta=a.core.worldToLocal(wristTarget).sub(arm.position);
   const d=Math.min(.54495,Math.max(.021,delta.length()));
@@ -126,8 +131,8 @@ const inHolder=(holder,index,h,bag=false)=>{
 function holders(a,c,pay){
   const handle=a.handle;
   const grip=handle.getWorldPosition(V()),q=handle.getWorldQuaternion(new Quaternion());
-  const held={p:offset(grip,q,gripOffset,-.264,0),q};
-  const carried={p:offset(grip,q,0,-.257,0),q};
+  const held={p:offset(grip,q,...sockets.basketHandle.map(n=>-n)),q};
+  const carried={p:offset(grip,q,...sockets.bagHandle.map(n=>-n)),q};
   const paid=pay?.paid??-10;
   const packed=['depart','exit','outside'].includes(c.stage)&&c.items.length;
   const basket={p:held.p.clone(),q:q.clone()};
@@ -136,10 +141,13 @@ function holders(a,c,pay){
     const release=step(paid,.13,.51),out=step(paid,.51,1.39);
     basket.p.lerp(desk(.355+.86*out,1.049,.778),release);
     basket.q.slerp(rot(Math.PI),release);
-    const slide=step(paid,1,1.66);
-    bag.p.z+=.483*slide;
-    const collect=step(paid,1.64,till.pickup);
-    bag.p.lerp(carried.p,collect);bag.q.slerp(q,collect);
+    bag.p.z+=.483*step(paid,1,1.56);
+    // The wrist has already met the handle before load transfer. Keep the
+    // bag vertical on the counter, then let its inertia take over in the air.
+    const catchUp=step(paid,1.56,till.pickup);
+    bag.q.slerp(q,step(paid,till.pickup,2.18));
+    const base=offset(grip,bag.q,0,-sockets.bagHandle[1],0);
+    bag.p.lerp(base,catchUp);
   }else if(packed)Object.assign(bag,carried);
   a.carrying.visible=!packed&&paid<1.4;
   if(a.carrying.visible)transform(a,a.carrying,basket.p,basket.q);
@@ -153,17 +161,29 @@ export function supportBasket(a,c){
   if(c.stage!=='browse'&&c.stage!=='pay')return;
   const t=c.clock-c.pause,paying=c.stage==='pay';
   const p=paying?registerState(c):null;
-  const u=paying?step(c.clock,0,.57)*(1-step(p.paid,1.83,till.leave)):
+  const u=paying?step(c.clock,0,.57)*(1-step(p.paid,2.05,till.leave)):
     band(t,.28,1.54,2.58,take.end);
   if(!u)return;
   const grip=a.body.localToWorld(V(-.295,1.288,.303));
   if(paying){
     const release=band(p.paid,-.17,.49,.51,.96);
-    const collect=band(p.paid,1,1.68,1.78,2.37);
+    const collect=step(p.paid,.99,1.56);
     grip.lerp(desk(.355+gripOffset,1.313,.778),release);
-    grip.lerp(desk(.355,1.34,.794),collect);
+    const lift=step(p.paid,till.pickup,1.89),pull=step(p.paid,1.79,2.07);
+    grip.lerp(desk(.355+.098*pull,1.34+.084*lift-.044*pull,.794+.478*pull),collect);
   }
-  reach(a,0,grip,-.98,u,1,true);
+  if(paying&&p.paid>2.05){
+    // Blend directly from the clear-of-counter point to the low walking
+    // pose, without a second detour to the chest.
+    const wrist=a.arms[0].wrist;
+    const rest=a.handle.getWorldPosition(V());
+    const raised=desk(.453,1.38,1.272);
+    const turn=rot(a.body.rotation.y).multiply(new Quaternion().setFromAxisAngle(axisX,-.98));
+    turn.slerp(wrist.getWorldQuaternion(new Quaternion()),1-u);
+    const point=raised.lerp(rest,1-u);
+    point.z+=.061*Math.sin(Math.PI*u);
+    reach(a,0,point,turn,1,1,true);
+  }else reach(a,0,grip,-.98,u,1,true);
 }
 function selection(a,c,goods,basket){
   const t=c.clock-c.pause,source=goods.find(c.target);

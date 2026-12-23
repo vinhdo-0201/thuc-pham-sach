@@ -1,4 +1,7 @@
 // One batched mesh format for WebGL and the CPU path. Each vertex has xyz, sRGB and uv.
+import {characterSystem} from './characterSystem3.js';
+import {presets,interiorGLSL} from './lighting3.js';
+import {floorRelief} from './storeEnvironment3.js';
 import {Matrix4, Vector3, Frustum, OrthographicCamera} from './lib/three.core.min.js';
 const mvp=new Matrix4(),clip=new Matrix4(),frustum=new Frustum(),center=new Vector3();
 function prepare(cam,draws,lightweight=false,balanced=false) {
@@ -7,12 +10,12 @@ function prepare(cam,draws,lightweight=false,balanced=false) {
   frustum.setFromProjectionMatrix(clip);
   const visible=[];
   for(const b of draws){
-    if(!b.node.visible || (b.gate&&!b.gate.visible))continue;
+    if((b.avatar&&b.gate?.rigged)||!b.node.visible || (b.gate&&!b.gate.visible))continue;
     center.copy(b.center).applyMatrix4(b.node.matrixWorld);
     if(!frustum.planes.every(p=>p.distanceToPoint(center)>=-b.radius))continue;
     const dist=center.distanceToSquared(cam.position);
     const far=b.fast&&(lightweight&&dist>(b.gate?.character?13.7:b.pic?25:19)
-      ||balanced&&dist>(b.gate?.character?60:100));
+      ||balanced&&dist>(b.gate?.character?38:68));
     const visibleMesh=far?b.fast:b;
     // Front to back for early Z. The blended glass and floor shadows are last.
     visibleMesh.sortKey=b.node.transparent?1e6-dist:b.node.floor?1e4:dist;
@@ -35,6 +38,7 @@ function hardware(canvas,gl) {
   }
   const program=link(`#version 300 es
   layout(location=0) in vec3 pos;
+  layout(location=5) in vec3 rackOffset;
   layout(location=2) in vec2 uv;
   layout(location=3) in vec4 normalType;
   layout(location=4) in vec4 colorAO;
@@ -45,7 +49,7 @@ function hardware(canvas,gl) {
   out vec2 vUv;
   flat out int kind;
   void main(){
-    vec3 deformed=pos;
+    vec3 deformed=pos+rackOffset;
     deformed.y-=max(uv.x-1.,0.)*jaw;
     gl_Position=proj*vec4(deformed,1.0);
     world=(model*vec4(deformed,1.0)).xyz;
@@ -54,23 +58,24 @@ function hardware(canvas,gl) {
     albedo=colorAO;
     kind=int(normalType.w*255.0+0.5);
     vUv=uv;
-    shadowPos=(sun*vec4(pos,1.0)).xyz*0.5+0.5;
+    shadowPos=(sun*vec4(pos+rackOffset,1.0)).xyz*0.5+0.5;
   }`,`#version 300 es
   precision highp float;
   in vec3 shadowPos, world, normal, bindPos, hairAxis;
   in vec4 albedo;
   in vec2 vUv;
   flat in int kind;
-  uniform sampler2D pic, grain;
+  uniform sampler2D pic, grain, relief;
   uniform highp sampler2DShadow depth;
-  uniform vec3 light,eye;
+  uniform vec3 light,eye,bagCenter;
   uniform float strength,opacity,rackLight;
   uniform bool night,detail;
   out vec4 pixel;
+  ${interiorGLSL}
   float shade(float incidence){
     if(strength==0.0||any(lessThan(shadowPos,vec3(0.001)))||any(greaterThan(shadowPos,vec3(0.999))))return 0.0;
-    vec3 a=shadowPos-vec3(0.0,0.0,0.00018+0.00037*(1.0-incidence));
-    vec2 d=0.69/vec2(textureSize(depth,0));
+    vec3 a=shadowPos-vec3(0.0,0.0,0.00012+0.00042*(1.0-incidence));
+    vec2 d=0.83/vec2(textureSize(depth,0));
     float lit=texture(depth,a+vec3(d,0.0))+texture(depth,a-vec3(d,0.0));
     d.x=-d.x;
     lit+=texture(depth,a+vec3(d,0.0))+texture(depth,a-vec3(d,0.0));
@@ -98,6 +103,15 @@ function hardware(canvas,gl) {
   void main(){
     vec4 texel=texture(pic,vUv);
     vec3 base=texel.rgb*albedo.rgb;
+    if(kind==17){
+      vec3 haze=night?vec3(.073,.136,.263):vec3(.74,.85,.917);
+      pixel=vec4(mix(base*light,haze,.42*smoothstep(10.,35.,length(eye-world))),texel.a);
+      return;
+    }
+    if(kind==16){
+      pixel=vec4(base*(night?1.19:1.056)+vec3(.004,.016,.009),texel.a*opacity);
+      return;
+    }
     if(kind==0){pixel=vec4(base*light,texel.a*opacity);return;}
     vec3 n=normalize(normal+vec3(0.00001));
     vec3 v=normalize(eye-world);
@@ -112,24 +126,29 @@ function hardware(canvas,gl) {
       vec2 uv=vec2(abs(r.x)+abs(r.z)*.46,r.y);
       vec2 ribs=1.-smoothstep(vec2(.0),vec2(.045),abs(fract(uv*vec2(6.,5.))-.5));
       float glazing=(1.-max(ribs.x,ribs.y)*.38)*smoothstep(-.46,.4,r.y);
-      pixel=vec4(tint+vec3(.33,.31,.27)*glazing+glint,.069+edge*.42+.068*glazing+glint*.14);
+      float strip=ceiling(world,r,.13);
+      float cabinet=step(9.45,abs(world.x))*(1.-step(2.5,world.y));
+      float shine=.055+edge*.35+.043*glazing+glint*.14;
+      pixel=vec4(tint+vec3(.33,.31,.27)*glazing+glint+.42*strip,
+        shine*(1.-.36*cabinet)+.09*strip);
       return;
     }
     if(kind==8){
       vec3 haze=night?vec3(.073,.136,.263):vec3(.74,.85,.917);
-      pixel=vec4(mix(base*light,haze,.21*smoothstep(12.,35.,distanceToEye)),1.);
+      pixel=vec4(mix(base*light,haze,.49*smoothstep(10.,38.,distanceToEye)),1.);
       return;
     }
     if(!detail){
       float key=max(0.,dot(n,sunDir));
       float facing=1.-max(0.,dot(n,v));
       vec3 soft=base*(.72+.12*n.y+.34*key)+vec3(.043,.04,.032)*facing*facing;
+      if(kind==5)soft+=base*fill(world,n)*.17;
       pixel=vec4(soft*light,texel.a*opacity);
       return;
     }
     bool cloth=kind==1||kind==11||kind==12;
     bool hair=kind==9,skin=kind==5,fruit=kind==3,stone=kind==4,metal=kind==6,cornea=kind==10;
-    float rough=metal?.31:fruit?.37:stone?.42:cloth?.79:skin?.59:hair?.413:cornea?.18:kind==14?.67:.59;
+    float rough=metal?.31:fruit?.37:stone?.33:cloth?.86:skin?.69:hair?.54:cornea?.18:kind==14?.67:.59;
     float occ=shade(peak(dot(n,sunDir)));
     float closeUp=1.-smoothstep(3.,11.,distanceToEye);
     if(detail&&closeUp>0.){
@@ -150,14 +169,27 @@ function hardware(canvas,gl) {
       }
       if(skin){
         float tzone=(1.-smoothstep(.009,.032,abs(bindPos.x)))*smoothstep(.062,.09,bindPos.z);
-        rough-=.126*tzone;
+        rough-=.066*tzone;
         base*=1.+.047*noise.x;
       }
-      if(stone){
+      if(cloth){
+        float folds=sin(67.*st.y+4.4*sin(st.x*13.)+sin(st.y*23.));
+        n=normalize(n+.038*closeUp*vec3(.4*folds,folds,0.));
+        base*=1.+.034*folds*closeUp;
+      }
+      if(kind==7){
+        float fibre=texel.g-texel.b;
+        rough=clamp(.53+.42*fibre+.09*noise.x,.35,.85);
+        n=normalize(n+vec3(fibre*.083,noise.y*.058,.012)*closeUp);
+      }
+      if(stone&&world.y<.04){
+        vec3 tile=texture(relief,(world.xz+vec2(.6,0.))/1.2).rgb;
+        rough=tile.b;
+        n.xz+=(tile.rg-.5)*.29;
         vec2 f=fract((world.xz+vec2(.6,0.))/1.2);
         vec2 grout=(smoothstep(.0,.008,f)-smoothstep(.992,1.,f));
         vec2 slope=step(f,vec2(.008))-step(vec2(.992),f);
-        n.xz+=slope*.169;
+        n.xz+=slope*.071;
         base*=.932+.068*grout.x*grout.y;
         rough+=.33*(1.-grout.x*grout.y);
       }
@@ -192,6 +224,7 @@ function hardware(canvas,gl) {
         direct*=1.-inside*beam*.485;
         bounce+=vec3(.022,.031,.026)*inside;
       }
+      bounce+=aisleLight(world,n)*inside;
       float edgeLight=exp(-abs(abs(world.x)-3.75)*.77-abs(world.z-1.86)*.84);
       bounce+=vec3(.26,.149,.061)*edgeLight*inside*(night?1.:.48);
     }
@@ -209,7 +242,9 @@ function hardware(canvas,gl) {
     vec3 wrap=vec3(nl);
     if(skin){
       wrap=mix(wrap,vec3(.98,.66,.48)*peak((dot(n,l)+.51)/1.51),.48);
-      bounce+=vec3(.135,.084,.066);
+      float keyFill=fill(world,n);
+      bounce+=vec3(.112,.077,.067)+vec3(.45,.397,.34)*keyFill;
+      occ*=1.-.73*keyFill;
     }
     // GGX distribution, Schlick visibility/Fresnel and rough skylight.
     rough=clamp(rough,.16,.99);
@@ -223,6 +258,8 @@ function hardware(canvas,gl) {
     float rim=pow(1.-nv,4.);
     vec3 sky=environment(reflect(-v,n),rough);
     vec3 reflection=sky*(f0+rim*(1.-f0))*(1.-rough)*(stone?.39:hair?.14:metal?.72:.127);
+    if(metal||stone)reflection+=ceiling(world,reflect(-v,n),rough)*vec3(1.,.94,.8)
+      *(metal?.33:.078)*inside*(1.-rough);
     if(rackLight!=0.){
       // Cool white refrigerator LEDs and warm strips under timber shelves.
       // The broad source lights upward normals and reflects as a thin line.
@@ -238,7 +275,7 @@ function hardware(canvas,gl) {
       vec3 tangent=normalize(hairAxis-n*dot(n,hairAxis)+vec3(.001));
       float band=1.-abs(dot(h,tangent)-.075);
       float sheen=pow(peak(1.-abs(dot(h,tangent)+.136)),25.);
-      glint=glint*.24+direct*nl*(.108*pow(peak(band),8.)+.054*sheen);
+      glint=glint*.14+direct*nl*(.068*pow(peak(band),10.)+.037*sheen);
       reflection+=sky*vec3(.062,.043,.027)*rim;
     }
     if(stone&&detail&&world.y<.04&&inside>.001){
@@ -265,17 +302,23 @@ function hardware(canvas,gl) {
     }
     vec3 radiance=diffuse*(bounce*(1.-.21*occ)+direct*wrap)*albedo.a*(metal?.36:1.);
     radiance+=glint+reflection;
+    if(stone&&abs(world.y-.942)<.003&&bagCenter.y>0.){
+      vec2 edge=max(abs(world.xz-bagCenter.xz)-vec2(.17,.16),vec2(0.));
+      float contact=exp(-dot(edge,edge)*205.)*(1.-smoothstep(.134,.31,bagCenter.y-world.y));
+      radiance*=1.-.58*contact;
+    }
     vec3 color=displayRGB(radiance*(night?.769:stone?.765:.916));
     vec3 haze=night?vec3(.095,.161,.272):vec3(.79,.88,.93);
     pixel=vec4(mix(color,haze,smoothstep(11.,36.,distanceToEye)*.33),texel.a*opacity);
   }`);
   const caster=link(`#version 300 es
   layout(location=0) in vec3 pos;
+  layout(location=5) in vec3 rackOffset;
   uniform mat4 toSun;
-  void main(){gl_Position=toSun*vec4(pos,1.0);}`,`#version 300 es
+  void main(){gl_Position=toSun*vec4(pos+rackOffset,1.0);}`,`#version 300 es
   precision highp float;
   void main(){}`);
-  const sun=new OrthographicCamera(-19.7,19.7,19.7,-19.7,.5,70);
+  const sun=new OrthographicCamera(-17.6,17.6,17.6,-17.6,3,54);
   sun.position.set(-13,21,8.6);sun.lookAt(0,0,1.1);sun.updateMatrixWorld();
   const sunClip=new Matrix4().multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse);
   const maxSize=gl.getParameter(gl.MAX_TEXTURE_SIZE);
@@ -323,7 +366,7 @@ function hardware(canvas,gl) {
   gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'depth'),1);
   const uniform=k=>gl.getUniformLocation(program,k);
   const proj=uniform('proj'),light=uniform('light'),shadowMat=uniform('sun'),weight=uniform('strength');
-  const rackLight=uniform('rackLight');
+  const rackLight=uniform('rackLight'),bagCenter=uniform('bagCenter');
   const toSun=gl.getUniformLocation(caster,'toSun');
   const model=uniform('model'),eye=uniform('eye'),nightMode=uniform('night'),detail=uniform('detail');
   const noise=gl.createTexture();
@@ -337,10 +380,25 @@ function hardware(canvas,gl) {
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RG8,256,256,0,gl.RG,gl.UNSIGNED_BYTE,values);
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.uniform1i(uniform('grain'),2);gl.activeTexture(gl.TEXTURE0);
+  const relief=gl.createTexture();
+  gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,relief);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,256,0,gl.RGBA,gl.UNSIGNED_BYTE,floorRelief());
+  gl.generateMipmap(gl.TEXTURE_2D);gl.uniform1i(uniform('relief'),3);
+  gl.activeTexture(gl.TEXTURE0);
   const opacity=uniform('opacity'),jaw=uniform('jaw');
   const texes=new Map();
   const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
   const maxAniso=aniso?gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT):1;
+  let rigs,filter=0,actors=[];
+  function filtering(quality){
+    const value=Math.min(maxAniso,presets[quality].anisotropy);
+    if(!aniso||value===filter)return;
+    filter=value;
+    for(const texture of [...texes.values(),relief]){
+      gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,filter);
+    }
+  }
   function texture(pic){
     if(texes.has(pic))return texes.get(pic);
     const tex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tex);
@@ -350,7 +408,7 @@ function hardware(canvas,gl) {
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-    if(pic&&aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,maxAniso);
+    if(pic&&aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,filter);
     texes.set(pic,tex);return tex;
   }
   const buffers=new Map(),objects=[];
@@ -408,34 +466,74 @@ function hardware(canvas,gl) {
     gl.drawArrays(gl.POINTS,0,points.length/4);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   }
-  const send=b=>gl.drawElements(gl.TRIANGLES,b.idx.length,gl.UNSIGNED_INT,0);
-  return {gpu:true,invalidate(pic){
+  // A batch is built after visibility, stock and LOD selection. The per-item
+  // node survives for pickup, IK, and the CPU path. Each SKU occupies a single
+  // oriented stand so instance translations can stay in its local axes.
+  const rackBuffer=allocate();
+  const batches=new Map();
+  function collect(b){
+    if(!b.node.repeatSku)return false;
+    const key=b.node.repeatSku+'/'+b.idx.length;
+    let batch=batches.get(key);
+    if(!batch){
+      batch={locations:new Float32Array(48),count:0};
+      batches.set(key,batch);
+    }
+    if(!batch.count)batch.first=b;
+    const base=batch.first.node.rackPosition,p=b.node.rackPosition;
+    if(batch.count*3===batch.locations.length){
+      const larger=new Float32Array(batch.locations.length*2);
+      larger.set(batch.locations);batch.locations=larger;
+    }
+    const i=batch.count++*3;
+    batch.locations[i]=p.x-base.x;batch.locations[i+1]=p.y-base.y;batch.locations[i+2]=p.z-base.z;
+    return true;
+  }
+  function send(b,batch){
+    if(!batch)return gl.drawElements(gl.TRIANGLES,b.idx.length,gl.UNSIGNED_INT,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,rackBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER,batch.locations,gl.STREAM_DRAW);
+    gl.enableVertexAttribArray(5);gl.vertexAttribPointer(5,3,gl.FLOAT,false,12,0);
+    gl.vertexAttribDivisor(5,1);
+    gl.drawElementsInstanced(gl.TRIANGLES,b.idx.length,gl.UNSIGNED_INT,0,batch.count);
+    gl.vertexAttribDivisor(5,0);gl.disableVertexAttribArray(5);
+    batch.count=0;
+  }
+  return {gpu:true,attach(roster){
+    actors=roster;
+    rigs?.dispose();rigs=characterSystem(canvas,gl,actors,maxAniso);
+  },invalidate(pic){
     const tex=texes.get(pic);if(tex)gl.deleteTexture(tex);texes.delete(pic);
     // A price strip can change because a physical unit appeared or left the rack.
-    cachedDraws=null;
+    if(!pic?.displayOnly)cachedDraws=null;
   },draw(cam,draws,night,quality='auto',moving=false){
     const fast=quality==='low'||(moving&&quality==='auto');
-    const sunOn=shadows&&!night&&quality!=='low';
+    filtering(quality);
+    const sunOn=shadows&&!night&&presets[quality].shadow>0;
     const desktop=canvas.clientWidth>=768;
     if(shadowSize>2048&&(quality!=='ultra'||!desktop)){
       resizeShadow(2048);gl.activeTexture(gl.TEXTURE0);
     }
     if(saved&&(quality!=='auto'||!desktop))releaseCache();
     if(sunOn){
-      resizeShadow(quality==='ultra'&&maxSize>=4096&&desktop?4096:2048);
+      resizeShadow(desktop?presets[quality].shadow:2048);
       gl.activeTexture(gl.TEXTURE0);
       if(desktop&&quality==='auto')prepareCache();
       gl.useProgram(caster);
       gl.viewport(0,0,shadowSize,shadowSize);
-      gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.7,1.2);
+      gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.34,1.1);
+      function shadowDraw(b,batch){
+        bind(b);gl.uniformMatrix4fv(toSun,false,mvp.multiplyMatrices(sunClip,b.node.matrixWorld).elements);
+        send(b,batch);
+      }
       function cast(dynamic){
         for(const full of draws){
           const gate=full.gate;
           if(!gate||!!gate.character!==dynamic||!gate.visible||!full.node.visible||gate.noShadow||full.node.noShadow||full.node.transparent)continue;
           const b=dynamic&&quality==='ultra'?full:full.fast||full;
-          bind(b);gl.uniformMatrix4fv(toSun,false,mvp.multiplyMatrices(sunClip,b.node.matrixWorld).elements);
-          send(b);
+          if(!collect(b))shadowDraw(b);
         }
+        for(const batch of batches.values())if(batch.count)shadowDraw(batch.first,batch);
       }
       let visibleMask=0;
       if(saved){
@@ -457,16 +555,36 @@ function hardware(canvas,gl) {
     }
     gl.useProgram(program);
     gl.uniform1i(nightMode,night?1:0);
+    const bag=actors.find(a=>a.body.visible&&a.subject?.stage==='pay'&&a.paperBag?.visible);
+    if(bag){
+      center.setFromMatrixPosition(bag.paperBag.matrixWorld);
+      gl.uniform3f(bagCenter,center.x,center.y,center.z);
+    }else gl.uniform3f(bagCenter,0,0,0);
     gl.uniform1i(detail,quality==='low'?0:1);
     gl.uniform3f(eye,cam.position.x,cam.position.y,cam.position.z);
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    if(rigs?.ready){
+      // Draw opaque skins into the same depth buffer first. The stock caster
+      // retains the cheap articulated proxy. Restore the raw GL bindings.
+      gl.bindVertexArray(null);
+      const ok=rigs.draw(cam,night);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.viewport(0,0,canvas.width,canvas.height);
+      gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);
+      gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.frontFace(gl.CCW);
+      gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(program);
+      for(const [unit,map] of [[gl.TEXTURE1,depth],[gl.TEXTURE2,noise],[gl.TEXTURE3,relief]]){
+        gl.activeTexture(unit);gl.bindTexture(gl.TEXTURE_2D,map);
+      }
+      gl.activeTexture(gl.TEXTURE0);
+      if(!ok)gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    }
     const visible=prepare(cam,draws,fast,quality==='auto');
     visible.sort((a,b)=>a.sortKey-b.sortKey);
     gl.disable(gl.BLEND);
-    let transparent=false;
-    for(const b of visible){
-      if(!transparent&&b.node.transparent){gl.enable(gl.BLEND);gl.depthMask(false);transparent=true}
+    function paint(b,batch){
       gl.uniform1f(opacity,b.node.opacity??1);gl.uniform1f(jaw,b.node.jaw||0);
       bind(b);gl.bindTexture(gl.TEXTURE_2D,texture(b.pic));
       gl.uniform1f(rackLight,b.node.rackLight||0);
@@ -475,18 +593,25 @@ function hardware(canvas,gl) {
       gl.uniformMatrix4fv(shadowMat,false,mvp.multiplyMatrices(sunClip,b.node.matrixWorld).elements);
       gl.uniform3fv(light,night?b.dark:[1,1,1]);
       gl.uniformMatrix4fv(proj,false,mvp.multiplyMatrices(clip,b.node.matrixWorld).elements);
-      send(b);
+      send(b,batch);
     }
-    gl.enable(gl.BLEND);halo(cam,visible,night);
+    let i=0;
+    for(;i<visible.length&&!visible[i].node.transparent;i++){
+      if(!collect(visible[i]))paint(visible[i]);
+    }
+    for(const batch of batches.values())if(batch.count)paint(batch.first,batch);
+    gl.enable(gl.BLEND);gl.depthMask(false);
+    for(;i<visible.length;i++)paint(visible[i]);
+    halo(cam,visible,night);
     gl.depthMask(true);
   },dispose(){
-    releaseCache();
+    rigs?.dispose();releaseCache();
     gl.deleteVertexArray(glowArray);gl.deleteProgram(glow);
     for(const vao of buffers.values())gl.deleteVertexArray(vao);
     for(const b of objects)gl.deleteBuffer(b);
-    for(const t of [...texes.values(),noise,depth])gl.deleteTexture(t);
+    for(const t of [...texes.values(),noise,relief,depth])gl.deleteTexture(t);
     gl.deleteFramebuffer(fb);gl.deleteProgram(program);gl.deleteProgram(caster);
-    buffers.clear();objects.length=0;texes.clear();
+    batches.clear();buffers.clear();objects.length=0;texes.clear();
   }};
 }
 

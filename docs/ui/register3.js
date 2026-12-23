@@ -1,7 +1,7 @@
 // The register occupies the front metre. Keep the side aisles and the
 // standing space between the worktop and the back bar clear of props.
-import {registerState,scannedAmount,till} from './timing3.js?v=20261223-basket2';
-import {group,box,tube,ball,hoop,image,plane,seeded,shade} from './mesh3.js?v=20261223-basket2';
+import {registerState,scannedAmount,till} from './timing3.js?v=20261223-visual1';
+import {group,box,tube,ball,hoop,image,plane,seeded,shade} from './mesh3.js?v=20261223-visual1';
 const dark='#183831',paper='#ffefc9',gold='#d4aa63',black='#21282b';
 const brass=o=>o.finish='metal';
 function badge(c,x,y,r,color){
@@ -25,12 +25,16 @@ function display(g){
   box(pos,0,.138,-.039,.087,.254,.078,'#374243',.014);
   box(pos,0,.262,0,.566,.342,.062,black,.023,-.146);
   const glass=image(768,440,()=>{});
+  glass.displayOnly=true;
   const c=glass.getContext('2d');
   let last;
   g.showSale=(customer,invalidate)=>{
     const active=customer?.stage==='pay';
     const {index,paid,progress}=active?registerState(customer):{};
     const item=active&&customer.items[index];
+    const feed=active?Math.max(0,Math.min(1,(paid-till.tap)/.79)):0;
+    receipt.visible=feed>0;
+    receipt.scale.y=Math.max(.001,feed*feed*(3-2*feed));
     const key=active?[customer.id,customer.visit,item.sku,customer.scanned,paid>=till.tap,progress>till.reader].join('.'):'';
     if(key===last)return;
     last=key;
@@ -38,10 +42,10 @@ function display(g){
     grad.addColorStop(0,'#215645');grad.addColorStop(1,'#0d2828');
     c.fillStyle=grad;c.fillRect(0,0,768,440);
     c.textAlign='center';badge(c,384,86,40,'#e6c07e');
-    c.fillStyle=paper;c.font='bold 63px Inter,Arial,sans-serif';
+    c.fillStyle=paper;c.font='bold 63px Inter,"Segoe UI","DejaVu Sans",Arial,sans-serif';
     const complete=active&&paid>=till.tap;
     c.fillText(complete?'Đã thanh toán':item?item.name:'Thực phẩm sạch',384,211,682);
-    c.fillStyle='#d4e6cc';c.font='500 35px Inter,Arial,sans-serif';
+    c.fillStyle='#d4e6cc';c.font='500 35px Inter,"Segoe UI","DejaVu Sans",Arial,sans-serif';
     const count=active&&customer.scanned;
     const amount=active&&scannedAmount(customer);
     c.fillText(active?count+' / '+customer.items.length+' món   ·   '+amount.toLocaleString('vi-VN')+' đ':'Kính chào quý khách',384,294);
@@ -50,8 +54,8 @@ function display(g){
     c.fillStyle='#f7ffff0a';c.beginPath();c.moveTo(0,0);c.lineTo(350,0);c.lineTo(124,440);c.lineTo(0,440);c.fill();
     invalidate?.(glass);
   };
-  g.showSale(null);
-  panel(pos,0,.267,.032,.523,.296,glass).rotation.x=-.146;
+  const screen=panel(pos,0,.267,.032,.523,.296,glass);
+  screen.rotation.x=-.146;screen.finish='screen';
   const led=ball(pos,.228,.112,.011,.006,.004,.003,'#b6ec78');led.unlit=true;
   box(pos,.028,.267,-.041,.494,.28,.012,'#223d36',.005,-.146);
   // A sloping keypad, a flush scan bed and a thermal printer.
@@ -77,8 +81,11 @@ function display(g){
   const tillBox=group(g,.709,.943,.196,-.086);
   box(tillBox,0,.077,0,.22,.156,.249,black,.022);
   box(tillBox,0,.153,.018,.174,.016,.022,'#0e1e21');
-  box(tillBox,0,.196,.009,.126,.092,.004,'#f8eed7',0,-.26);
-  for(let i=0;i<4;i++)box(tillBox,-.011,.227-i*.011,.005+i*.003,i%2?.078:.095,.002,.002,'#85786c',0,-.26);
+  const receipt=group(tillBox,0,.156,.018,0,true);
+  receipt.noShadow=true;receipt.rotation.x=-.24;
+  box(receipt,0,.083,0,.126,.166,.004,'#fff7df');
+  for(let i=0;i<9;i++)box(receipt,-.008,.147-i*.014,.0026,i%2?.078:.095,.002,.001,'#66594c');
+  g.showSale(null);
   ball(tillBox,.061,.108,.126,.007,.007,.004,'#89d894').unlit=true;
 }
 function shoppingBag(g,x,z,yaw,grain){
@@ -92,7 +99,7 @@ function shoppingBag(g,x,z,yaw,grain){
   box(bag,0,.442,0,.318,.009,.245,'#6a3b1c');
   const logo=image(384,320,(c,w,h)=>{
     c.fillStyle='#dca55e';c.fillRect(0,0,w,h);badge(c,192,120,83,dark);
-    c.fillStyle=dark;c.textAlign='center';c.font='bold 44px Georgia,serif';c.fillText('Thực phẩm sạch',192,249,335);
+    c.fillStyle=dark;c.textAlign='center';c.font='bold 44px Inter,"Segoe UI","DejaVu Sans",sans-serif';c.fillText('Thực phẩm sạch',192,249,335);
   });
   panel(bag,0,.227,.14,.22,.183,logo);
   for(let i=-2;i<=2;i++)ball(bag,i*.053,.469,.012,.054,.108+i*.01,.046,i%2?'#607e28':'#a0b643',11,-.46,0,-i*.23);
@@ -108,7 +115,7 @@ function backBar(g,grain,slat){
   for(const s of [-1,1])brass(box(g,.59*s,1.49,-1.347,.013,2.291,.013,gold));
   const logo=image(768,370,(c,w,h)=>{
     c.fillStyle=dark;c.fillRect(0,0,w,h);badge(c,w/2,81,78,'#f2cb83');
-    c.textAlign='center';c.fillStyle=paper;c.font='bold 88px Georgia,serif';
+    c.textAlign='center';c.fillStyle=paper;c.font='bold 82px Inter,"Segoe UI","DejaVu Sans",sans-serif';
     c.fillText('Thực phẩm sạch',w/2,258,690);
     c.fillStyle=gold;c.fillRect(258,314,252,4);
   });
@@ -116,7 +123,7 @@ function backBar(g,grain,slat){
   const jars=['#913d1e','#405330','#a75814','#8f5c2d'];
   const stickers=['Mật ong','Ô liu','Cam','Hạt điều'].map((s,i)=>image(192,180,(c,w,h)=>{
     c.fillStyle=paper;c.fillRect(0,0,w,h);badge(c,w/2,52,42,jars[i]);
-    c.fillStyle=dark;c.textAlign='center';c.font='bold 41px Georgia';c.fillText(s,w/2,138,162);
+    c.fillStyle=dark;c.textAlign='center';c.font='bold 41px Inter,"Segoe UI","DejaVu Sans",sans-serif';c.fillText(s,w/2,138,162);
   }));
   for(const side of [-1,1]){
     const shelf=group(g,side*1.397,0,-1.299);
@@ -130,13 +137,14 @@ function backBar(g,grain,slat){
       if(row===3)continue;
       for(let i=-4;i<=4;i++){
         const k=(row+(side>0?1:0)+Math.floor((i+4)/3))%4;
-        const jar=group(shelf,i*.159,y+.024,rand()*.042,-.12+rand()*.24);
-        const h=[.166,.259,.199,.22][k];
+        const jar=group(shelf,i*.159,y+.022,rand()*.042,-.21+rand()*.42);
+        const h=[.166,.259,.199,.22][k]+.023*Math.cos(i*4+row);
         tube(jar,0,h/2,0,.069,.072,h,jars[k],16);
         tube(jar,0,h+.016,0,k===1?.027:.062,.069,.034,jars[k],16);
         if(k===1)tube(jar,0,h+.064,0,.024,.027,.068,'#2a402c',12);
         brass(tube(jar,0,h+(k===1?.107:.045),0,k===1?.028:.068,k===1?.029:.069,.027,gold,16));
         tube(jar,0,h*.48,0,.071,.072,.104,paper,16);
+        brass(tube(jar,0,.023,0,.073,.073,.008,k%2?gold:paper,16));
         panel(jar,0,h*.48,.073,.091,.093,stickers[k]);
       }
     }

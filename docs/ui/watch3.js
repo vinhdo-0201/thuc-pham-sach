@@ -1,7 +1,7 @@
 import {Vector3} from './lib/three.core.min.js';
-import {activity,registerState,scannedAmount,till} from './timing3.js?v=20261223-basket2';
-import {checkout,local,frontZ,backZ} from './plan3.js?v=20261223-basket2';
-import {ease,angleDelta} from './motion3.js?v=20261223-basket2';
+import {activity,registerState,scannedAmount,till} from './timing3.js?v=20261223-visual1';
+import {checkout,local,frontZ,backZ} from './plan3.js?v=20261223-visual1';
+import {ease,angleDelta} from './motion3.js?v=20261223-visual1';
 import {ico} from './kit.js?v=20261212-2';
 
 export function watchView(){

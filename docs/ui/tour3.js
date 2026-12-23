@@ -1,14 +1,16 @@
-import {watchView,subject,createWatch} from './watch3.js?v=20261223-basket2';
-import {registerState} from './timing3.js?v=20261223-basket2';
-import {createCrowd} from './crowd3.js?v=20261223-basket2';
-import {createDelivery} from './delivery3.js?v=20261223-basket2';
-import {articulate,cratePose} from './people3.js?v=20261223-basket2';
+import {presets} from './lighting3.js?v=20261223-visual1';
+import {sockets} from './characterSystem3.js?v=20261223-visual1';
+import {watchView,subject,createWatch} from './watch3.js?v=20261223-visual1';
+import {registerState,till} from './timing3.js?v=20261223-visual1';
+import {createCrowd} from './crowd3.js?v=20261223-visual1';
+import {createDelivery} from './delivery3.js?v=20261223-visual1';
+import {articulate,cratePose} from './people3.js?v=20261223-visual1';
 import {PerspectiveCamera,Vector3} from './lib/three.core.min.js';
-import {shelfProducts} from './shelf3.js?v=20261223-basket2';
-import {buildMarket} from './market3.js?v=20261223-basket2';
-import {renderer} from './render3.js?v=20261223-basket2';
-import {booths,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261223-basket2';
-import {angleDelta,createWalker,ease} from './motion3.js?v=20261223-basket2';
+import {shelfProducts} from './shelf3.js?v=20261223-visual1';
+import {buildMarket} from './market3.js?v=20261223-visual1';
+import {renderer} from './render3.js?v=20261223-visual1';
+import {booths,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261223-visual1';
+import {angleDelta,createWalker,ease} from './motion3.js?v=20261223-visual1';
 import {ico} from './kit.js?v=20261212-2';
 
 const pi=Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -224,7 +226,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   visibility.observe(surface);
   const qualityOptions=[
     ['auto','Cân bằng','Tự điều chỉnh độ nét và bóng khi di chuyển theo tốc độ máy.'],
-    ['ultra','Tối đa (Ultra)','Độ phân giải cao, vân bề mặt và bóng mềm chi tiết.'],
+    ['ultra','Cao','Độ phân giải cao, vân bề mặt và bóng mềm chi tiết.'],
     ['low','Mượt','Giảm độ phân giải và tắt bóng động để đi lại nhẹ hơn.']
   ];
   let quality='auto',scale=1,perfCount=0,perfTotal=0,lightMotion=false;
@@ -511,7 +513,9 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     showRoute();
     scene.showSale(payer,pic=>ren.invalidate(pic));
     scene.changeCard.visible=false;
-    scene.scanner.visible=payer?.stage==='pay'&&registerState(payer).reading;
+    const scan=payer?.stage==='pay'?registerState(payer):null;
+    scene.scanner.visible=!!scan?.reading;
+    if(scan?.reading)scene.scanner.position.z=checkout.z+.318+.48*(scan.progress-till.scan);
     for(let i=0;i<people.length;i++){
       const npc=people[i],c=crowd.customers[i];
       if(c){
@@ -527,7 +531,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
           if(paid>.08&&paid<1.18){
             const card=scene.changeCard,wrist=npc.arms[1].wrist;
             card.visible=true;
-            card.position.set(-.041,-.122,.015);wrist.localToWorld(card.position);
+            card.position.set(...sockets.card);wrist.localToWorld(card.position);
             wrist.getWorldQuaternion(card.quaternion);card.rotateX(1.34);
           }
         }
@@ -696,9 +700,9 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     camera.updateProjectionMatrix();
     const sharp=quality==='ultra',lite=quality==='low';
     const density=window.devicePixelRatio||1;
-    const pixelBudget=ren.gpu?(sharp?8294400:lite?1048576:3200000):
+    const pixelBudget=ren.gpu?presets[quality].pixels:
       high?(sharp?1950000:lite?490000:925000):(sharp?975000:lite?280000:525000);
-    const ratio=ren.gpu?(sharp?Math.max(2.35,density):lite?1:Math.max(1.5,density)):
+    const ratio=ren.gpu?Math.min(presets[quality].dpr,Math.max(lite?1:sharp?1.5:1.2,density)):
       high?(sharp?2.35:lite?1.2:1.9):(sharp?1.32:1);
     const motionScale=watch.current?Math.max(scale,ren.gpu?.69:watch.rate<1?1:.85):scale;
     const dpr=Math.min(ratio,2.75,Math.sqrt(pixelBudget/(w*h)))*(quality==='auto'&&!high?motionScale:1);
@@ -825,7 +829,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     listen(joy,event,e=>{if(e.pointerId===joyId)releaseStick()});
   listen(area.querySelector('#tour-dialog'),'close',()=>{dirty=true;scanUntil=0});
   listen(cn,'webglcontextlost',e=>{e.preventDefault();if(running)message('Đang khôi phục đồ họa…',0)});
-  listen(cn,'webglcontextrestored',()=>{if(running){ren=renderer(cn);dirty=true;notice.hidden=true}});
+  listen(cn,'webglcontextrestored',()=>{if(running&&scene){ren?.dispose();ren=renderer(cn);ren.attach?.(scene.people);dirty=true;notice.hidden=true}});
   const observer=new ResizeObserver(()=>dirty=true);observer.observe(surface);
   function sync(){
     if(watch.current)watch.set(null);
@@ -845,14 +849,17 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   function launch(){
     if(!running)return;
     try{
-      ren=renderer(cn);scene=buildMarket(products,photos);sync();reset(true);
+      ren=renderer(cn);scene=buildMarket(products,photos);ren.attach?.(scene.people);sync();reset(true);
       time=1;resize(true);pose();updateHint();locate();ren.draw(camera,scene.draws,night,quality,!hires);
       surface.querySelector('.tour-wait').hidden=true;
       request=requestAnimationFrame(loop);
-    }catch(e){scene=null;console.error(e);failure()}
+    }catch(e){ren?.dispose();ren=null;scene=null;console.error(e);failure()}
   }
-  const signage=['700 32px "Playfair Display"','700 26px Inter'];
-  const fonts=signage.map(font=>document.fonts?.load(font,'Thực phẩm sạch • Trứng và gạo').catch(()=>null));
+  // Canvas labels are baked once. Request every local subset before painting.
+  const glyphs=['Thực phẩm sạch • NƯỚC ÉP | 4°C · SỮA TƯƠI · Kính chào quý khách · Đã thanh toán ₫',
+    ...booths.map(b=>b.name),...products.map(p=>p.name)].join(' ').normalize('NFC');
+  const fonts=['700 32px "Playfair Display"','700 26px Inter','500 26px Inter'].map(
+    font=>document.fonts?.load(font,glyphs).catch(()=>null));
   // Local poster photos are optional. A slow image never blocks the entrance.
   const photos=new Map();
   const ids=booths.filter(b=>b.category).flatMap(b=>shelfProducts(b.id).map(s=>s.toLowerCase()));
@@ -862,7 +869,10 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     photo.onerror=()=>done();
     photo.src=new URL('../food/'+id+'.webp',import.meta.url).href;
   }));
-  Promise.race([Promise.all([...fonts,...posters]),new Promise(done=>setTimeout(done,1000))])
+  Promise.all([
+    Promise.race([Promise.all(posters),new Promise(done=>setTimeout(done,1000))]),
+    Promise.race([Promise.all(fonts),new Promise(done=>setTimeout(done,3500))])
+  ])
     .then(()=>requestAnimationFrame(()=>requestAnimationFrame(launch)));
   function updateProducts(list){
     products=list;refreshBadges();

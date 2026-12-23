@@ -253,7 +253,8 @@ function portrait(h,woman,hairColor,style,employee,tone){
   if(employee){
     const cap=group(h,0,.017,-.002);
     cut(cap,[[.135,.001,.001],[.132,.041,.048],[.119,.07,.083],[.096,.103,.129],[.064,.113,.137],[.042,.111,.134]],'#174f3c',.009,32);
-    ball(cap,0,.051,.111,.097,.007,.072,'#205743',24,-.015);
+    ball(cap,0,.057,.107,.097,.006,.061,'#205743',24,-.108);
+    stroke(cap,[[-.085,.059,.13],[-.052,.062,.157],[0,.064,.168],[.052,.062,.157],[.085,.059,.13]],.0016,'#81a98b');
     tube(cap,0,.137,0,.008,.008,.006,brass);
     for(const s of [-1,1])ball(cap,s*.009,.082,.135,.007,.015,.004,'#fff1bc',10,-.32,0,s*-.58);
   }
@@ -322,6 +323,7 @@ export function person(parent,x,z,angle,opt){
   const body=group(parent,x,0,z,angle,true);body.gate=true;body.character=true;
   body.scale.setScalar(size);
   const pivot=group(body,0,.888,0,0,true),core=group(pivot,0,0,0,0,true);
+  pivot.avatar=true;
   const shoulders=woman?.175:.199,skin='#e7af8c';
   const neck=group(core,0,.485,0);
   cut(neck,[[.168,.041,.042],[.131,.048,.049],[.099,.046,.047,.003],[.062,.05,.048,.003],[.026,.06,.055],[-.02,.075,.056]],skin,0,28);
@@ -517,6 +519,7 @@ function grasp(a,j,phase,brake,lean){
 }
 
 export function articulate(a,t,phase,amount,seed=0,run=0,lean=0,serving=false,brake=0,context=null){
+  a.renderTime=t;a.subject=a.employee?context?.payer:context?.customer;
   const state=behaviour(a,t,seed,context,amount,lean);
   const {weight,breath,headYaw,turn,reach,inspect,spring,down}=state;
   const k=Math.cos(phase),swing=Math.sin(phase),idle=1-amount;
@@ -543,7 +546,7 @@ export function articulate(a,t,phase,amount,seed=0,run=0,lean=0,serving=false,br
     a.head.tip.rotation.set(spring('tip',pitch*.78,11)-pitch*.66,0,spring('trailing',sway,9)-sway*.59);
   }
   if(a.skirt){
-    a.skirt.rotation.set(spring('hemX',-.039*inspect,6),spring('hemY',-.24*headYaw,5),spring('hemZ',-.025*weight,5));
+    a.skirt.rotation.set(spring('hemX',-.039*inspect,6),spring('hemY',-.24*headYaw+.097*amount*Math.cos(phase-.62),10),spring('hemZ',-.025*weight+.06*swing*amount,11));
   }
   const box=context?.load;
   if(box){
@@ -599,12 +602,21 @@ export function articulate(a,t,phase,amount,seed=0,run=0,lean=0,serving=false,br
   if(serving)serve(a,context?.scanTime??state.time,seed,Number(serving));
   if(box)grasp(a,box,phase,brake,lean);
   const customer=context?.customer;
-  if(customer)supportBasket(a,customer);
+  if(customer){
+    if(customer.items.length&&['depart','exit','outside'].includes(customer.stage)){
+      const sway=amount*Math.sin(phase-.49);
+      a.core.rotation.z+=.018*sway;
+      a.arms[0].wrist.rotation.z+=.074*sway;
+    }
+    supportBasket(a,customer);
+  }
   if(a.employee&&context?.goods){
     if(serving&&context.payer?.stage==='pay'){
       const u=Number(serving);
       a.core.rotation.x+=u*.369;
-      a.head.rotation.x+=u*.135;
+      // Let the eyes lead the scan. Keep the brim above the line of sight.
+      a.head.rotation.x-=u*(a.core.rotation.x+a.head.rotation.x-.29);
+      for(const eye of a.eyes)eye.rotation.x+=.16*u;
       cashierPose(a,context.payer,context.goods);
     }else cashierPose(a,null,context.goods);
   }

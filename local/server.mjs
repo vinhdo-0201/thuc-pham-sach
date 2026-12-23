@@ -23,6 +23,7 @@ const mime = {
   '.woff2': 'font/woff2',
   '.webp': 'image/webp',
   '.txt': 'text/plain; charset=utf-8',
+  '.glb': 'model/gltf-binary',
   '.zip': 'application/zip',
 };
 const server = createServer(async (req, res) => {

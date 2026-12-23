@@ -105,7 +105,7 @@ function simplify(b){
 
 // Extra normal, surface type, albedo and cavity term for the GPU. Keep
 // pre-lit colours in the original buffer for the software renderer.
-export const finish={flat:0,cloth:1,paint:2,produce:3,stone:4,skin:5,metal:6,wood:7,city:8,hair:9,eye:10,denim:11,linen:12,wicker:13,leaf:14,glass:15};
+export const finish={flat:0,cloth:1,paint:2,produce:3,stone:4,skin:5,metal:6,wood:7,city:8,hair:9,eye:10,denim:11,linen:12,wicker:13,leaf:14,glass:15,screen:16,foliage:17};
 function material(o,gate,node){
   if(o.finish)return finish[o.finish];
   if(o.pic?.weave)return finish.cloth;
@@ -122,16 +122,19 @@ function material(o,gate,node){
 export function bake(root){
   root.updateMatrixWorld(true);
   const packets=[],clamp=v=>Math.min(255,v);
-  function visit(node,gate,dark){
+  function visit(node,gate,dark,avatar=false){
+    avatar=avatar||!!node.avatar;
     if(node.gate)gate=node;
     const set=new Map(),next=[];
     inv.copy(node.matrixWorld).invert();
     function walk(o,tone){
-      if(o!==node&&o.moving){next.push([o,gate,tone]);return}
+      if(o!==node&&o.moving){next.push([o,gate,tone,avatar]);return}
       if(o.tone)tone=o.tone;
       if(o.geo){
-        const key=o.pic||tone;
-        if(!set.has(key))set.set(key,{node,gate,idx:[],data:[],surface:[],pic:o.pic,dark:tone,min:new Vector3(1e4,1e4,1e4),max:new Vector3(-1e4,-1e4,-1e4)});
+        // The corner of a packing stamp is reserved for untextured faces.
+        const stamp=node.packLabel;
+        const key=o.pic||stamp||tone;
+        if(!set.has(key))set.set(key,{node,gate,avatar,idx:[],data:[],surface:[],pic:o.pic||stamp,dark:tone,min:new Vector3(1e4,1e4,1e4),max:new Vector3(-1e4,-1e4,-1e4)});
         const b=set.get(key),off=b.data.length/8;
         const {position,normal:norm,uv,color:tones}=o.geo.attributes;
         const color=parseInt(o.tint.slice(1),16),r=color>>16,g=color>>8&255,blue=color&255;
@@ -161,7 +164,7 @@ export function bake(root){
           const navy=blue*(tones?tones.getZ(i):1);
 
           b.surface.push(127.5*(1+localNormal.x),127.5*(1+localNormal.y),127.5*(1+localNormal.z),kind,red,green,navy,255*ao);
-          b.data.push(V.x,V.y,V.z,clamp(red*(light+.16*warmth)+glow),clamp(green*light+glow),clamp(navy*(light-warmth+.047*!o.unlit)+glow),uv.getX(i),1-uv.getY(i));
+          b.data.push(V.x,V.y,V.z,clamp(red*(light+.16*warmth)+glow),clamp(green*light+glow),clamp(navy*(light-warmth+.047*!o.unlit)+glow),stamp&&!o.pic?0:uv.getX(i),stamp&&!o.pic?0:1-uv.getY(i));
         }
         if(o.geo.index)for(const i of o.geo.index.array)b.idx.push(off+i);
         else for(let i=0;i<position.count;i++)b.idx.push(off+i);

@@ -5,7 +5,7 @@ export const booths=[
  ['pay','Thanh toán','',0,-4.92,0,'#19584b','basket'],
  ['meat','Thịt tươi','Thịt tươi',-5.75,-4.1,.32,'#943e35','beef'],
  ['fish','Hải sản','Hải sản tươi',5.75,-4.1,-.32,'#2e6881','fish'],
- ['grain','Trứng & gạo','Trứng & ngũ cốc',-6.35,8.32,Math.PI-.54,'#9e5e24','wheat'],
+ ['grain','Trứng & Gạo','Trứng & ngũ cốc',-6.35,8.32,Math.PI-.54,'#9e5e24','wheat'],
  ['bean','Đậu hũ','Đậu & chế phẩm',-3.78,12.65,Math.PI,'#567345','leaf'],
  ['tin','Đồ hộp','Thịt hộp & chế biến',3.78,12.65,Math.PI,'#365d79','box'],
  ['meal','Món chín','Món chín',6.35,8.32,Math.PI+.6,'#a34826','drumstick']
