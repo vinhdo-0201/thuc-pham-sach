@@ -1,18 +1,19 @@
-import {booths,unloading,open,pathTo} from './plan3.js?v=20261223-market4';
-import {smooth} from './life3.js?v=20261223-market4';
+import {booths,unloading,open,pathTo} from './plan3.js?v=20261223-inspect1';
+import {smooth} from './life3.js?v=20261223-inspect1';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const atShelf=b=>[1.55,1.69,1.82,2.07].map(z=>b.spot(0,z)).find(q=>open(q.x,q.z,.04,true));
 export function createDelivery(walker,getStore,finish){
   let job=null;
-  function start(lines){
+  function start(lines,ticket){
     const store=getStore();
     if(job||distance(walker.p,unloading)>.08||!store.canReceive(lines))return false;
+    if(ticket&&(lines!==ticket.lines||!store.ready(ticket)))return false;
     const target=booths.find(b=>b.category===store.product(lines[0].sku).category);
     if(!target)return false;
     const to=atShelf(target);
     if(!to||!pathTo(walker.p,to,true).length)return false;
     walker.halt();
-    job={target,to,stage:'lift',age:0,manual:false,lines:lines.map(({sku,qty})=>({sku,qty})),
+    job={target,ticket,to,stage:'lift',age:0,manual:false,lines:lines.map(({sku,qty})=>({sku,qty})),
       locked:new Set(lines.map(l=>l.sku)),weight:0,extend:1,lower:1};
     return true;
   }
@@ -52,7 +53,7 @@ export function createDelivery(walker,getStore,finish){
       if(j.age>1.21){
         // Consume the job first so no duplicate frame or double tap can post twice.
         clear();
-        finish(getStore().receive(j.lines),j.target);
+        finish(j.ticket?getStore().accept(j.ticket):getStore().receive(j.lines),j.target);
       }
     }
   }

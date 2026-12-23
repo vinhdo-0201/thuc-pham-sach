@@ -4,7 +4,7 @@ import {articulate,cratePose} from './people3.js';
 import {PerspectiveCamera,Vector3} from './lib/three.core.min.js';
 import {buildMarket} from './market3.js';
 import {renderer} from './render3.js';
-import {booths,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js';
+import {booths,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js';
 import {angleDelta,createWalker,ease} from './motion3.js';
 import {ico} from './kit.js';
 
@@ -25,15 +25,23 @@ const icon=key=>svg(controls[key][1]);
 const mouse=svg('<rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/>');
 export function tourView(standalone){
   return `<section id="tour" aria-label="Cửa hàng 3D">
-  <div class="tour-title">
-    <div class="tour-heading"><${standalone?'h1':'h2'}>Dạo chợ <em>3D</em></${standalone?'h1':'h2'}>
-      <p>Mua sắm, trực quầy và nhập hàng trong siêu thị mô phỏng.</p>
+  <header class="tour-title">
+    <div class="tour-heading">
+      <svg class="fresh-mark" viewBox="0 0 42 42" aria-hidden="true"><rect width="42" height="42" rx="13" fill="#0b513f"/>
+        <path d="M10 19c0 10 4 14 14 14-1-10-5-14-14-14" fill="#eefce3"/>
+        <path d="M18 18c3-7 8-9 15-9 0 9-2 16-9 18l-2-4 6-9-8 7z" fill="#bdf370"/>
+      </svg>
+      <${standalone?'h1':'h2'}>Siêu thị <em>3D</em></${standalone?'h1':'h2'}>
+    </div>
+    <div class="role-switch" role="group" aria-label="Đổi vai">
+      <button data-role="buyer" aria-pressed="true">${ico('basket',18)}Người mua</button>
+      <button data-role="seller" aria-pressed="false">${ico('user',18)}Nhân viên</button>
     </div>
     <div class="tour-links">
-      ${standalone?'<a href="/">'+ico('store',17)+' Cửa hàng chính</a>':'<a href="/cho-3d.html">Mở riêng '+ico('upRight',17)+'</a>'}
-      <button data-tour="map">${icon('map')}Đến quầy${svg('<path d="m6 9 6 6 6-6"/>')}</button>
+      ${standalone?'<a href="/">Cửa hàng chính '+ico('upRight',16)+'</a>':'<a href="/cho-3d.html">Mở riêng '+ico('upRight',16)+'</a>'}
+      <button data-tour="map">${icon('map')}Bản đồ</button>
     </div>
-  </div>
+  </header>
   <div id="viewport">
     <div class="cv-sky"></div>
     <canvas id="market-canvas" aria-label="Dùng WASD để đi, giữ Shift để chạy. Kéo để xoay, nhấn E hoặc chạm quầy hàng." tabindex="0"></canvas>
@@ -41,25 +49,35 @@ export function tourView(standalone){
     <div id="sky-labels" hidden>${destinations.filter(b=>b!==entry).map(b=>`<button data-visit="${b.id}" style="--zone:${b.color||'#296052'}">${b===dock?'Cửa sau':b===exit?'Cửa trước':b.name}<small></small></button>`).join('')}<i></i></div>
     <div id="scene-film"></div>
     <div class="tour-tools">${Object.entries(controls).map(([k,[s]])=>`<button data-tour="${k}" aria-label="${s}" title="${s}">${icon(k)}</button>`).join('')}</div>
-    <div class="role-switch" role="group" aria-label="Đổi vai">
-      <button data-role="buyer" aria-pressed="true">${ico('user',18)}Người mua</button>
-      <button data-role="seller" aria-pressed="false">${ico('store',18)}Nhân viên</button>
-    </div>
-    <button id="street" data-tour="street">${ico('store',17)}<span>Vào siêu thị</span></button>
-    <button id="journal" data-demo="log" hidden>${ico('history',17)}<span>Nhật ký</span></button>
+    <button class="locator" data-tour="overview" aria-label="Xem sơ đồ toàn cảnh">
+      <svg viewBox="0 0 96 106" aria-hidden="true">
+        <path d="M2 2h92v102H2z" fill="#deecdf"/>
+        <path d="M2 11h92v77H2z" fill="#fafbf4" stroke="#b3cebd" stroke-width="1.3"/>
+        <path d="M48 8v91M6 60h84" stroke="#e7eee2" stroke-width="7"/>
+        ${booths.map(b=>`<rect x="-8" y="-4" width="16" height="8" rx="2" fill="${b.color}" opacity=".83"
+          transform="translate(${48+4.34*b.x} ${39+3.29*b.z}) rotate(${-b.angle*180/pi})"/>`).join('')}
+        <path d="M42 8h12m-12 81h12" stroke="#36a26d" stroke-width="3.5"/>
+        <g class="locator-people" fill="#d47b39" stroke="white" stroke-width=".75">${'<circle r="2.4"/>'.repeat(4)}</g>
+        <path class="locator-me" fill="#0e5a48" stroke="white" stroke-width="1.2" d="M0 6 -5 -5 0 -3 5 -5Z"/>
+      </svg>
+      <span><b>Cửa trước</b><small></small></span>
+    </button>
     <div class="trip" hidden>
       <div><small></small><b></b><progress value="0" max="1"></progress></div>
       <button data-tour="resume">Tự đi</button>
       <button data-tour="abort" aria-label="Hủy chuyến nhập hàng">${ico('close',18)}</button>
     </div>
-    <button id="station" data-tour="station" hidden>${ico('store',18)}<span>Vào quầy</span></button>
     <button id="interact" data-tour="use" hidden><kbd>E</kbd><span></span></button>
     <span class="tour-status" role="status" hidden></span>
     <div id="joystick" aria-label="Cần điều khiển di chuyển"><span></span></div>
     <div class="tour-actions">
-      <button data-demo="orders" id="tour-orders" title="Đơn thử">${ico('receipt',20)}<span>Đơn thử</span><b hidden></b></button>
-      <button data-demo="cart" id="tour-bag">${ico('basket',20)}<span>Giỏ thử</span><b>0</b></button>
-      <button data-tour="dock" id="tour-stock" hidden>${ico('box',20)}<span>Nhập hàng</span></button>
+      <button id="street" data-tour="street">${ico('store',19)}<span>Vào siêu thị</span></button>
+      <button id="station" data-tour="station" hidden>${ico('cash',19)}<span>Vào quầy</span></button>
+      <button data-demo="orders" id="tour-orders">${ico('receipt',19)}<span>Đơn thử</span><b hidden></b></button>
+      <button id="journal" data-op="log" hidden>${ico('history',19)}<span>Nhật ký</span></button>
+      <button id="audit" data-op="book" hidden>${ico('clipboard',19)}<span>Kiểm kê</span><b hidden></b></button>
+      <button data-demo="cart" id="tour-bag">${ico('basket',19)}<span>Giỏ thử</span><b>0</b></button>
+      <button data-tour="dock" id="tour-stock" hidden>${ico('truck',20)}<span>Nhập hàng</span></button>
     </div>
   </div>
   <div class="tour-tips">
@@ -95,9 +113,37 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   let yaw=0,tilt=.257,zoom=4.81,first=false,night=false,dirty=true,running=true;
   let inspectUntil=0,focusStall=null;
   let old=0,time=0,nextDraw=0,hires=false,settle=0;
-  let drag=null,goal=null,near=null,timer,request=0;
+  let drag=null,goal=null,near=null,timer,request=0,task=null,scanUntil=0;
   let stickX=0,stickY=0,joyId=null,onScreen=true,boost=false;
   const streetButton=area.querySelector('#street'),journal=area.querySelector('#journal');
+  const audit=area.querySelector('#audit'),badge=audit.querySelector('b');
+  const locator=area.querySelector('.locator'),pin=locator.querySelector('.locator-me');
+  const dots=[...locator.querySelectorAll('circle')];
+  let nextPin=0;
+  function positionPin(el,p,heading=0){
+    el.setAttribute('transform','translate('+(48+4.34*p.x)+' '+Math.min(100,Math.max(4,39+3.29*p.z))+') rotate('+(-heading*180/pi)+')');
+  }
+  function locate(){
+    if(time<nextPin||aerial)return;
+    nextPin=time+.105;
+    const at=player.z>frontZ?'Cửa trước':player.z<backZ?'Xe giao hàng':serving()?'Thu ngân':
+      near?.category?near.name:'Trong siêu thị';
+    const count=crowd.customers.filter(c=>c.visible&&c.z<frontZ).length;
+    const sub=(night?'Ban đêm':'Ban ngày')+' · '+count+' khách';
+    const big=locator.querySelector('b'),small=locator.querySelector('small');
+    if(big.textContent!==at)big.textContent=at;
+    if(small.textContent!==sub)small.textContent=sub;
+    positionPin(pin,player,player.face);
+    crowd.customers.forEach((c,i)=>{
+      dots[i].style.display=c.visible?'':'none';
+      if(c.visible)positionPin(dots[i],c);
+    });
+  }
+  function scan(){
+    scanUntil=time+1.15;
+    inspectUntil=Math.max(inspectUntil,scanUntil);
+    dirty=true;
+  }
   const sky=area.querySelector('#sky-labels'),trip=area.querySelector('.trip');
   const badges=[...sky.querySelectorAll('button')].map(el=>({el,b:destinations.find(b=>b.id===el.dataset.visit)}));
   const pins=sky.querySelector('i'),overviewButton=area.querySelector('[data-tour=overview]');
@@ -127,7 +173,11 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
         b===checkout?practice().sales+' lượt mua':total+' trên kệ';
       el.disabled=b===dock&&!staff();
     }
-    journal.querySelector('span').textContent='Nhật ký'+(practice().sales?' · '+practice().sales:'');
+    const book=practice().book,done=new Set(book.filter(e=>e.type==='count').map(e=>e.receipt));
+    const n=book.filter(e=>e.type==='in'&&!done.has(e.id)).length;
+    badge.hidden=!n;badge.textContent=n;badge.setAttribute('aria-label',n+' phiếu chờ kiểm');
+    audit.hidden=!staff();
+    surface.classList.toggle('is-staff',staff());
   }
   function setOverview(value){
     aerial=value;
@@ -141,7 +191,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     if(trip.hidden===on){
       trip.hidden=!on;
       surface.classList.toggle('on-trip',on);
-      for(const e of area.querySelectorAll('[data-role],#tour-orders,#tour-stock,#station,#street,#journal'))e.disabled=on;
+      for(const e of area.querySelectorAll('[data-role],#tour-orders,#tour-stock,#station,#street,#journal,#audit,.tour-title [data-tour=map]'))e.disabled=on;
     }
     if(!on)return;
     const n=job.lines.reduce((v,l)=>v+l.qty,0);
@@ -155,8 +205,8 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     job.total=Math.max(job.total||0,walker.remaining);
     prog.value=job.stage==='lift'?.16*job.age/1.29:job.stage==='carry'?.16+.66*(1-walker.remaining/(job.total||1)):.82+job.age*.145;
   }
-  function load(lines){
-    if(!staff()||!delivery.start(lines))return false;
+  function load(lines,ticket){
+    if(!staff()||!ticket||!delivery.start(lines,ticket))return false;
     setOverview(false);notice.hidden=true;hint.hidden=true;first=false;
     area.querySelector('[data-tour=camera]').setAttribute('aria-pressed','false');
     refreshTrip();dirty=true;return true;
@@ -201,7 +251,8 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   function help(){
     popup('help','Cách đi chợ',`<div class="tour-help">
       <p><b>Người mua</b>Chạm vào quầy để chọn món. Mở giỏ thử, kiểm tra số lượng rồi đặt đơn. Không cần tài khoản hay tiền thật.</p>
-      <p><b>Nhân viên · Nhập hàng</b>Chọn Nhập hàng để đi qua cửa sau đến xe tải. Chọn quầy và số lượng, rồi nhận thùng. Hàng chỉ được cộng sau khi đặt lên kệ. Xem Nhật ký để kiểm tra phiếu nhập và các lượt khách tự mua.</p>
+      <p><b>Nhập hàng</b>Đến xe ở cửa sau, lập phiếu và đếm số thực giao, kể cả hàng hỏng. Tách hàng hỏng và trả phần dư. Chỉ cộng hàng đạt khi đặt thùng lên kệ.</p>
+      <p><b>Kiểm kê</b>Chọn phiếu hoặc cả quầy, đếm số còn trên kệ và ghi lý do nếu có chênh lệch. Hàng trong tay khách đã được trừ khi họ lấy món. Lịch sử chỉ lưu trong tab này.</p>
       <p><b>Thu ngân</b>Chạm quầy thanh toán hoặc chọn Vào quầy để đứng sau máy tính tiền. Chọn Xử lý đơn hoặc nhấn E để xác nhận, hoàn tất hay hủy đơn thử. Chọn Rời quầy để đi ra.</p>
       <p><b>Di chuyển</b>Dùng WASD hoặc phím mũi tên, giữ Shift để chạy. Chạm sàn để tự đi hoặc đẩy cần điều khiển. Di chuyển thủ công để đổi đường đi.</p>
       <p><b>Góc nhìn</b>Kéo để xoay hoặc giữ J và L. Giữ Shift và lăn chuột để thu phóng. Nhấn C đổi góc nhìn, E mở quầy.</p>
@@ -268,12 +319,12 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     stationState();dirty=true;
     message('Đang rời quầy…',1550);
   }
-  function visit(b){
+  function visit(b,work=null){
     if(!b||delivery.current||b===dock&&!staff())return;
     if(b===exit&&aerial&&player.z>frontZ)b=entry;
     setOverview(false);
     if(!scene){
-      if(b===dock||b===entry||b===exit)return message('Đang chuẩn bị không gian 3D…');
+      if(work||b===dock||b===entry||b===exit)return message('Đang chuẩn bị không gian 3D…');
       return interact(b);
     }
     if(!document.body.classList.contains('tour-expanded')){
@@ -283,8 +334,8 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     const shift=staff()&&b.id==='pay';
     if(shift&&serving())return interact(checkout);
     if(!walker.visit(b)){message('Hãy chọn lối đi khác.');return}
-    goal=b;hint.hidden=true;stationState();
-    if((shift||b===dock)&&first){
+    task=staff()?work:null;goal=b;hint.hidden=true;stationState();
+    if((shift||b===dock||work)&&first){
       first=false;
       area.querySelector('[data-tour=camera]').setAttribute('aria-pressed','false');
     }
@@ -292,6 +343,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     if(b===dock)message('Đang ra cửa sau nhận hàng…',0);
     else if(b===entry||b===exit)message(b===entry?'Đang vào siêu thị…':'Đang ra cửa trước…',0);
     else if(shift)message('Đang vào quầy thanh toán…',0);
+    else if(task)message('Đang đến quầy '+b.name+' để kiểm kê…',0);
     else if(dist(player,b.front)>1)message('Đang đến quầy '+b.name.toLowerCase()+'…',0);
     dirty=true;
   }
@@ -304,6 +356,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     if(!delivery.current)walker.halt();goal=null;notice.hidden=true;
     look.x=player.x;look.z=player.z;dirty=true;stationState();
   }
+  let atRoad=false;
   function walk(dt){
     const held=k=>keys.has(k)||(taps.get(k)||0)>time;
     const down=(key,alt)=>Number(held(key)||held(alt));
@@ -331,6 +384,10 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       }
       refreshTrip();dirty=true;
     }else walker.step(dt,x,z,yaw,boost||keys.has('shift'));
+    if(player.z>=bounds.bottom&&!atRoad){
+      atRoad=true;
+      message(delivery.current?'Đã đến mép đường · Chọn Tự đi để về quầy':'Đã đến mép đường · Chọn Vào siêu thị để quay lại',2350);
+    }else if(player.z<bounds.bottom-.35)atRoad=false;
     const towardBay=!first&&staff()&&player.z<backZ+.6?clamp((-player.z-7.7)/3.85,0,1):0;
     const towardFront=!first?clamp((player.z-frontZ+.45)/3.62,0,1):0;
     bay+=(towardBay-bay)*ease(8,dt);
@@ -364,11 +421,11 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
         if(b===entry||b===exit){
           if(b===exit){look.yaw=0;look.tilt=.257}
           message(b===entry?'Chọn quầy để mua hàng':'Đã ra cửa trước');
-        }else if(b===dock){bay=1;interact(b)}
+        }else if(b===dock){bay=1;interact(b);scan()}
         else if(shift)message('Đang trực quầy · Chọn Xử lý đơn',2700);
         else{
           inspectUntil=time+1.45;focusStall=b;
-          interact(b);
+          interact(b,task);if(task)scan();task=null;
         }
         dirty=true;
       }
@@ -406,6 +463,8 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     a.body.visible=(!first||aerial)&&!atCounter;shadow.visible=a.body.visible;
     shadow.position.set(player.x,.024,player.z);
     const job=delivery.current;
+    const checking=staff()&&!!area.querySelector('.panel-inspect[open],.panel-receive[open],.panel-count[open],.panel-dispatch[open],.panel-verify[open]');
+    const pulse=checking&&time<scanUntil?Math.sin(pi*(scanUntil-time)/1.15):0;
     const inspect=!job&&time<inspectUntil&&!goal&&!walker.active;
     let target=inspect?focusStall?.anchor:(goal||near)?.anchor;
     if(!target&&!walker.active){
@@ -413,8 +472,10 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       if(neighbour)target=neighbour.body.position;
     }
     articulate(a,t,player.phase,player.anim,0,player.run,player.lean,reach,player.brake,
-      {target:target||camera.position,turn:player.turn,inspect,load:job,scanTime:serving()&&crowd.queue[0]?.stage==='pay'?crowd.queue[0].clock:undefined});
-    const {cargo,spare}=scene.outside;
+      {target:target||camera.position,turn:player.turn,inspect,checking,pulse,load:job,scanTime:serving()&&crowd.queue[0]?.stage==='pay'?crowd.queue[0].clock:undefined});
+    const {cargo,spare,beam}=scene.outside;
+    beam.visible=checking&&bay>.7&&pulse>.01;
+    if(beam.visible)beam.position.y=.945+pulse*.205;
     spare.visible=!job||job.stage!=='lift';
     cargo.visible=!!job;
     if(job){
@@ -436,8 +497,13 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       const npc=people[i];
       const c=crowd.customers[i],paying=crowd.queue[0];
       if(c){
+        if(!c.visible){
+          npc.body.visible=npc.carrying.visible=npc.paperBag.visible=npc.packet.visible=false;
+          continue;
+        }
+        if(npc.visit!==c.visit){npc.life=null;npc.visit=c.visit}
         npc.body.position.set(c.x,0,c.z);npc.body.rotation.y=c.face;
-        const packed=['depart','exit','outside','return'].includes(c.stage)&&c.items.length>0;
+        const packed=['depart','exit','outside'].includes(c.stage)&&c.items.length>0;
         const taken=c.stage==='pay'?Math.min(c.items.length,Math.floor(c.clock/.91)+1):0;
         npc.packet.visible=!!c.hand;
         npc.carrying.visible=!packed;npc.paperBag.visible=packed;
@@ -457,8 +523,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     // Use a side view of the truck so the crate and employee stay in frame.
     if(bay>.001&&!first){
       const u=bay*bay*(3-2*bay);
-      const panel=!!area.querySelector('.panel-receive[open]')&&!narrow&&surface.clientWidth>960;
-      const aim=panel?3.54:0;
+      const aim=.29;
       const x=-4.41,z=-9.72;
       camera.position.lerp(focus.set(x,2.39,z),u);
       camera.rotation.set(-pitch*(1-u)-.18*u,yaw+angleDelta(yaw,Math.atan2(x-aim,3.88))*u,0,'YXZ');
@@ -477,6 +542,8 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       camera.setViewOffset(surface.clientWidth,surface.clientHeight,-surface.clientWidth*.319,0,surface.clientWidth,surface.clientHeight);
     }else if(serving()&&surface.clientWidth>960&&area.querySelector('.panel-orders[open]')){
       camera.setViewOffset(surface.clientWidth,surface.clientHeight,226,0,surface.clientWidth,surface.clientHeight);
+    }else if(checking&&surface.clientWidth>960&&!narrow){
+      camera.setViewOffset(surface.clientWidth,surface.clientHeight,surface.clientWidth*.192,0,surface.clientWidth,surface.clientHeight);
     }else if(camera.view?.enabled)camera.clearViewOffset();
     if(aerial){
       const height=Math.max(37,25/Math.max(camera.aspect,.48));
@@ -517,7 +584,8 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
         if(Math.abs(u)<b.w/2+.235&&Math.abs(d)<1.36){b.node.visible=false;break}
       }
     }
-    for(const npc of people){
+    for(const [i,npc] of people.entries()){
+      if(crowd.customers[i]?.visible===false){npc.body.visible=false;continue}
       const p=npc.body.position;
       const dx=p.x-player.x,dz=p.z-player.z;
       const proj=dx*Math.sin(yaw)+dz*Math.cos(yaw);
@@ -550,7 +618,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     if(uv.z>1||uv.z<0||Math.abs(uv.x)>1.13||Math.abs(uv.y)>1.07){hint.hidden=true;return}
     const selling=staff();
     if(selling&&near.id==='pay'&&window.matchMedia('(pointer:coarse)').matches){hint.hidden=true;return}
-    const text=near.id==='pay'?(selling?'Vào quầy':'Thanh toán'):(selling?'Nhập hàng · ':'Xem quầy ')+near.name;
+    const text=near.id==='pay'?(selling?'Vào quầy':'Thanh toán'):(selling?'Kiểm tra · ':'Xem quầy ')+near.name;
     if(hint.lastChild.textContent!==text)hint.lastChild.textContent=text;
     hint.hidden=false;
     const w=surface.clientWidth,h=surface.clientHeight;
@@ -644,7 +712,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
 
     resize(high);
     pose(atCounter);
-    updateHint();
+    updateHint();locate();
     ren.draw(camera,scene.draws,night,lightMotion&&active?'low':quality,!hires);
     // Keep the full still-frame resolution and tune only the moving viewport.
     if(quality==='auto'&&active&&dt>0){
@@ -725,7 +793,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   listen(joy,'pointermove',joyMove);
   for(const event of ['pointerup','pointercancel','lostpointercapture'])
     listen(joy,event,e=>{if(e.pointerId===joyId)releaseStick()});
-  listen(area.querySelector('#tour-dialog'),'close',()=>{dirty=true});
+  listen(area.querySelector('#tour-dialog'),'close',()=>{dirty=true;scanUntil=0});
   listen(cn,'webglcontextlost',e=>{e.preventDefault();if(running)message('Đang khôi phục đồ họa…',0)});
   listen(cn,'webglcontextrestored',()=>{if(running){ren=renderer(cn);dirty=true;notice.hidden=true}});
   const observer=new ResizeObserver(()=>dirty=true);observer.observe(surface);
@@ -746,21 +814,29 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   function launch(){
     if(!running)return;
     try{
-      ren=renderer(cn);scene=buildMarket(products);sync();reset(true);
-      time=1;resize(true);pose();updateHint();ren.draw(camera,scene.draws,night,quality,!hires);
+      ren=renderer(cn);scene=buildMarket(products,photos);sync();reset(true);
+      time=1;resize(true);pose();updateHint();locate();ren.draw(camera,scene.draws,night,quality,!hires);
       surface.querySelector('.tour-wait').hidden=true;
       request=requestAnimationFrame(loop);
     }catch(e){scene=null;console.error(e);failure()}
   }
   const signage=['700 32px "Playfair Display"','700 26px Inter'];
   const fonts=signage.map(font=>document.fonts?.load(font,'Thực phẩm sạch • Trứng và gạo').catch(()=>null));
-  Promise.race([Promise.all(fonts),new Promise(done=>setTimeout(done,1000))])
+  // Local poster photos are optional. A slow image never blocks the entrance.
+  const photos=new Map();
+  const posters=['ca-chua','cam-sanh'].map(id=>new Promise(done=>{
+    const photo=new Image();
+    photo.onload=()=>{photos.set(id,photo);done()};
+    photo.onerror=()=>done();
+    photo.src=new URL('../food/'+id+'.webp',import.meta.url).href;
+  }));
+  Promise.race([Promise.all([...fonts,...posters]),new Promise(done=>setTimeout(done,1000))])
     .then(()=>requestAnimationFrame(()=>requestAnimationFrame(launch)));
   function updateProducts(list){
     products=list;refreshBadges();
     if(scene)scene.updatePrices(list,pic=>ren.invalidate(pic));
     dirty=true;
   }
-  return {sync,visit,updateProducts,stop,message,load,restartCrowd,busy:()=>!!delivery.current,
+  return {sync,visit,scan,updateProducts,stop,message,load,restartCrowd,busy:()=>!!delivery.current,
     dispose(){crowd.dispose();document.body.classList.remove('tour-expanded');running=false;cancelAnimationFrame(request);events.abort();observer.disconnect();visibility.disconnect();clearTimeout(timer);ren?.dispose()}};
 }

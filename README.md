@@ -27,11 +27,13 @@ Gian hàng có các nhóm rau củ, trái cây, thịt tươi, hải sản, th�
 
 ### [Dạo chợ 3D](https://vinhdo-0201.github.io/thuc-pham-sach/cho-3d/)
 
-Chọn **Vào siêu thị** để đi qua cửa kính tự động. Nhấn **V** để nhìn từ trên cao và chọn điểm đến, hoặc nhấn **M** để mở danh sách các quầy. Khách tự đi mua sắm, lấy hàng, xếp hàng ở máy tính tiền và mang túi ra cửa trước.
+Chọn **Vào siêu thị** để đi qua cửa kính tự động. Nhấn **V** để nhìn từ trên cao và chọn điểm đến, hoặc nhấn **M** để mở danh sách các quầy. Khách tự đi mua sắm, lấy hàng, xếp hàng ở máy tính tiền và mang túi ra cửa trước. Khi chạm dải gạch vàng ở mép đường, khách tự động biến mất. Khách mới đi vào từ làn bên kia. Người chơi dừng tại mép đường ở cả hai vai và có thể đi ngược vào.
 
 - **Người mua** có thể chạm vào quầy để chọn món, xem giỏ và đặt đơn thử.
-- **Nhân viên** chọn **Nhập hàng** để đi qua cửa sau đến xe tải. Chọn quầy và số lượng từng mặt hàng trong cùng chuyến. Nút **Nhận thùng và đưa lên quầy** cho nhân viên tự đi. Dùng phím di chuyển để tự bê hàng hoặc chọn **Tự đi** để tiếp tục. Nhấn Esc để hủy chuyến trước khi đặt thùng xuống.
-- **Nhật ký** lưu 60 giao dịch gần nhất của xe giao hàng và khách tự mua. Phiếu nhập hiển thị số lượng trước và sau khi xếp hàng lên kệ. Khách lấy một món sẽ giữ một đơn vị từ kệ. Khi tính tiền, hệ thống ghi doanh thu một lần. Hàng khách chưa thanh toán được trả lại nếu tải lại trang.
+- **Nhân viên → Nhập hàng** đưa nhân viên qua cửa sau đến xe tải. Chọn quầy, nhập số lượng theo phiếu rồi bấm **Kiểm hàng tại xe**. Ghi số thực giao gồm cả hàng hỏng, sau đó ghi riêng số hỏng. **Khớp tất cả** chỉ điền những ô thực giao còn trống.
+- **Đối chiếu phiếu** tách hàng thiếu, hỏng và hàng tốt giao dư. Ví dụ, phiếu 8 gói, giao 6, hỏng 1 thì nhận 5. Chọn **Nhận thùng và đưa lên quầy** để tự di chuyển. Dùng phím di chuyển để tự bê hoặc chọn **Tự đi** để tiếp tục. Hàng chỉ cộng một lần khi đặt xuống kệ. Nhấn Esc để hủy trước khi đặt. Nếu cả chuyến không có sản phẩm đạt, có thể lưu phiếu từ chối.
+- **Kiểm kê** liệt kê phiếu chờ, toàn bộ phiếu đã nhập và các lần kiểm kê. Chọn **Đến quầy kiểm kê** trên một phiếu hoặc chọn **Kiểm cả quầy**. Đếm lượng còn trên kệ, bao gồm dự trữ và trừ phần khách tự động đã cầm. Nếu lệch sổ, chọn lý do trước khi xác nhận. Kiểm kê cả quầy được ghi riêng, mỗi phiếu nhập có một lần đối chiếu theo phiếu.
+- **Nhật ký** hiển thị 60 giao dịch gần nhất. Sổ nhập và kiểm kê lưu riêng trong tab. Khi khách tự động lấy một món, mô hình trừ một đơn vị trên kệ. Khi khách thanh toán, doanh thu ghi một lần. Hàng đang cầm chưa thanh toán quay lại kệ nếu tải lại trang.
 - **Kệ hàng** hiển thị từng đơn vị theo đúng mã sản phẩm. Khi số lượng lớn hơn số chỗ trưng bày, biển quầy và phiếu nhập vẫn ghi đủ số lượng.
 - **Vào quầy** đưa nhân viên đến sau máy tính tiền. Chọn **Xử lý đơn** để xác nhận, giao hoặc hủy đơn do người chơi đặt. **Rời quầy** đưa nhân viên về lối mua hàng.
 

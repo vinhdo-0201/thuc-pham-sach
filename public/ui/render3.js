@@ -105,7 +105,14 @@ function hardware(canvas,gl) {
     float distanceToEye=length(eye-world);
     if(kind==15){
       float edge=pow(1.-clamp(dot(n,v),0.,1.),5.);
-      pixel=vec4(environment(reflect(-v,n),.08),.047+edge*.46);
+      vec3 r=reflect(-v,n);
+      vec3 tint=environment(r,.08)*vec3(.83,.936,1.);
+      float glint=pow(peak(dot(r,sunDir)),70.);
+      // Reflected mullions slide across the door when the camera moves.
+      vec2 uv=vec2(abs(r.x)+abs(r.z)*.46,r.y);
+      vec2 ribs=1.-smoothstep(vec2(.0),vec2(.045),abs(fract(uv*vec2(6.,5.))-.5));
+      float glazing=(1.-max(ribs.x,ribs.y)*.38)*smoothstep(-.46,.4,r.y);
+      pixel=vec4(tint+vec3(.33,.31,.27)*glazing+glint,.069+edge*.42+.068*glazing+glint*.14);
       return;
     }
     if(kind==8){
@@ -188,6 +195,14 @@ function hardware(canvas,gl) {
       float edgeLight=exp(-abs(abs(world.x)-3.75)*.77-abs(world.z-1.86)*.84);
       bounce+=vec3(.26,.149,.061)*edgeLight*inside*(night?1.:.48);
     }
+    if(world.z< -8.34&&abs(world.x)<4.){
+      vec3 ray=vec3(0.,2.69,-13.03)-world;
+      float spill=1./(1.+.42*dot(ray,ray));
+      vec3 workLight=vec3(1.,.836,.593)*spill;
+      bounce+=workLight*(night?1.27:.37);
+      direct+=workLight*(night?2.1:.69);
+      if(night)l=normalize(ray+vec3(.0,.03,.0));
+    }
     float nl=peak(dot(n,l));
     vec3 h=normalize(v+l);
     float nh=peak(dot(n,h)),vh=peak(dot(v,h));
@@ -222,6 +237,11 @@ function hardware(canvas,gl) {
       spread.y=abs(mod(spread.y+4.45,4.45)-2.225);
       float pool=exp(-dot(spread,spread)*1.45)*(1.-smoothstep(8.,11.,abs(hit.x)));
       float soft=1.-smoothstep(4.,14.,distanceToEye);
+      vec2 tracks=world.xz+r.xz*(6./max(.12,r.y));
+      float strip=1.-smoothstep(.04,.34,abs(mod(abs(tracks.x)+1.,4.)-2.));
+      strip*=(1.-smoothstep(2.,2.42,abs(mod(tracks.y-.85,4.9)-2.45)))*
+        (1.-smoothstep(9.1,10.,abs(tracks.x)))*(1.-smoothstep(10.9,11.7,abs(tracks.y-3.3)));
+      reflection+=vec3(1.,.89,.68)*strip*soft*inside*(night?.21:.057);
       reflection+=vec3(1.,.66,.29)*pool*soft*(night?.49:.127)*inside;
     }
     if(cloth)reflection+=sky*rim*.071;

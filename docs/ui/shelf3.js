@@ -1,6 +1,6 @@
 // An item here represents one sale unit (one tray, bag, carton, bunch, etc.).
 // Index the model by SKU, never by the order of rows in the catalogue.
-import {ball,box,group,hoop,tube,half} from './mesh3.js?v=20261223-market4';
+import {ball,box,group,hoop,tube,half} from './mesh3.js?v=20261223-inspect1';
 
 const layout={
   veg:[['CA-CHUA','tomato'],['CA-ROT','carrot'],['CAI-THIA','greens'],

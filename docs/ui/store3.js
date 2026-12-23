@@ -1,15 +1,15 @@
-import { samples } from './sample3.js?v=20261223-market4';
+import {createChecks,restoreLog,valid} from './checks3.js?v=20261223-inspect1';
+import { samples } from './sample3.js?v=20261223-inspect1';
 
 // This session has no connection to shop accounts, payment, or the order API.
 const key = 'thuc-pham-sach:practice:v1';
 const statuses = ['pending', 'confirmed', 'completed', 'cancelled'];
 const next = { pending: ['confirmed','cancelled'], confirmed: ['completed','cancelled'] };
-const valid = (n, max) => Number.isSafeInteger(n) && n >= 0 && n <= max;
 const empty = () => ({
   role: 'buyer',
   catalog: samples.map(p => ({ ...p, qty: 0, picked: 0 })),
   orders: [],
-  ledger: [], serial: 0, sales: 0, revenue: 0,
+  ledger: [], book: [], serial: 0, sales: 0, revenue: 0,
 });
 
 function restore(storage) {
@@ -39,11 +39,8 @@ function restore(storage) {
     if (valid(saved.serial,1e9) && valid(saved.sales,saved.serial) &&
         valid(saved.revenue,Number.MAX_SAFE_INTEGER) && Array.isArray(saved.ledger)) {
       state.serial=saved.serial; state.sales=saved.sales; state.revenue=saved.revenue;
-      state.ledger=saved.ledger.slice(-60).filter(e=>e && valid(e.id,state.serial) &&
-        ['in','sale'].includes(e.type) && valid(e.time,8.64e15) && Array.isArray(e.lines) &&
-        e.lines.length>0 && e.lines.length<=known.size &&
-        e.lines.every(l=>l && known.has(l.sku) && valid(l.qty,9999) && l.qty &&
-          valid(l.before,9999) && valid(l.after,9999)));
+      state.ledger=restoreLog(saved.ledger.slice(-60),state.serial,known);
+      state.book=restoreLog(saved.book??saved.ledger,state.serial,known).filter(e=>e.type!=='sale');
     }
     return state;
   } catch { return empty(); }
@@ -56,7 +53,7 @@ export function createPractice(storage) {
   const baskets=new Map();
   const save = () => {
     const items = Object.fromEntries(state.catalog.map(({sku,available,picked,qty}) => [sku,{available:available+picked,qty}]));
-    try { storage?.setItem(key,JSON.stringify({items,role:state.role,orders:state.orders,ledger:state.ledger,serial:state.serial,sales:state.sales,revenue:state.revenue})); }
+    try { storage?.setItem(key,JSON.stringify({items,role:state.role,orders:state.orders,ledger:state.ledger,book:state.book,serial:state.serial,sales:state.sales,revenue:state.revenue})); }
     catch { /* Private browsing may only allow in-memory play. */ }
   };
   const product = sku => state.catalog.find(p => p.sku === sku);
@@ -70,8 +67,9 @@ export function createPractice(storage) {
       for(const l of o.lines)if(l.sku===sku)n-=l.qty;
     return Math.max(0,n);
   };
-  function record(type,lines){
-    const entry={id:++state.serial,type,time:Date.now(),lines};
+  function record(type,lines,detail={}){
+    const entry={id:++state.serial,type,time:Date.now(),lines,...detail};
+    if(type!=='sale')state.book.push(entry);
     state.ledger.push(entry);
     if(state.ledger.length>60)state.ledger.shift();
     save();
@@ -85,6 +83,8 @@ export function createPractice(storage) {
   }
   return {
     product, cart, room, canReceive,
+    ...createChecks(()=>state,product,room,record),
+    get book(){return state.book},
     get ledger(){return state.ledger},
     get sales(){return state.sales},
     get revenue(){return state.revenue},

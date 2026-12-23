@@ -1,5 +1,5 @@
 // Separate shopping lists, baskets and a FIFO queue. Sales use the tab's practice store.
-import {booths,checkout,visitors,slide,open,frontZ} from './plan3.js';
+import {booths,checkout,visitors,slide,open,frontZ,bounds} from './plan3.js';
 import {createWalker,angleDelta,strideMetres} from './motion3.js';
 import {pickupSpot} from './shelf3.js';
 import {seeded} from './mesh3.js';
@@ -14,7 +14,7 @@ export function createCrowd(store,onChange=()=>{}){
     const walker=createWalker(1.17+rand()*.45);
     if(i===3){x=-.79;z=18.6;face=pi}
     Object.assign(walker.p,{x,z,face});
-    return {id:i,walker,x,z,face,stage:'arrive',clock:0,phase:0,anim:0,turn:0,
+    return {id:i,visible:true,visit:0,walker,x,z,face,stage:'arrive',clock:0,phase:0,anim:0,turn:0,
       items:[],route:[],pace:1,last:false,reach:0,scan:0,delay:0};
   });
   const bins=new Map(shelves.map(b=>[b,store.products.filter(p=>p.category===b.category)]));
@@ -55,7 +55,26 @@ export function createCrowd(store,onChange=()=>{}){
     if(c.z>frontZ)go(c,'enter',entrance);
     else next(c,locked);
   }
-  function advance(c,dt,locked){
+  function arrive(c,player,locked){
+    // Start a new visit from a free spot in the inbound lane. Reuse the rig
+    // only after the previous shopper and their bag have left the scene.
+    const offset=Math.floor(rand()*4);
+    for(let i=0;i<4;i++){
+      const x=-.84-((i+offset)%4)*1.21,z=bounds.bottom;
+      if([...customers,player].some(p=>p&&p.visible!==false&&distance(p,{x,z})<1.04))continue;
+      c.walker.reset();
+      Object.assign(c.walker.p,{x,z,face:pi});
+      Object.assign(c,{x,z,face:pi,visible:true,visit:c.visit+1,turn:0,anim:0,phase:0,delay:0,pace:1});
+      return start(c,locked);
+    }
+    c.clock=0;c.pause=.45;
+  }
+  function leave(c){
+    c.visible=false;c.goal=null;
+    c.items=[];c.hand=null;c.item=null;c.target=null;
+    c.stage='wait';c.clock=0;c.pause=4+rand()*7;
+  }
+  function advance(c,dt,locked,player){
     const w=c.walker;
     c.clock+=dt;
     if(c.stage==='arrive')return start(c,locked);
@@ -114,13 +133,8 @@ export function createCrowd(store,onChange=()=>{}){
         }
         break;
       case 'depart':return go(c,'exit',outward);
-      case 'exit':return go(c,'outside',{x:.78,z:18.25+rand()});
-      case 'outside':return go(c,'return',{x:3.6+rand(),z:19.52});
-      case 'return':
-        c.items=[];c.stage='wait';c.clock=0;c.pause=5+rand()*9;
-        break;
-      case 'wait':if(c.clock>=c.pause)go(c,'approach',{x:-.78,z:19.97});break;
-      case 'approach':return start(c,locked);
+      case 'exit':return go(c,'outside',{x:.98+rand()*3.34,z:bounds.bottom});
+      case 'wait':if(c.clock>=c.pause)arrive(c,player,locked);break;
     }
   }
   // Steer the displayed position through the same collision solver as the player.
@@ -131,7 +145,7 @@ export function createCrowd(store,onChange=()=>{}){
     const speed=Math.hypot(dx,dz);
     let sx=0,sz=0;
     for(const other of [...customers,player]){
-      if(!other||other===c)continue;
+      if(!other||other===c||other.visible===false)continue;
       const x=ox-other.x,z=oz-other.z,d=Math.hypot(x,z)||.0001;
       if(d>1.28)continue;
       const ahead=-(x*dx+z*dz)/(d*speed||1);
@@ -147,8 +161,15 @@ export function createCrowd(store,onChange=()=>{}){
     }
     c.delay=pace<1?c.delay+dt:Math.max(0,c.delay-dt*.3);c.pace=pace;
     dx+=sx;dz+=sz;
+    // Keep a walking pace all the way to the curb. If the guide has reached
+    // the edge first, pass a stationary player on the side without snapping.
+    if(c.stage==='outside'&&!c.walker.walkingTo){
+      if(dz<.075&&player&&distance(c,player)<.91)dx+=c.x<player.x?-.44:.44;
+      dz=Math.max(dz,.107);
+    }
     const k=Math.min(1,dt*13,dt*1.96/(Math.hypot(dx,dz)||1));
     slide(c,dx*k,dz*k);
+    if(c.stage==='outside'&&c.z>=bounds.bottom)return leave(c);
     const travel=Math.hypot(c.x-ox,c.z-oz);
     c.anim+=(Math.min(1,travel/(dt*1.42))-c.anim)*(1-Math.exp(-19*dt));
     c.phase=(c.phase+travel*2*pi/(Math.max(.25,c.anim)*strideMetres(c.anim,0)))%(2*pi);
@@ -158,7 +179,7 @@ export function createCrowd(store,onChange=()=>{}){
       const n=Math.max(1,Math.ceil(seconds*30)),dt=seconds/n;
       if(dt<=0)return;
       for(let i=0;i<n;i++){
-        for(const c of customers){advance(c,dt,locked);steer(c,dt,player)}
+        for(const c of customers){advance(c,dt,locked,player);if(c.visible)steer(c,dt,player)}
       }
     },
     dispose(){for(const c of customers)store.drop(c)}

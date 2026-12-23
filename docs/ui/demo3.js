@@ -1,6 +1,7 @@
-import {booths,dock} from './plan3.js?v=20261223-market4';
-import { createPractice } from './store3.js?v=20261223-market4';
-import { createTour, tourView } from './tour3.js?v=20261223-market4';
+import {createAudit} from './audit3.js?v=20261223-inspect1';
+import {booths,dock} from './plan3.js?v=20261223-inspect1';
+import { createPractice } from './store3.js?v=20261223-inspect1';
+import { createTour, tourView } from './tour3.js?v=20261223-inspect1';
 import { esc, ico, money } from './kit.js?v=20261212-2';
 
 const labels = {pending:'Chờ xác nhận', confirmed:'Đang chuẩn bị', completed:'Đã giao', cancelled:'Đã hủy'};
@@ -56,7 +57,11 @@ export function mountDemo(slot){
     if(stock)tour.updateProducts(store.products);
     tour.sync();
   }
-  let preferred,manifest,chosen;
+  let preferred;
+  const audit=createAudit({dialog,popup,close,store:()=>store,tour:()=>tour,photo,sync});
+  dialog.addEventListener('input',e=>{
+    if(e.target.hasAttribute('data-field'))audit.refresh();
+  },{signal:events.signal});
   function changeRole(role){
     if(tour.busy())return;
     preferred=null;
@@ -83,82 +88,23 @@ export function mountDemo(slot){
         <strong>${money(p.price*(inCart?p.qty:1))}</strong></div>
       ${buttons(p)}</div>`;
   }
-  function showBooth(b){
-    if(b.id==='dock')return receive();
+  function showBooth(b,task){
+    if(b.id==='dock'){
+      if(buyer()||tour.busy())return;
+      const choice=preferred;preferred=null;
+      return audit.receive(choice);
+    }
+    if(task&&!buyer())return audit.count(b,task.receipt);
     if(b.id==='pay')return buyer()?checkout(true):orders();
     booth=b;
     const list=store.products.filter(p=>p.category===b.category);
-    popup('stall',(buyer()?'Quầy ':'Tồn tại quầy · ')+b.name,`
-      ${buyer()?'':'<p class="demo-note">Chọn dấu + để ra xe nhận hàng cho quầy này.</p>'}
+    popup('stall','Quầy '+b.name,`
+      ${buyer()?'':'<p class="demo-note">Chọn dấu + để lấy hàng tại xe hoặc kiểm kê tất cả các mặt hàng trên kệ.</p>'}
       <div class="stall-lines">${list.map(p=>item(p)).join('')}</div>
       <div class="stall-bottom">
-        ${action('close','Đi tiếp','shop-link')}
+        ${buyer()?action('close','Đi tiếp','shop-link'):'<button class="shop-link" data-op="count" data-booth="'+b.id+'">Kiểm kê</button>'}
         ${buyer()?action('cart',ico('basket',18)+' Giỏ thử ('+store.count()+')'+(store.count()?' · '+money(store.total()):'')):action('request','Ra xe nhập hàng')}
       </div>`);
-  }
-  function receive(){
-    if(buyer()||tour.busy())return;
-    const rows=booths.filter(b=>b.category);
-    const b=rows.find(b=>b.category===preferred?.category)||rows[0];
-    chosen=b;
-    const sku=preferred?.sku;preferred=null;
-    manifest=new Map();
-    popup('receive','Nhập hàng từ xe',`
-      <div class="unload-top"><div><b>Cửa sau</b><span>Xe 29C · 0201</span></div>
-      <button data-demo="log">Nhật ký</button></div>
-      <div class="unload-choose"><label for="section-3">Quầy nhận</label>
-      <select id="section-3">${rows.map(row=>`<option value="${row.id}" ${row===b?'selected':''}>${esc(row.name)}</option>`).join('')}</select></div>
-      <div class="stall-lines" id="unload-lines"></div>
-      <div class="unload-foot">
-        <p id="load-total" aria-live="polite"></p>
-        <button class="shop-primary" data-demo="load">Nhận thùng và đưa lên quầy</button>
-      </div>`);
-    function list(initial){
-      manifest.clear();
-      find('#unload-lines').innerHTML=store.products.filter(p=>p.category===chosen.category).map(p=>{
-        const max=store.room(p.sku),qty=initial===p.sku&&max?1:0;
-        if(qty)manifest.set(p.sku,qty);
-        return `<div class="unload-item">${photo(p)}<div><b>${esc(p.name)}</b>
-        <small>${esc(p.unit)}</small><small data-after="${p.sku}">Trên kệ ${p.available}</small></div>
-        <div class="count-3"><button data-demo="adjust" data-sku="${p.sku}" data-delta="-1" aria-label="Bớt ${esc(p.name)}">−</button>
-        <input type="number" inputmode="numeric" min="0" max="${max}" step="1" data-qty="${p.sku}" aria-label="Số lượng ${esc(p.name)}" value="${qty}" ${max?'':'disabled'}>
-        <button data-demo="adjust" data-delta="1" data-sku="${p.sku}" aria-label="Thêm ${esc(p.name)}">+</button></div></div>`;
-      }).join('');
-      find('#unload-lines').scrollTop=0;
-      refresh();
-    }
-    list(sku);
-    find('#section-3').onchange=e=>{chosen=rows.find(row=>row.id===e.target.value);list()};
-    find('#unload-lines').oninput=refresh;
-  }
-  function refresh(){
-    let count=0,bad=false;
-    manifest.clear();
-    for(const input of dialog.querySelectorAll('[data-qty]')){
-      const sku=input.dataset.qty,n=input.valueAsNumber,p=store.product(sku),max=store.room(sku);
-      const valid=Number.isSafeInteger(n)&&n>=0&&n<=max;
-      input.setAttribute('aria-invalid',String(!valid));
-      input.previousElementSibling.disabled=valid&&n===0;
-      input.nextElementSibling.disabled=!max||valid&&n>=max;
-      const detail=find('[data-after="'+sku+'"]');
-      detail.textContent=!valid?'Nhập số nguyên từ 0 đến '+max:!max?'Đã đầy kệ':'Trên kệ '+p.available+(n?' → '+(p.available+n):'');
-      if(!valid)bad=true;
-      if(valid&&n){manifest.set(sku,n);count+=n}
-    }
-    find('#load-total').textContent=bad?'Kiểm tra các ô số lượng được đánh dấu.':count?
-      count+' đơn vị · Cộng vào tồn khi đặt lên quầy '+chosen.name:'Chọn số lượng cho một hoặc nhiều mặt hàng cùng quầy.';
-    find('[data-demo=load]').disabled=bad||!count;
-  }
-  function log(){
-    if(buyer())return;
-    const rows=[...store.ledger].reverse();
-    popup('log','Nhật ký siêu thị',`
-      <div class="unload-top"><div><b>${store.sales} lượt khách tự mua</b><span>${money(store.revenue)} · Doanh thu mô phỏng</span></div></div>
-      <div class="stall-lines">${rows.length?rows.map(e=>`<article class="journal">
-      <header><b>${e.type==='in'?'Phiếu nhập':'Khách thanh toán'} #${e.id}</b>
-      <small>${new Date(e.time).toLocaleTimeString('vi-VN')}</small></header>
-      ${e.lines.map(l=>`<div><span>${esc(store.product(l.sku).name)}</span><b>${e.type==='in'?'+':'−'}${l.qty}</b>${e.type==='in'?`<small>Kệ ${l.before} → ${l.after}</small>`:''}</div>`).join('')}</article>`).join(''):'<p class="practice-box">Chưa có giao dịch trong ca này.</p>'}</div>
-      <div class="unload-foot"><p>60 giao dịch gần nhất trong tab này. Đơn bạn tự đặt nằm ở mục Xử lý đơn.</p>${action('close','Trở lại siêu thị')}</div>`);
   }
   let fromCart=false;
   function detail(p){
@@ -230,6 +176,8 @@ export function mountDemo(slot){
       </div>`);
   }
   function handle(event){
+    const op=event.target.closest('button[data-op]');
+    if(op)return audit.handle(op);
     const btn=event.target.closest('button[data-demo],button[data-role]');
     if(!btn||btn.disabled)return;
     const {demo,sku,role,id,step}=btn.dataset;
@@ -243,25 +191,10 @@ export function mountDemo(slot){
       case 'cart':return cart();
       case 'stall':return showBooth(booth);
       case 'detail':return detail(store.product(sku));
-      case 'log':return log();
       case 'request':
         if(buyer())return;
         preferred=sku?store.product(sku):booth;
         close();return tour.visit(dock);
-      case 'adjust':{
-        if(panel!=='receive'||buyer())return;
-        const field=find('[data-qty="'+sku+'"]');
-        field.value=Math.max(0,Math.min(store.room(sku),Math.trunc(field.valueAsNumber||0)+Number(btn.dataset.delta)));
-        refresh();return;
-      }
-      case 'load':{
-        if(panel!=='receive'||buyer())return;
-        refresh();
-        if(btn.disabled)return;
-        const lines=Array.from(manifest,([sku,qty])=>({sku,qty}));
-        if(!tour.load(lines)){find('#load-total').textContent='Chưa thể nhận thùng. Hãy quay lại xe ở cửa sau.';return}
-        close();return;
-      }
       case 'add': case 'less':{
         if(!store.change(sku,demo==='add'?1:-1))return;
         sync();

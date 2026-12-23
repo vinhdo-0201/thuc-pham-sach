@@ -376,13 +376,16 @@ export function person(parent,x,z,angle,opt){
   if(player&&employee){
     board=group(arms[0].wrist,-.025,-.155,0,0,true);
     board.rotation.z=-.12;
-    box(board,0,0,0,.027,.273,.196,'#6e3921',.009);
-    box(board,-.015,0,0,.008,.247,.174,cream);
-    box(board,0,.117,0,.05,.039,.083,brass,.006);
-    for(let i=0;i<4;i++){
-      box(board,-.021,.065-i*.039,.052,.004,.018,.018,'#277654');
-      box(board,-.021,.065-i*.039,-.021,.004,.009,.092,'#ae8b63');
+    box(board,0,0,0,.027,.261,.178,'#15272f',.012);
+    box(board,.014,0,0,.006,.218,.151,'#e6f6ef').unlit=true;
+    box(board,.018,.083,0,.003,.044,.151,'#165746').unlit=true;
+    for(let i=0;i<3;i++){
+      box(board,.019,.036-i*.046,.048,.004,.022,.022,'#2eac7b').unlit=true;
+      box(board,.019,.036-i*.046,-.021,.004,.009,.084,'#769996').unlit=true;
     }
+    box(board,-.015,.096,.052,.007,.034,.034,'#07171b',.003);
+    box(board,-.016,0,0,.004,.041,.041,'#59aa83',.002,0,0,.05);
+    box(board,0,-.131,0,.012,.004,.058,'#8bffbc').unlit=true;
     const badge=group(core,0,.354,-.13);
     for(const s of [-1,1])ball(badge,s*.013,0,0,.012,.024,.005,'#ffc96b',9,0,0,-s*.66);
   }
@@ -507,6 +510,23 @@ export function articulate(a,t,phase,amount,seed=0,run=0,lean=0,serving=false,br
       arm.rotation.z+=.076*inspect-.34*chin;
       elbow.rotation.x-=.44*browse+.31*reach-.106*inspect+1.43*chin;
       wrist.rotation.y-=.48*(inspect+reach);wrist.rotation.x+=.21*(inspect+reach);
+    }
+  }
+  if(a.board){
+    const u=spring('checking',context?.checking?1:0,12);
+    if(!box&&!serving&&u>.001){
+      const scan=context?.pulse||0,blend=(from,to)=>from+(to-from)*u;
+      a.core.rotation.x+=u*.055*scan;
+      a.head.rotation.x=blend(a.head.rotation.x,.32+.105*scan);
+      a.head.rotation.y=blend(a.head.rotation.y,-.28+.27*scan);
+      for(const {arm,elbow,wrist,s} of a.arms){
+        const reader=s<0;
+        arm.rotation.x=blend(arm.rotation.x,reader?-.542:-.281-.832*scan);
+        arm.rotation.z=blend(arm.rotation.z,reader?-.07:.182-.363*scan);
+        elbow.rotation.x=blend(elbow.rotation.x,reader?-1.45+.295*scan:-.52-.154*scan);
+        wrist.rotation.set(blend(wrist.rotation.x,reader?-.46:.162*scan),
+          blend(wrist.rotation.y,reader?-.212:-.512*scan),blend(wrist.rotation.z,reader?.32:-.14));
+      }
     }
   }
   if(serving)serve(a,context?.scanTime??state.time,seed,Number(serving));
