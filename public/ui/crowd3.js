@@ -1,6 +1,7 @@
 // Separate shopping lists, baskets and a FIFO queue. Sales use the tab's practice store.
 import {booths,checkout,visitors,slide,open,frontZ} from './plan3.js';
 import {createWalker,angleDelta,strideMetres} from './motion3.js';
+import {pickupSpot} from './shelf3.js';
 import {seeded} from './mesh3.js';
 const pi=Math.PI, distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const shelves=booths.filter(b=>b.category);
@@ -14,23 +15,27 @@ export function createCrowd(store,onChange=()=>{}){
     if(i===3){x=-.79;z=18.6;face=pi}
     Object.assign(walker.p,{x,z,face});
     return {id:i,walker,x,z,face,stage:'arrive',clock:0,phase:0,anim:0,turn:0,
-      items:[],route:[],pace:1,stamp:0,last:false,reach:0,scan:0,delay:0};
+      items:[],route:[],pace:1,last:false,reach:0,scan:0,delay:0};
   });
   const bins=new Map(shelves.map(b=>[b,store.products.filter(p=>p.category===b.category)]));
   const choices=(b,locked)=>bins.get(b).filter(p=>p.available>p.qty&&!locked?.has(p.sku));
   function go(c,stage,point){
-    c.stage=stage;c.clock=0;c.goal=point;c.waited=0;
+    c.stage=stage;c.clock=0;c.goal=point;
     if(!c.walker.go(point))c.stage='retry';
   }
   function next(c,locked){
     while(c.route.length){
       const b=c.route.shift();
-      if(!choices(b,locked).length)continue;
-      c.shelf=b;
-      // Alternate the ends of long display cases, keeping the middle for the player.
-      const targets=[-.99,.99,-.53,.53,0].map(x=>b.spot(x,1.62)).filter(q=>open(q.x,q.z,.035));
-      const seat=targets.find(q=>!customers.some(v=>v!==c&&v.goal&&distance(v.goal,q)<.85));
-      return go(c,'shop',seat||targets[0]||b.front);
+      const list=choices(b,locked);
+      const offset=Math.floor(rand()*list.length);
+      for(let i=0;i<list.length;i++){
+        const item=list[(i+offset)%list.length],target=pickupSpot(b,item);
+        if(!target||!open(target.point.x,target.point.z,.035))continue;
+        const occupied=customers.some(v=>v!==c&&v.goal&&distance(v.goal,target.point)<.84);
+        if(occupied)continue;
+        c.shelf=b;c.target=target;c.item=item;
+        return go(c,'shop',target.point);
+      }
     }
     if(c.items.length){
       queue.push(c);c.index=queue.length-1;
@@ -85,9 +90,11 @@ export function createCrowd(store,onChange=()=>{}){
         c.reach=Math.sin(pi*Math.max(0,Math.min(1,t/.98)));
         if(t>.48&&!c.chosen){
           c.chosen=true;
-          const list=choices(c.shelf,locked);
-          const p=list[Math.floor(rand()*list.length)];
-          if(p&&store.pick(c,p.sku)){c.hand=p;onChange('pick',p)}
+          // A player or another shopper can reserve the last unit en route.
+          const p=c.item,spot=pickupSpot(c.shelf,p);
+          if(spot&&distance(spot.point,c.goal)<.1&&!locked?.has(p.sku)&&store.pick(c,p.sku)){
+            c.hand=p;onChange('pick',p);
+          }
         }
         if(t>1.09&&c.hand){c.items.push(c.hand);c.hand=null}
         if(t>1.46){c.reach=0;next(c,locked)}

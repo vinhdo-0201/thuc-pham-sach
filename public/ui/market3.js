@@ -1,5 +1,6 @@
 import {buildExterior} from './arrival3.js';
 import {mats} from './life3.js';
+import {stockBin,shelfProducts} from './shelf3.js';
 import {orchard} from './produce3.js';
 import {fitRegister} from './register3.js';
 import {person} from './people3.js';
@@ -326,112 +327,33 @@ function hold(a){
   for(let i=0;i<3;i++)harvest.leaf(a.contents[1],0,.077,0,.055,.123,1.37*i,-1.13,'#78a341');
   return carrying;
 }
-function fill(g,x,y,z,w,what){
-  const a=group(g,x,y,z);
-  const colors=['#fbcb41','#e34429','#66a332'];
-  if(['orange','avocado','guava','tomato','carrot'].includes(what))return harvest.crate(a,what,w);
-  if(['cabbage','pepper','pumpkin','broccoli','egg'].includes(what)){
-    for(let i=0;i<4;i++)for(let j=0;j<2;j++){
-      const xx=w*(i-1.5)/4+wiggle(.028),zz=(j-.5)*.26+wiggle(.044),yy=.172+wiggle(.047);
-      const f=group(a,xx,yy,zz,wiggle(1.3));
-      if(what==='egg')ball(f,0,0,0,.106,.144,.108,i%2?'#f5dfb7':'#ecb77d',8);
-      else if(what==='pepper'){
-        for(const s of [-1,1])ball(f,.051*s,0,0,.098,.158,.116,colors[(i+j)%3],8);
-        tube(f,0,.16,0,.018,.027,.086,'#447328',6);
-      }else if(what==='broccoli'||what==='cabbage'){
-        tube(f,0,-.035,0,.067,.052,.23,'#bad668',7);
-        const broc=what==='broccoli';
-        for(let t=0;t<5;t++){
-          const k=t*1.25;
-          ball(f,.092*Math.cos(k),.075+wiggle(.069),.091*Math.sin(k),.104,broc?.102:.147,.094,(broc?['#4b8f2f','#398036','#67a739']:['#79b444','#a8cf52','#c1d669'])[t%3],7,.39*Math.sin(k),0,-.39*Math.cos(k));
-        }
-        ball(f,0,.174,0,.118,.09,.119,broc?'#39863a':'#c5dd66',7);
-      }else if(what==='pumpkin'){
-        for(let t=0;t<5;t++)ball(f,.083*Math.cos(t*1.25),0,.083*Math.sin(t*1.25),.079,.14,.082,'#f88b1f',7);
-        tube(f,0,.145,0,.026,.032,.082,'#836523',6);
-      }
-    }
-  }else if(what==='greens'||what==='cuke'){
-    for(let i=0;i<7;i++){
-      const s=group(a,(i-3)*w/7,.141+wiggle(.048),0,wiggle(.23));
-      if(what==='cuke')ball(s,0,.09,0,.111,.103,.312,'#458a35',8,.38).finish='produce';
-      else {
-        ball(s,0,.086,0,.072,.218,.081,'#e5eead',10,-1.03);
-        for(let k=-2;k<=2;k++)harvest.leaf(s,k*.015,.176,-.05,.062,.156,pi+k*.47,-1.06+wiggle(.38),k%2?'#359039':'#79b332');
-      }
-    }
-  }else if(what==='banana'){
-    for(let i=0;i<4;i++)for(let j=0;j<4;j++){
-      const b=group(a,(i-1.5)*w/4+wiggle(.06),.285,(j-1.5)*.122,.24);
-      hoop(b,0,0,0,.131,.055,'#ffcc2a',pi*.91,0,0,3.21+wiggle(.81));
-      ball(b,.113,.013,0,.031,.04,.041,'#888326',6);
-    }
-  }else if(what==='prawn'||what==='squid'){
-    for(let i=0;i<5;i++){
-      const food=group(a,(i-2)*w*.19,.149+wiggle(.028),0,wiggle(.23));
-      box(food,0,-.071,0,.252,.072,.499,'#e1ece8',.019);
-      if(what==='squid'){
-        ball(food,0,0,-.061,.084,.073,.183,'#e8d9c8',13);
-        for(const s of [-1,1]){
-          ball(food,.066*s,0,-.169,.045,.02,.089,'#c9907c',9,0,-s*.4);
-          ball(food,.044*s,.045,.087,.014,.012,.016,'#392b29');
-        }
-        for(let k=-2;k<=2;k++)tube(food,k*.03,0,.152,.014,.006,.18,'#b97860',7,-half,k*.09);
-      }else for(let j of [-1,1]){
-        const shrimp=group(food,0,0,j*.113,j*1.34);
-        for(let t=0;t<8;t++){
-          const a=t*.34,r=.042-t*.0027;
-          ball(shrimp,.069*Math.sin(a),0,.101*Math.cos(a),r,r,r*1.21,t%2?'#c57450':'#f0996f',7,0,half-a);
-        }
-        ball(shrimp,-.018,.024,.105,.011,.012,.011,'#261e22',6);
-      }
-    }
-  }else if(what==='fish'){
-    for(let i=-1;i<=1;i++){
-      const x=i*w*.31;
-      ball(a,x,.14,.015,.147,.124,.3,'#92bcc3',10,.16);
-      tube(a,x,.2,-.285,.111,.02,.168,'#408496',7,-1.3);
-      ball(a,x,.19,.255,.037,.034,.035,'#153d55',6);
-    }
-  }else if(what==='meat'||what==='salmon'||what==='tofu'||what==='chicken'){
-    for(let k=0;k<3;k++){
-      const x=(k-1)*w*.312;
-      box(a,x,.089,0,w*.3,.082,.515,'#f8ede0',.025);
-      const c={salmon:'#ff8c5d',meat:'#ba3740',tofu:'#fee8ac',chicken:'#fcbd86'}[what];
-      box(a,x,.183,0,w*.274,.126,.47,c,.055,.08);
-      if(what==='meat'||what==='salmon')for(let i=-1;i<=1;i++)box(a,x,.249-i*.01,i*.121,.287,.012,.029,'#ffdec9',0,.08,.25);
-    }
-  }else{
-    for(let j=-1;j<=1;j++){
-      const x=j*w*.313;
-      if(what==='rice'){
-        box(a,x,.293,0,.349,.55,.384,white,.067,-.125);
-        box(a,x,.318,.209,.193,.226,.028,'#c34928',.01);
-        box(a,x,.301,.231,.147,.04,.018,gold);
-      }else if(what==='meal'){
-        tube(a,x,.136,0,.186,.094,.111,white);
-        ball(a,x,.244,0,.159,.166,.203,'#d88b30',9);
-        for(let k=-1;k<=1;k+=2)ball(a,x+k*.117,.234,.123,.075,.089,.173,'#f3a534',8,.41);
-      }else for(let i=0;i<2;i++){
-        tube(a,x,.204+i*.252,0,.161,.161,.239,[pine,'#d44726','#498697'][j+1]);
-        tube(a,x,.325+i*.252,0,.173,.173,.027,'#ffda89');
-        tube(a,x,.177+i*.252,0,.164,.164,.055,white);
-      }
-    }
-  }
-}
-const goods={
-  veg:['tomato','carrot','greens','broccoli','pepper','pumpkin','cuke','cabbage','tomato'],
-  fruit:['orange','avocado','banana','guava','banana','orange','avocado','orange','guava'],
-  grain:['egg','rice','egg'],bean:['tofu'],tin:['tin'],meal:['meal'],fish:['prawn','salmon','squid','salmon','fish','salmon','squid','prawn','squid'],meat:['meat','chicken','meat']
-};
-const labels={
-  veg:['CA-CHUA','CA-ROT','CAI-THIA'],fruit:['CAM-SANH','BO-SAP','CHUOI-TIEU'],
-  meat:['BA-CHI-HEO','UC-GA','THAN-BO'],fish:['TOM-SU','CA-HOI','MUC-ONG'],
-  grain:['TRUNG-GA','GAO-ST25','TRUNG-GA'],tin:['HEO-HOP','BO-HOP','PATE-HEO'],
-  meal:['GA-LUOC-NGUYEN-CON'],bean:['DAU-HU']
-};
 const price=p=>!p?'Tạm ngưng':p.available?p.price.toLocaleString('vi-VN')+' đ':'Hết hàng';
+// The three price cards identify the front row. The slim strip beneath them
+// lists the remaining SKUs, including their complete quantities on the shelf.
+function shelfStrip(node,width,items,color){
+  const pic=image(1248,116,()=>{});
+  const face=plane(node,0,.455,.995,width*.701,.274,pic);
+  face.tone=signLight;
+  const c=pic.getContext('2d'),cols=Math.min(3,items.length),cell=pic.width/cols;
+  const rows=Math.ceil(items.length/cols),h=pic.height/rows;
+  let old=[];
+  node.refreshStrip=(catalog,invalidate)=>{
+    const counts=items.map(p=>catalog.get(p.sku)?.available??0);
+    if(counts.every((n,i)=>n===old[i]))return;
+    old=counts;
+    c.fillStyle=shade(color,-23);c.fillRect(0,0,pic.width,pic.height);
+    c.textBaseline='middle';
+    for(let i=0;i<items.length;i++){
+      const x=i%cols*cell,y=h*(.5+Math.floor(i/cols));
+      if(x){c.fillStyle='#eace9b77';c.fillRect(x,y-.3*h,2,.6*h)}
+      c.font='bold '+Math.min(47,Math.round(h*.61))+'px Inter,Arial,sans-serif';
+      c.fillStyle='#fff7de';c.textAlign='left';c.fillText(items[i].name||'',x+16,y,cell*.69);
+      c.fillStyle=counts[i]?'#ffdc7e':'#ff9681';c.textAlign='right';
+      c.fillText('×'+counts[i],x+cell-16,y,cell*.2);
+    }
+    invalidate?.(pic);
+  };
+}
 function casework(g,b,products,tickets){
   const {w,id,color}=b;
   const plank=id==='pay'?trim:wood;
@@ -451,8 +373,7 @@ function casework(g,b,products,tickets){
   }
   const cols=3,ww=(w-.3)/cols;
   g.bins=[];
-  const assortment=[...products.values()].filter(p=>p.category===b.category);
-  const display=[...new Set([...labels[id],...assortment.map(p=>p.sku)])];
+  const tags=shelfProducts(id);
   for(let j=0;j<3;j++)for(let i=0;i<cols;i++){
     const q=group(g,(i-1)*ww,.832+j*.235,.64-j*.63);
     q.rotation.x=.136;
@@ -463,16 +384,12 @@ function casework(g,b,products,tickets){
       if(side===1)for(const end of [-1,1])ball(q,end*(ww/2-.074),.117,.311,.013,.013,.007,'#694225',6);
       box(q,0,.195,.286*side,ww-.028,.034,.047,honey);
     }
-    const bin=group(q,0,0,0,0,true);
-    const k=j*cols+i,sku=display[k%display.length];
-    const min=1+Math.floor(k/display.length);
-    bin.visible=(products.get(sku)?.available??0)>=min;
-    g.bins.push({bin,sku,min});
-    fill(bin,0,.071,0,ww-.08,goods[id][k%goods[id].length]);
+    stockBin(q,id,j*cols+i,ww-.08,products,g.bins,harvest,rand);
   }
-  const tags=labels[id];
-  for(let i=-1;i<=1;i++){
-    const item=products.get(tags.length===1?(i===0?tags[0]:null):tags[i+1]);
+  const front=tags.slice(0,3);
+  for(const [index,sku] of front.entries()){
+    const i=index-(front.length-1)*.5;
+    const item=products.get(sku);
     if(item){
       const label=price(item),qty=item.available;
       const pic=sign(g,i*ww,.805,1.008,.896,.312,{price:label,name:item.name,qty},'#213831','price');
@@ -481,10 +398,16 @@ function casework(g,b,products,tickets){
   }
   box(g,0,.461,.96,w*.72,.367,.056,color,.026);
   for(const s of [-1,1])box(g,0,.455+s*.146,.995,w*.706,.012,.013,gold);
-  for(let i=-2;i<=2;i++)if(i)box(g,i*.409,.454,.998,.063,.063,.019,gold,0,0,0,.785);
-  for(const side of [-1,1]){
-    ball(g,side*.063,.465,1.003,.053,.109,.017,'#ffe2a3',10,0,0,-side*.745);
-    box(g,side*.052,.447,1.022,.007,.121,.009,color,0,0,0,-side*.749);
+  const other=tags.slice(3).map(sku=>products.get(sku)).filter(Boolean);
+  if(other.length){
+    shelfStrip(g,w,other,color);
+    g.refreshStrip(products);
+  }else{
+    for(let i=-2;i<=2;i++)if(i)box(g,i*.409,.454,.998,.063,.063,.019,gold,0,0,0,.785);
+    for(const side of [-1,1]){
+      ball(g,side*.063,.465,1.003,.053,.109,.017,'#ffe2a3',10,0,0,-side*.745);
+      box(g,side*.052,.447,1.022,.007,.121,.009,color,0,0,0,-side*.749);
+    }
   }
   for(const side of [-1,1]){
     // A brass rim, fasteners and a narrow return panel on either end of the counter.
@@ -529,7 +452,7 @@ function awning(g,b){
     tube(g,side*(w/2-.106),y-.889,.799,.066,.069,.059,gold,12);
   }
   for(let s of [-1,1]){
-    tube(g,s*.736,y-.517,1.195,.019,.019,.44,gold,8);
+    if(id==='pay')tube(g,s*.736,y-.517,1.195,.019,.019,.44,gold,8);
     ball(g,s*.736,y-.293,1.206,.043,.043,.043,gold,7);
   }
   if(['fruit','veg','meal','grain'].includes(id)){
@@ -545,7 +468,7 @@ function awning(g,b){
     }
   }
   const ww=id==='pay'?2.71:id==='grain'?2.387:1.925;
-  sign(g,0,y-.75,1.204,ww,.48,b.name,id==='pay'?'#15473a':shade(color,-18));
+  sign(g,0,y-(id==='pay'?.75:.388),1.296,ww,.48,b.name,id==='pay'?'#15473a':shade(color,-18));
 }
 export function buildMarket(products=[]){
   const items=new Map(products.map(p=>[p.sku,p])),tickets=[];
@@ -603,8 +526,10 @@ export function buildMarket(products=[]){
   });
   function updatePrices(products,invalidate){
     const catalog=new Map(products.map(p=>[p.sku,p]));
-    for(const {node} of stands)for(const {bin,sku,min} of node.bins||[])
-      bin.visible=(catalog.get(sku)?.available??0)>=min;
+    for(const {node} of stands){
+      for(const {bin,sku,min} of node.bins||[])bin.visible=(catalog.get(sku)?.available??0)>=min;
+      node.refreshStrip?.(catalog,invalidate);
+    }
     for(const label of tickets){
       const value=price(catalog.get(label.sku)),qty=catalog.get(label.sku)?.available||0;
       if(value===label.label&&qty===label.qty)continue;

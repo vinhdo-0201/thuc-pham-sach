@@ -1,8 +1,8 @@
 // Articulated adults. The local frame of each limb starts at its joint, in metres.
-import {behaviour,placeFeet,followLoad,smooth,ground} from './life3.js?v=20261223-market3';
+import {behaviour,placeFeet,followLoad,smooth,ground} from './life3.js?v=20261223-market4';
 import {Quaternion,BufferGeometry,Float32BufferAttribute,Vector3,CatmullRomCurve3,TubeGeometry} from './lib/three.core.min.js';
 import {parts} from './lib/portrait.js';
-import {group,shape,box,ball,tube,hoop,shade,tau,half} from './mesh3.js?v=20261223-market3';
+import {group,shape,box,ball,tube,hoop,shade,tau,half} from './mesh3.js?v=20261223-market4';
 const PI=Math.PI,cream='#fff2d6',seam='#eacb94',brass='#dda759',ink='#2b2221';
 const models=new Map();
 function geometry(p,index,colors){
@@ -513,11 +513,12 @@ export function articulate(a,t,phase,amount,seed=0,run=0,lean=0,serving=false,br
   if(box)grasp(a,box,phase,brake,lean);
   const choose=(context?.pick||0)+(context?.pay||0);
   if(choose>0){
-    a.core.rotation.x+=.116*choose;
+    const height=(context?.shelfRow||0)*(context?.pick||0);
+    a.core.rotation.x+=.116*choose+.028*height;
     a.core.rotation.y-=.23*choose;
     a.head.rotation.x+=.117*choose;
     const {arm,elbow,wrist}=a.arms[1];
-    arm.rotation.x+=(-.85-arm.rotation.x)*choose;
+    arm.rotation.x+=(-.85-arm.rotation.x)*choose-.27*height;
     elbow.rotation.x+=(-.79-elbow.rotation.x)*choose;
     wrist.rotation.x+=.24*choose;
     if(a.packet?.visible){

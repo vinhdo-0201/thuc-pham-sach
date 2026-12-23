@@ -1,6 +1,6 @@
 // Reuse each sculpted profile and its UV map across a full crate.
 import {SphereGeometry} from './lib/three.core.min.js';
-import {shape,group,tube,ball,shade,image,seeded,tau} from './mesh3.js?v=20261223-market3';
+import {shape,group,tube,ball,shade,image,seeded,tau} from './mesh3.js?v=20261223-market4';
 
 function profile(fn,n=16){
   const geo=new SphereGeometry(1,n,12);
@@ -95,23 +95,5 @@ export function orchard(){
       }
     }
   }
-  function crate(g,kind,w){
-    if(kind==='carrot'){
-      for(let j=0;j<2;j++)for(let i=0;i<8-j;i++){
-        const f=group(g,(i-(7-j)*.5)*w/8,.11+j*.11,(rng()-.5)*.063,(rng()-.5)*.26);
-        place(f,kind,.86+rng()*.17);
-      }
-      return;
-    }
-    for(let row=0;row<3;row++)for(let i=0;i<6;i++){
-      const f=group(g,w*(i-2.5)/6,.121+rng()*.024,(row-1)*.184+(rng()-.5)*.028);
-      place(f,kind,.86+.17*rng());
-    }
-    for(let i=-2;i<=2;i++)for(let j=0;j<2;j++){
-      if(rng()<.16)continue;
-      const f=group(g,w*i/6,(kind==='avocado'?.318:.286)+.021*rng(),(j-.5)*.187);
-      place(f,kind,.91+rng()*.15);
-    }
-  }
-  return {leaf,crate};
+  return {leaf,place};
 }

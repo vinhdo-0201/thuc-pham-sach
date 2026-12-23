@@ -1,11 +1,11 @@
-import {createCrowd} from './crowd3.js?v=20261223-market3';
-import {createDelivery} from './delivery3.js?v=20261223-market3';
-import {articulate,cratePose} from './people3.js?v=20261223-market3';
+import {createCrowd} from './crowd3.js?v=20261223-market4';
+import {createDelivery} from './delivery3.js?v=20261223-market4';
+import {articulate,cratePose} from './people3.js?v=20261223-market4';
 import {PerspectiveCamera,Vector3} from './lib/three.core.min.js';
-import {buildMarket} from './market3.js?v=20261223-market3';
-import {renderer} from './render3.js?v=20261223-market3';
-import {booths,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261223-market3';
-import {angleDelta,createWalker,ease} from './motion3.js?v=20261223-market3';
+import {buildMarket} from './market3.js?v=20261223-market4';
+import {renderer} from './render3.js?v=20261223-market4';
+import {booths,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261223-market4';
+import {angleDelta,createWalker,ease} from './motion3.js?v=20261223-market4';
 import {ico} from './kit.js?v=20261212-2';
 
 const pi=Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -168,11 +168,11 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   });
   visibility.observe(surface);
   const qualityOptions=[
-    ['auto','Cân bằng','Tự điều chỉnh độ nét khi di chuyển theo tốc độ máy.'],
+    ['auto','Cân bằng','Tự điều chỉnh độ nét và bóng khi di chuyển theo tốc độ máy.'],
     ['ultra','Tối đa (Ultra)','Độ phân giải cao, vân bề mặt và bóng mềm chi tiết.'],
     ['low','Mượt','Giảm độ phân giải và tắt bóng động để đi lại nhẹ hơn.']
   ];
-  let quality='auto',scale=1,perfCount=0,perfTotal=0;
+  let quality='auto',scale=1,perfCount=0,perfTotal=0,lightMotion=false;
   try{
     const saved=localStorage.getItem('ktp-graphics-v1');
     if(qualityOptions.some(([value])=>value===saved))quality=saved;
@@ -443,8 +443,8 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
         npc.carrying.visible=!packed;npc.paperBag.visible=packed;
         npc.contents.forEach((o,n)=>o.visible=!packed&&n<c.items.length-taken);
         articulate(npc,t,c.phase,c.anim,(i+1)*1.39,0,.21*c.turn,false,0,
-          {target:c.stage==='browse'?c.shelf.anchor:c.stage==='pay'?register:player,
-           turn:c.turn,browse:c.stage==='browse',pick:c.reach,pay:c.scan});
+          {target:c.stage==='browse'?c.target.aim:c.stage==='pay'?register:player,
+           turn:c.turn,browse:c.stage==='browse',shelfRow:c.target?.row,pick:c.reach,pay:c.scan});
       }else articulate(npc,t,0,0,(i+1)*1.39,0,0,true,0,
         {target:paying||player,scanTime:paying?.stage==='pay'?paying.clock:undefined});
     }
@@ -621,12 +621,19 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       if(keys.size||joyId!==null||drag||taps.size)stop();
       if(!onScreen||document.hidden||!scene||(!atCounter&&!desk&&time>=inspectUntil+.47)){old=stamp;return}
     }
-    const dt=clamp((stamp-(old||stamp-16))/1000,.001,.32);
-    old=stamp;time+=dt;
-    if(!dialog){
-      walk(dt);
-      crowd.step(dt,player,delivery.current?.locked||(time<receiptUntil?protectedSkus:null));
-      scene.outside.update(dt,player,crowd.customers,staff());
+    // Software renderers can take several hundred ms per frame. Keep guided
+    // trips in real time while bounding individual steps at the doors and racks.
+    const guided=(goal||delivery.current&&!delivery.current.manual)&&!keys.size&&joyId===null&&!drag;
+    const dt=clamp((stamp-(old||stamp-16))/1000,.001,guided?1:.32);
+    old=stamp;
+    const steps=Math.ceil(dt/.09),part=dt/steps;
+    for(let i=0;i<steps;i++){
+      time+=part;
+      if(dialog)continue;
+      walk(part);
+      if(!goal&&!delivery.current&&area.querySelector('dialog[open]'))break;
+      crowd.step(part,player,delivery.current?.locked||(time<receiptUntil?protectedSkus:null));
+      scene.outside.update(part,player,crowd.customers,staff());
     }
     const working=Number(serving());
     reach+=(working-reach)*ease(9.5,dt);
@@ -638,14 +645,16 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     resize(high);
     pose(atCounter);
     updateHint();
-    ren.draw(camera,scene.draws,night,quality,!hires);
+    ren.draw(camera,scene.draws,night,lightMotion&&active?'low':quality,!hires);
     // Keep the full still-frame resolution and tune only the moving viewport.
     if(quality==='auto'&&active&&dt>0){
       perfTotal+=dt;perfCount++;
       if(perfCount>=25||perfTotal>.45&&perfCount>=4){
         const rate=perfCount/perfTotal;
-        if(rate<19)scale=Math.max(.64,scale-.2);
-        else if(rate<(ren.gpu?42:26))scale=Math.max(.64,scale-.1);
+        if(rate<14&&scale<.85)lightMotion=true;
+        if(rate>46&&scale>=.98)lightMotion=false;
+        if(rate<19)scale=Math.max(.58,scale-.2);
+        else if(rate<(ren.gpu?42:26))scale=Math.max(.58,scale-.1);
         else if(rate>(ren.gpu?55:38))scale=Math.min(1,scale+.075);
         perfCount=0;perfTotal=0;
       }
@@ -659,7 +668,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     if(el.dataset.quality){
       const option=qualityOptions.find(([value])=>value===el.dataset.quality);
       if(!option)return;
-      quality=option[0];scale=1;perfCount=0;perfTotal=0;
+      quality=option[0];scale=1;perfCount=0;perfTotal=0;lightMotion=false;
       try{localStorage.setItem('ktp-graphics-v1',quality)}catch{}
       close();dirty=true;message('Hình ảnh · '+option[1]);return;
     }

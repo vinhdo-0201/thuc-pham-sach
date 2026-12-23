@@ -161,3 +161,72 @@ test('Kệ hết hàng được nhập lại, khách tự mua không trừ lần
   s.pay('visitor');assert.equal(p.available,6);
   assert.deepEqual(s.ledger.map(e=>e.type),['in','sale']);
 });
+
+test('Toàn bộ mã hàng có chỗ trưng bày đúng quầy và hiện đúng số lượng kể cả khi danh mục đảo thứ tự',async t=>{
+  const {buildMarket}=await import('../public/ui/market3.js');
+  const labels=[];
+  const ctx=new Proxy({
+    createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}}),
+    fillText:text=>labels.push(text)
+  },{get:(obj,k)=>obj[k]??(()=>{})});
+  globalThis.document={createElement:()=>({getContext:()=>ctx})};
+  t.after(()=>delete globalThis.document);
+  const s=createPractice();
+  const model=buildMarket([...s.products].reverse());
+  const slots=new Map(),drawn=new Set(model.draws.map(b=>b.node));
+  for(const {category,node} of model.stands)for(const {bin,sku,min} of node.bins||[]){
+    const p=s.product(sku);
+    assert.equal(p.category,category,sku);
+    assert.ok(drawn.has(bin),sku);
+    assert.equal(bin.visible,p.available>=min,sku);
+    if(!slots.has(sku))slots.set(sku,[]);
+    slots.get(sku).push({bin,min});
+  }
+  assert.equal(slots.size,s.products.length);
+  for(const {sku,available,name} of s.products){
+    const positions=slots.get(sku);
+    assert.ok(labels.includes(name),name);
+    assert.ok(positions.length>=available,sku);
+    assert.deepEqual(positions.map(j=>j.min).sort((a,b)=>a-b),positions.map((_,i)=>i+1));
+  }
+  const visible=sku=>slots.get(sku).filter(j=>j.bin.visible).length;
+  const changes=()=>model.updatePrices(s.products,()=>{});
+  const mushroom='NAM-KIM-CHAM',tomato='CA-CHUA';
+  s.switchRole('seller');
+  assert.ok(s.receive([{sku:mushroom,qty:7},{sku:tomato,qty:3}]));
+  changes();
+  assert.equal(visible(mushroom),12);
+  assert.equal(visible(tomato),11);
+  s.pick('visitor',tomato);changes();assert.equal(visible(tomato),10);
+  s.pay('visitor');changes();assert.equal(visible(tomato),10);
+  for(const qty of [0,1,2,5,8,12,9999]){
+    labels.length=0;
+    model.updatePrices(s.products.map(p=>({...p,available:qty})),()=>{});
+    for(const [sku,positions] of slots)assert.equal(visible(sku),Math.min(positions.length,qty),sku);
+    assert.equal(labels.filter(l=>l==='×'+qty).length,slots.size);
+  }
+});
+
+test('Khách chọn đúng cột hàng và bỏ qua món được giữ lại trên đường đi',async()=>{
+  const {pickupSpot}=await import('../public/ui/shelf3.js');
+  const s=createPractice(),crowd=createCrowd(s);
+  for(const p of s.products){
+    const b=booths.find(b=>b.category===p.category);
+    assert.equal(pickupSpot(b,{...p,available:0}),null);
+    for(const available of [1,2,3,5,7,9,12,9999]){
+      const {point,cell}=pickupSpot(b,{...p,available});
+      assert.ok(open(point.x,point.z,.035)&&cell>=0&&cell<9);
+    }
+  }
+  const veg=booths.find(b=>b.id==='veg'),p=s.product('CA-CHUA');
+  const locked=new Set(s.products.map(row=>row.sku));locked.delete(p.sku);
+  crowd.step(.03,null,locked);
+  const first=crowd.customers[0];
+  assert.equal(first.stage,'shop');assert.equal(first.item,p);
+  assert.deepEqual(first.goal,veg.spot(-(veg.w-.3)/3+.176,1.58));
+  assert.ok(s.change(p.sku,p.available));
+  for(let i=0;i<380;i++)crowd.step(.05,null,locked);
+  assert.equal(s.sales,0);assert.equal(p.picked,0);
+  assert.equal(p.qty,p.available);
+  crowd.dispose();
+});

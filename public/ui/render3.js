@@ -113,6 +113,13 @@ function hardware(canvas,gl) {
       pixel=vec4(mix(base*light,haze,.21*smoothstep(12.,35.,distanceToEye)),1.);
       return;
     }
+    if(!detail){
+      float key=max(0.,dot(n,sunDir));
+      float facing=1.-max(0.,dot(n,v));
+      vec3 soft=base*(.72+.12*n.y+.34*key)+vec3(.043,.04,.032)*facing*facing;
+      pixel=vec4(soft*light,texel.a*opacity);
+      return;
+    }
     bool cloth=kind==1||kind==11||kind==12;
     bool hair=kind==9,skin=kind==5,fruit=kind==3,stone=kind==4,metal=kind==6,cornea=kind==10;
     float rough=metal?.31:fruit?.37:stone?.42:cloth?.79:skin?.59:hair?.413:cornea?.18:kind==14?.67:.59;
@@ -370,6 +377,8 @@ function hardware(canvas,gl) {
   const send=b=>gl.drawElements(gl.TRIANGLES,b.idx.length,gl.UNSIGNED_INT,0);
   return {gpu:true,invalidate(pic){
     const tex=texes.get(pic);if(tex)gl.deleteTexture(tex);texes.delete(pic);
+    // A price strip can change because a physical unit appeared or left the rack.
+    cachedDraws=null;
   },draw(cam,draws,night,quality='auto',moving=false){
     const fast=quality==='low'||(moving&&quality==='auto');
     const sunOn=shadows&&!night&&quality!=='low';

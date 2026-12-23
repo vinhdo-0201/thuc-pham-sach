@@ -296,7 +296,7 @@ test('Mô phỏng dùng đủ ảnh sản phẩm và không gọi mô-đun đăn
     assert.ok(p.available>0);
     await readFile(new URL('../public/food/'+p.sku.toLowerCase()+'.webp',import.meta.url));
   }
-  for(const file of ['demo3','store3','tour3','life3','motion3','plan3','market3','register3','produce3','render3','people3','mesh3']){
+  for(const file of ['demo3','store3','tour3','life3','motion3','plan3','market3','register3','produce3','render3','people3','mesh3','shelf3','arrival3','delivery3','crowd3']){
     const code=await readFile(new URL('../public/ui/'+file+'.js',import.meta.url),'utf8');
     assert.doesNotMatch(code,/\bfetch\s*\(|session\.js|data-shop=|\/api\/|ktp-cart-v1/);
   }

@@ -32,13 +32,14 @@ Chọn **Vào siêu thị** để đi qua cửa kính tự động. Nhấn **V**
 - **Người mua** có thể chạm vào quầy để chọn món, xem giỏ và đặt đơn thử.
 - **Nhân viên** chọn **Nhập hàng** để đi qua cửa sau đến xe tải. Chọn quầy và số lượng từng mặt hàng trong cùng chuyến. Nút **Nhận thùng và đưa lên quầy** cho nhân viên tự đi. Dùng phím di chuyển để tự bê hàng hoặc chọn **Tự đi** để tiếp tục. Nhấn Esc để hủy chuyến trước khi đặt thùng xuống.
 - **Nhật ký** lưu 60 giao dịch gần nhất của xe giao hàng và khách tự mua. Phiếu nhập hiển thị số lượng trước và sau khi xếp hàng lên kệ. Khách lấy một món sẽ giữ một đơn vị từ kệ. Khi tính tiền, hệ thống ghi doanh thu một lần. Hàng khách chưa thanh toán được trả lại nếu tải lại trang.
+- **Kệ hàng** hiển thị từng đơn vị theo đúng mã sản phẩm. Khi số lượng lớn hơn số chỗ trưng bày, biển quầy và phiếu nhập vẫn ghi đủ số lượng.
 - **Vào quầy** đưa nhân viên đến sau máy tính tiền. Chọn **Xử lý đơn** để xác nhận, giao hoặc hủy đơn do người chơi đặt. **Rời quầy** đưa nhân viên về lối mua hàng.
 
 Tồn kho, giỏ, doanh thu và đơn thử chỉ lưu trong phiên của tab hiện tại. Các thao tác trong mô phỏng không gửi đơn hoặc thay đổi kho thật. Có thể đặt lại ca trong phần đơn thử.
 
 Dùng WASD để đi, giữ Shift để chạy, kéo để xoay góc nhìn và nhấn E để tương tác. Mở **Chất lượng hình ảnh** ở góc trên bên phải để chọn một trong ba mức.
 
-- **Cân bằng** tự điều chỉnh độ phân giải khi di chuyển.
+- **Cân bằng** tự điều chỉnh độ phân giải và bóng đổ khi di chuyển.
 - **Tối đa (Ultra)** ưu tiên độ nét và bóng mềm khi máy hỗ trợ WebGL 2. Mức này cần nhiều bộ nhớ đồ họa hơn.
 - **Mượt** giảm số điểm ảnh và tắt bóng đổ theo hướng nắng, vẫn giữ bóng tiếp xúc dưới chân.
 
