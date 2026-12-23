@@ -1,7 +1,10 @@
+import {watchView,subject,createWatch} from './watch3.js';
+import {registerState} from './timing3.js';
 import {createCrowd} from './crowd3.js';
 import {createDelivery} from './delivery3.js';
 import {articulate,cratePose} from './people3.js';
 import {PerspectiveCamera,Vector3} from './lib/three.core.min.js';
+import {shelfProducts} from './shelf3.js';
 import {buildMarket} from './market3.js';
 import {renderer} from './render3.js';
 import {booths,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js';
@@ -62,6 +65,7 @@ export function tourView(standalone){
       </svg>
       <span><b>Cửa trước</b><small></small></span>
     </button>
+    ${watchView()}
     <div class="trip" hidden>
       <div><small></small><b></b><progress value="0" max="1"></progress></div>
       <button data-tour="resume">Tự đi</button>
@@ -98,6 +102,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   const cn=area.querySelector('canvas'),hint=area.querySelector('#interact'),notice=area.querySelector('.tour-status');
   const station=area.querySelector('#station');
   let ren,scene,serviceView=0,reach=0;
+  const watch=createWatch(surface);
   const staff=()=>role()==='seller';
   const serving=()=>walker.atRegister&&!goal;
   function stationState(){
@@ -124,7 +129,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     el.setAttribute('transform','translate('+(48+4.34*p.x)+' '+Math.min(100,Math.max(4,39+3.29*p.z))+') rotate('+(-heading*180/pi)+')');
   }
   function locate(){
-    if(time<nextPin||aerial)return;
+    if(time<nextPin||aerial||watch.current)return;
     nextPin=time+.105;
     const at=player.z>frontZ?'Cửa trước':player.z<backZ?'Xe giao hàng':serving()?'Thu ngân':
       near?.category?near.name:'Trong siêu thị';
@@ -164,7 +169,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   }
   let crowd=startVisitors();
   function restartCrowd(){
-    crowd.dispose();crowd=startVisitors();delivery.clear();refreshTrip();refreshBadges();
+    watch.set(null);crowd.dispose();crowd=startVisitors();delivery.clear();refreshTrip();refreshBadges();
   }
   function refreshBadges(){
     for(const {el,b} of badges){
@@ -236,7 +241,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   }
   function reset(welcome=false){
     if(scene)scene.seller.life=scene.player.life=null;
-    stop();setOverview(false);inspectUntil=0;focusStall=null;walker.reset();
+    watch.set(null);stop();setOverview(false);inspectUntil=0;focusStall=null;walker.reset();
     Object.assign(player,street);facade=1;bay=0;serviceView=0;reach=0;stationState();tilt=.257;zoom=4.81;yaw=0;goal=null;near=null;
     Object.assign(look,{x:player.x,z:player.z,yaw,tilt,zoom});
     first=false;hint.hidden=true;dirty=true;settle=0;
@@ -250,6 +255,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   }
   function help(){
     popup('help','Cách đi chợ',`<div class="tour-help">
+      <p><b>Theo dõi khách</b>Nhấn K để xem khách chọn từng món, bỏ vào giỏ và thanh toán. Chọn 0,5× để xem chậm, biểu tượng hai người để đổi khách và Esc để trở về.</p>
       <p><b>Người mua</b>Chạm vào quầy để chọn món. Mở giỏ thử, kiểm tra số lượng rồi đặt đơn. Không cần tài khoản hay tiền thật.</p>
       <p><b>Nhập hàng</b>Đến xe ở cửa sau, lập phiếu và đếm số thực giao, kể cả hàng hỏng. Tách hàng hỏng và trả phần dư. Chỉ cộng hàng đạt khi đặt thùng lên kệ.</p>
       <p><b>Kiểm kê</b>Chọn phiếu hoặc cả quầy, đếm số còn trên kệ và ghi lý do nếu có chênh lệch. Hàng trong tay khách đã được trừ khi họ lấy món. Lịch sử chỉ lưu trong tab này.</p>
@@ -269,6 +275,21 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   function toggle(action){
     if(action==='overview'&&area.querySelector('.panel-map[open]'))close();
     if(document.querySelector('dialog[open]'))return;
+    if(action==='watch'||action==='next'){
+      if(delivery.current||!scene)return;
+      const old=watch.current;
+      if(old&&action==='watch'){watch.set(null);dirty=true;return}
+      const selected=subject(crowd.customers,old);
+      if(!selected)return message('Đang chờ khách mới từ cửa trước.');
+      stop();setOverview(false);watch.set(selected);dirty=true;return;
+    }
+    if(watch.current){
+      if(action==='slower'){watch.slow();return}
+      if(!['expand','night','quality','help'].includes(action)){
+        watch.set(null);dirty=true;
+        if(action==='return'||action==='use')return;
+      }
+    }
     if(action==='overview')return setOverview(!aerial);
     if(action==='expand')return expanded(!document.body.classList.contains('tour-expanded'));
     if(delivery.current){
@@ -321,6 +342,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   }
   function visit(b,work=null){
     if(!b||delivery.current||b===dock&&!staff())return;
+    watch.set(null);
     if(b===exit&&aerial&&player.z>frontZ)b=entry;
     setOverview(false);
     if(!scene){
@@ -463,6 +485,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     a.body.visible=(!first||aerial)&&!atCounter;shadow.visible=a.body.visible;
     shadow.position.set(player.x,.024,player.z);
     const job=delivery.current;
+    const payer=crowd.queue[0];
     const checking=staff()&&!!area.querySelector('.panel-inspect[open],.panel-receive[open],.panel-count[open],.panel-dispatch[open],.panel-verify[open]');
     const pulse=checking&&time<scanUntil?Math.sin(pi*(scanUntil-time)/1.15):0;
     const inspect=!job&&time<inspectUntil&&!goal&&!walker.active;
@@ -472,7 +495,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       if(neighbour)target=neighbour.body.position;
     }
     articulate(a,t,player.phase,player.anim,0,player.run,player.lean,reach,player.brake,
-      {target:target||camera.position,turn:player.turn,inspect,checking,pulse,load:job,scanTime:serving()&&crowd.queue[0]?.stage==='pay'?crowd.queue[0].clock:undefined});
+      {target:target||camera.position,turn:player.turn,inspect,checking,pulse,load:job,goods:scene.goods,payer,scanTime:serving()&&payer?.stage==='pay'?payer.clock:undefined});
     const {cargo,spare,beam}=scene.outside;
     beam.visible=checking&&bay>.7&&pulse>.01;
     if(beam.visible)beam.position.y=.945+pulse*.205;
@@ -486,33 +509,30 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     const n=cartCount();
     scene.player.contents.forEach((o,i)=>o.visible=i<n);
     showRoute();
-    const payer=crowd.queue[0];
-    scene.scanner.visible=payer?.stage==='pay'&&payer.clock<payer.items.length*.91;
-    if(scene.scanner.visible){
-      const f=(payer.clock%.91)/.91;
-      scene.scanner.position.x=.39-.684*f;
-      scene.scanner.rotation.y=Math.sin(f*pi)*.29;
-    }
+    scene.showSale(payer,pic=>ren.invalidate(pic));
+    scene.changeCard.visible=false;
+    scene.scanner.visible=payer?.stage==='pay'&&registerState(payer).reading;
     for(let i=0;i<people.length;i++){
-      const npc=people[i];
-      const c=crowd.customers[i],paying=crowd.queue[0];
+      const npc=people[i],c=crowd.customers[i];
       if(c){
-        if(!c.visible){
-          npc.body.visible=npc.carrying.visible=npc.paperBag.visible=npc.packet.visible=false;
-          continue;
-        }
+        npc.body.visible=c.visible;
+        if(!c.visible)continue;
         if(npc.visit!==c.visit){npc.life=null;npc.visit=c.visit}
         npc.body.position.set(c.x,0,c.z);npc.body.rotation.y=c.face;
-        const packed=['depart','exit','outside'].includes(c.stage)&&c.items.length>0;
-        const taken=c.stage==='pay'?Math.min(c.items.length,Math.floor(c.clock/.91)+1):0;
-        npc.packet.visible=!!c.hand;
-        npc.carrying.visible=!packed;npc.paperBag.visible=packed;
-        npc.contents.forEach((o,n)=>o.visible=!packed&&n<c.items.length-taken);
         articulate(npc,t,c.phase,c.anim,(i+1)*1.39,0,.21*c.turn,false,0,
           {target:c.stage==='browse'?c.target.aim:c.stage==='pay'?register:player,
-           turn:c.turn,browse:c.stage==='browse',shelfRow:c.target?.row,pick:c.reach,pay:c.scan});
+           turn:c.turn,browse:c.stage==='browse',customer:c,goods:scene.goods});
+        if(c.stage==='pay'){
+          const {paid}=registerState(c);
+          if(paid>.08&&paid<1.18){
+            const card=scene.changeCard,wrist=npc.arms[1].wrist;
+            card.visible=true;
+            card.position.set(-.041,-.122,.015);wrist.localToWorld(card.position);
+            wrist.getWorldQuaternion(card.quaternion);card.rotateX(1.34);
+          }
+        }
       }else articulate(npc,t,0,0,(i+1)*1.39,0,0,true,0,
-        {target:paying||player,scanTime:paying?.stage==='pay'?paying.clock:undefined});
+        {target:payer||player,goods:scene.goods,payer,scanTime:payer?.stage==='pay'?payer.clock:undefined});
     }
     const narrow=surface.clientWidth/surface.clientHeight<1.1;
     const framing=first?0:serviceView;
@@ -550,6 +570,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       camera.position.set(0,height,2.4+height*.42);
       camera.lookAt(0,0,2.4);
     }
+    if(watch.current){if(camera.view?.enabled)camera.clearViewOffset();watch.frame(camera,time)}
     camera.updateMatrixWorld();
     const eye=camera.position;
     if(aerial){
@@ -589,7 +610,12 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       const p=npc.body.position;
       const dx=p.x-player.x,dz=p.z-player.z;
       const proj=dx*Math.sin(yaw)+dz*Math.cos(yaw);
-      npc.body.visible=!(npc===scene.cashier&&(serving()||staff()&&dist(player,register)<1.24))&&(aerial||!(proj>.51&&proj<r+.49&&Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<.87));
+      npc.body.visible=!(npc===scene.cashier&&(serving()||staff()&&dist(player,register)<1.24))&&(!!watch.current||aerial||!(proj>.51&&proj<r+.49&&Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<.87));
+    }
+    if(watch.current){
+      a.body.visible=true;shadow.visible=true;
+      for(const m of scene.pots)m.visible=dist(eye,m.position)>1.27;
+      watch.cutaway(scene,player);
     }
     for(const actor of [...people,scene.player,scene.seller]){
       for(const leg of actor.legs)leg.shade.visible=actor.body.visible;
@@ -598,7 +624,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   }
   function updateHint(){
     let best=1.72;near=null;
-    if(aerial||delivery.current){hint.hidden=true;return}
+    if(aerial||watch.current||delivery.current){hint.hidden=true;return}
     if(staff()&&player.z<backZ+.45&&Math.abs(player.x)<2.54){
       near=dock;
       hint.hidden=!!(goal||walker.walkingTo||document.querySelector('dialog[open]'));
@@ -666,7 +692,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     const w=surface.clientWidth,h=surface.clientHeight;if(!w||!h)return;
     const aspect=w/h;
     camera.aspect=aspect;
-    camera.fov=aerial?51:first?Math.min(83,Math.max(63,76/aspect)):aspect<1.1?68:aspect<1.52?57:49;
+    camera.fov=watch.current?(aspect<1.1?59:50):aerial?51:first?Math.min(83,Math.max(63,76/aspect)):aspect<1.1?68:aspect<1.52?57:49;
     camera.updateProjectionMatrix();
     const sharp=quality==='ultra',lite=quality==='low';
     const density=window.devicePixelRatio||1;
@@ -674,7 +700,8 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       high?(sharp?1950000:lite?490000:925000):(sharp?975000:lite?280000:525000);
     const ratio=ren.gpu?(sharp?Math.max(2.35,density):lite?1:Math.max(1.5,density)):
       high?(sharp?2.35:lite?1.2:1.9):(sharp?1.32:1);
-    const dpr=Math.min(ratio,2.75,Math.sqrt(pixelBudget/(w*h)))*(quality==='auto'&&!high?scale:1);
+    const motionScale=watch.current?Math.max(scale,ren.gpu?.69:watch.rate<1?1:.85):scale;
+    const dpr=Math.min(ratio,2.75,Math.sqrt(pixelBudget/(w*h)))*(quality==='auto'&&!high?motionScale:1);
     const nw=Math.round(w*dpr),nh=Math.round(h*dpr);
     if(cn.width!==nw||cn.height!==nh){cn.width=nw;cn.height=nh}
     hires=high;
@@ -692,7 +719,8 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     // Software renderers can take several hundred ms per frame. Keep guided
     // trips in real time while bounding individual steps at the doors and racks.
     const guided=(goal||delivery.current&&!delivery.current.manual)&&!keys.size&&joyId===null&&!drag;
-    const dt=clamp((stamp-(old||stamp-16))/1000,.001,guided?1:.32);
+    const elapsed=clamp((stamp-(old||stamp-16))/1000,.001,guided?1:.32);
+    const dt=watch.current?Math.min(.21,elapsed)*watch.rate:elapsed;
     old=stamp;
     const steps=Math.ceil(dt/.09),part=dt/steps;
     for(let i=0;i<steps;i++){
@@ -703,20 +731,21 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       crowd.step(part,player,delivery.current?.locked||(time<receiptUntil?protectedSkus:null));
       scene.outside.update(part,player,crowd.customers,staff());
     }
+    if(watch.current&&!watch.current.visible)watch.set(subject(crowd.customers));
     const working=Number(serving());
     reach+=(working-reach)*ease(9.5,dt);
     if(Math.abs(reach-working)<.002)reach=working;
-    const active=!!(delivery.current||drag||goal||walker.active||time<settle||time<inspectUntil+.42||reach!==working);
+    const active=!!(watch.current||delivery.current||drag||goal||walker.active||time<settle||time<inspectUntil+.42||reach!==working);
     const high=!active;
     if(!dirty&&stamp<nextDraw&&high===hires)return;
 
     resize(high);
     pose(atCounter);
     updateHint();locate();
-    ren.draw(camera,scene.draws,night,lightMotion&&active?'low':quality,!hires);
+    ren.draw(camera,scene.draws,night,lightMotion&&active&&!watch.current?'low':quality,!hires);
     // Keep the full still-frame resolution and tune only the moving viewport.
     if(quality==='auto'&&active&&dt>0){
-      perfTotal+=dt;perfCount++;
+      perfTotal+=elapsed;perfCount++;
       if(perfCount>=25||perfTotal>.45&&perfCount>=4){
         const rate=perfCount/perfTotal;
         if(rate<14&&scale<.85)lightMotion=true;
@@ -748,16 +777,17 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     const key=e.key.toLowerCase();
     if(key==='shift')keys.add(key);
     else if(['w','a','s','d','arrowup','arrowleft','arrowright','arrowdown','j','l'].includes(key)){
+      if(watch.current)toggle('return');
       e.preventDefault();if(!e.repeat)taps.set(key,time+.079);keys.add(key);
     }else if(!e.repeat){
-      if(key==='escape'){if(aerial)setOverview(false);else if(delivery.current)toggle('abort');else{if(!walker.walkingTo)expanded(false);stop()}}
-      else if(['e','m','c','r','f','v','?'].includes(key))toggle(({v:'overview',e:'use',m:'map',c:'camera',r:'reset',f:'expand','?':'help'})[key]);
+      if(key==='escape'){if(watch.current)toggle('return');else if(aerial)setOverview(false);else if(delivery.current)toggle('abort');else{if(!walker.walkingTo)expanded(false);stop()}}
+      else if(['e','m','c','r','f','v','k','?'].includes(key))toggle(({k:'watch',v:'overview',e:'use',m:'map',c:'camera',r:'reset',f:'expand','?':'help'})[key]);
     }
   });
   listen(window,'keyup',e=>keys.delete(e.key.toLowerCase()));listen(window,'blur',stop);
   listen(document,'visibilitychange',()=>{old=0;if(document.hidden)stop()});
   listen(cn,'pointerdown',e=>{
-    if(drag||e.button!==0)return;cn.setPointerCapture(e.pointerId);
+    if(drag||e.button!==0||watch.current)return;cn.setPointerCapture(e.pointerId);
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle:look.yaw,tilt:look.tilt,moved:false};
   });
   listen(cn,'pointermove',e=>{
@@ -776,7 +806,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   });
   listen(cn,'lostpointercapture',e=>{if(drag?.id===e.pointerId)drag=null});
   listen(cn,'wheel',e=>{
-    if(first||e.ctrlKey||(!e.shiftKey&&!document.body.classList.contains('tour-expanded')))return;
+    if(watch.current||first||e.ctrlKey||(!e.shiftKey&&!document.body.classList.contains('tour-expanded')))return;
     e.preventDefault();look.zoom=clamp(look.zoom+(e.deltaY||e.deltaX)*.0036,2.72,7.7);dirty=true;
   },{passive:false});
   function joyMove(e){
@@ -798,6 +828,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   listen(cn,'webglcontextrestored',()=>{if(running){ren=renderer(cn);dirty=true;notice.hidden=true}});
   const observer=new ResizeObserver(()=>dirty=true);observer.observe(surface);
   function sync(){
+    if(watch.current)watch.set(null);
     const prev={x:player.x,z:player.z};
     walker.setStaff(staff());
     if(dist(prev,player)>.1){
@@ -824,7 +855,8 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   const fonts=signage.map(font=>document.fonts?.load(font,'Thực phẩm sạch • Trứng và gạo').catch(()=>null));
   // Local poster photos are optional. A slow image never blocks the entrance.
   const photos=new Map();
-  const posters=['ca-chua','cam-sanh'].map(id=>new Promise(done=>{
+  const ids=booths.filter(b=>b.category).flatMap(b=>shelfProducts(b.id).map(s=>s.toLowerCase()));
+  const posters=ids.map(id=>new Promise(done=>{
     const photo=new Image();
     photo.onload=()=>{photos.set(id,photo);done()};
     photo.onerror=()=>done();

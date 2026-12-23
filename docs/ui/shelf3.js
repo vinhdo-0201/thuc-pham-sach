@@ -1,6 +1,7 @@
 // An item here represents one sale unit (one tray, bag, carton, bunch, etc.).
 // Index the model by SKU, never by the order of rows in the catalogue.
-import {ball,box,group,hoop,tube,half} from './mesh3.js?v=20261223-inspect1';
+import {Box3,Vector3} from './lib/three.core.min.js';
+import {ball,box,group,hoop,tube,half,shade,tau} from './mesh3.js?v=20261223-basket1';
 
 const layout={
   veg:[['CA-CHUA','tomato'],['CA-ROT','carrot'],['CAI-THIA','greens'],
@@ -25,43 +26,79 @@ const meats={salmon:'#ff8c5d',steak:'#af2c33',belly:'#e47b68',pork:'#dc6460',chi
 const paper='#ffefd7',pine='#16624d';
 export const shelfProducts=id=>layout[id].map(([sku])=>sku);
 
-// Walk to the column from which the next pack will actually disappear.
+// A shelf lip, the simulation and the rig use one coordinate system. Stock
+// fills from the back; the next customer always has a free approach from +Z.
+export function rackOrigin(w,index){
+  return {x:(index%3-1)*(w-.3)/3,y:.764+Math.floor(index/3)*.32,z:.827};
+}
+function coordinates(kind,n,width){
+  const [cols,rows]=sizes[kind]||[4,2],step=width/cols;
+  const col=n%cols,layer=Math.floor(n/cols);
+  const x=(Math.floor(cols/2)+(col%2?-(col+1)/2:col/2)-(cols-1)*.5)*step;
+  return {x,z:rows>1?(layer-.5)*.17:.043,step,depth:rows>1?.155:.187};
+}
 export function pickupSpot(booth,item){
   const list=layout[booth.id],k=list.findIndex(([sku])=>item.sku===sku);
   if(k<0||item.available<1)return null;
-  const copies=1+Math.floor((8-k)/list.length);
-  const [cols,rows]=sizes[list[k][1]]||[4,2];
-  const last=Math.min(item.available,copies*rows*cols)-1;
-  const cell=k+(last%copies)*list.length;
-  const u=(cell%3-1)*(booth.w-.3)/3,row=Math.floor(cell/3);
-  return {point:booth.spot(u+.176,1.58),aim:booth.spot(u,.74-row*.63),row,cell};
+  const copies=1+Math.floor((8-k)/list.length),kind=list[k][1];
+  const [cols,rows]=sizes[kind]||[4,2];
+  const min=Math.min(item.available,copies*rows*cols);
+  const cell=k+((min-1)%copies)*list.length,row=Math.floor(cell/3);
+  const rack=rackOrigin(booth.w,cell);
+  const d=coordinates(kind,Math.floor((min-1)/copies),(booth.w-.3)/3-.08);
+  const x=rack.x+d.x,z=rack.z+d.z;
+  const u=Math.max(.256-booth.w/2,Math.min(booth.w/2-.256,x+.217));
+  return {point:booth.spot(rack.x+.176,1.58),stance:booth.spot(u,1.415),back:booth.spot(u,1.723),depth:z,
+    aim:{...booth.spot(x,z),y:rack.y+.098},row,cell,min,sku:item.sku};
 }
 
-// Spread stock across bins of the same SKU from front to back. Reserve beyond
-// the visible rack's capacity is still counted on the price card.
+// Fit each physical package into its slot once. Its origin is the same grip
+// point at the shelf, in the customer's hand, in the basket and at the till.
+function pack(model,step,depth,kind){
+  const bounds=new Box3(),point=new Vector3();
+  model.updateMatrixWorld(true);
+  model.traverse(o=>{
+    if(!o.geo)return;
+    // Vertices give the true contact plane for tilted fruit and packaging.
+    const pos=o.geo.attributes.position;
+    for(let i=0;i<pos.count;i++)bounds.expandByPoint(point.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld));
+  });
+  const size=bounds.getSize(new Vector3()),center=bounds.getCenter(new Vector3());
+  const limit=kind in meats||['egg','meal','tofu','prawn','squid'].includes(kind)?.177:.154;
+  const scale=Math.min(limit/size.x,(step-.011)/size.x,depth/size.z,.215/size.y);
+  model.scale.setScalar(scale);
+  model.position.copy(center).multiplyScalar(-scale);
+  return size.multiplyScalar(scale);
+}
 export function stockBin(parent,id,index,width,products,slots,harvest,random){
   const list=layout[id],k=index%list.length;
   const [sku,kind]=list[k];
   const copies=1+Math.floor((8-k)/list.length);
   const [cols,rows]=sizes[kind]||[4,2];
-  const step=width/cols;
   for(let n=0;n<cols*rows;n++){
     const min=1+Math.floor(index/list.length)+copies*n;
-    // Fill the middle before the edges, lower layer before upper layer.
-    const col=n%cols,layer=Math.floor(n/cols);
-    const x=(Math.floor(cols/2)+(col%2?-(col+1)/2:col/2)-(cols-1)*.5)*step;
-    const stacked=kind==='tin'||kind==='carrot'||kind in meats;
-    const z=stacked?0:((rows-1)*.5-layer)*.26;
-    const lift=kind==='tin'?.265:kind==='carrot'?.108:.16;
-    const bin=group(parent,x,.048+(stacked?layer*lift:0),z,0,true);
+    const {x,z,step,depth}=coordinates(kind,n,width);
+    const model=group(null);
+    unit(model,kind,step,k,harvest,random);
+    const size=pack(model,step,depth,kind);
+    const bin=group(parent,x,.03+size.y/2,z,0,true);
+    bin.add(model);
+    // Light strips remain on the shelf when a package is taken away.
+    bin.rackLight=['fish','meat','bean'].includes(id)?-1:1;
     bin.visible=(products.get(sku)?.available??0)>=min;
-    slots.push({sku,min,bin});
-    unit(bin,kind,step,k,harvest,random);
+    slots.push({sku,min,bin,size});
   }
 }
 
 function unit(a,kind,w,k,harvest,random){
   const jitter=n=>(random()-.5)*n;
+  function tray(w,d,color){
+    box(a,0,.046,0,w,.08,d,color,.025);
+    for(const s of [-1,1]){
+      box(a,0,.094,s*(d/2-.011),w-.019,.022,.022,shade(color,12),.009);
+      box(a,s*(w/2-.01),.094,0,.021,.022,d-.02,shade(color,7),.009);
+    }
+  }
   if(['tomato','orange','avocado','guava','carrot'].includes(kind)){
     const scale=kind==='carrot'?.93:Math.min(1.48,w*4.36);
     const f=group(a,0,kind==='carrot'?.147:kind==='avocado'?.179:.137*scale,0,jitter(.15));
@@ -76,7 +113,12 @@ function unit(a,kind,w,k,harvest,random){
     }
     box(bunch,0,-.057,0,.153,.117,.129,'#faf4dd',.022);
     box(bunch,0,-.049,.061,.141,.079,.016,pine,.005);
-    box(bunch,0,-.047,.071,.088,.012,.005,'#ffe095');
+    box(bunch,0,-.055,.071,.088,.009,.005,'#ffe095');
+    for(const s of [-1,1]){
+      ball(bunch,s*.01,-.033,.071,.01,.018,.004,'#def197',8,0,0,-s*.56);
+      box(bunch,0,-.05+.047*s,.07,.139,.004,.003,'#eabb6e');
+    }
+    for(const y of [-.097,-.006])box(bunch,0,y,.068,.149,.007,.005,pine);
   }else if(kind==='greens'){
     ball(a,0,.153,0,.089,.165,.097,'#e8eeae',10,-.23);
     for(let i=-2;i<=2;i++)harvest.leaf(a,i*.019,.27,0,.071,.152,Math.PI+i*.58,-1.13+jitter(.3),i%2?'#359039':'#79b332');
@@ -86,14 +128,28 @@ function unit(a,kind,w,k,harvest,random){
     if(!c)for(let i=-1;i<=1;i++)ball(a,i*.061,.244,jitter(.076),.01,.005,.008,'#773838',6);
   }else if(kind==='pepper'||kind==='pumpkin'){
     const pumpkin=kind==='pumpkin',hue=pumpkin?'#f88b1f':['#ffba28','#e34429','#66a332'][Math.floor(random()*3)];
-    for(let i=0;i<5;i++)ball(a,.065*Math.cos(i*1.257),.164,.058*Math.sin(i*1.257),pumpkin?.096:.061,.139,.068,hue,7);
-    tube(a,0,.313,0,.017,.027,.079,pumpkin?'#836523':'#447328',6,.23);
+    const n=pumpkin?9:4;
+    for(let i=0;i<n;i++){
+      const theta=tau*i/n;
+      const x=Math.cos(theta),z=Math.sin(theta);
+      ball(a,.064*x,.164,.059*z,pumpkin?.1:.077,.135+jitter(.019),.073,
+        shade(hue,Math.round(jitter(20))),12,.094*z,0,-.123*x).finish='produce';
+      if(!pumpkin)ball(a,.038*x,.279,.04*z,.042,.01,.019,'#4a7b2d',7,0,-theta,-.24*x).finish='leaf';
+    }
+    tube(a,0,.293,0,.02,.046,.043,pumpkin?'#986d29':'#477528',8);
+    tube(a,0,.331,.006,.016,.025,.066,pumpkin?'#856328':'#56903a',8,.27);
   }else if(kind==='broccoli'){
     tube(a,0,.14,0,.068,.052,.213,'#bad668',7);
     for(let i=0;i<6;i++){
       const r=i===5?0:.078;
-      ball(a,r*Math.cos(i*1.257),i===5?.321:.243,r*.72*Math.sin(i*1.257),.085,.099,.08,
-        ['#468932','#367237','#70a539'][i%3],7);
+      const x=r*Math.cos(i*1.257),y=i===5?.321:.243,z=r*.72*Math.sin(i*1.257);
+      tube(a,x*.59,.189,z*.5,.022,.033,.138,'#a1cc5f',7,z*4,0,-x*5);
+      ball(a,x,y,z,.085,.093,.08,'#367237',8).finish='leaf';
+      for(let j=0;j<9;j++){
+        const t=2.4*j,u=Math.sqrt(j/9),h=.092*Math.sqrt(1-u*u);
+        ball(a,x+.075*u*Math.cos(t),y+h,z+.073*u*Math.sin(t),.033,.03,.032,
+          ['#377a2e','#669b38','#519136'][(j+i)%3],6).finish='leaf';
+      }
     }
   }else if(kind==='banana'){
     for(let j=0;j<4;j++){
@@ -107,23 +163,41 @@ function unit(a,kind,w,k,harvest,random){
   }else if(kind==='rice'){
     box(a,0,.287,0,w*.855,.55,.394,paper,.067,-.125);
     box(a,0,.304,.214,.253,.238,.019,'#c34928',.01);
-    box(a,0,.301,.227,.167,.04,.009,'#eabb6e');
+    box(a,0,.259,.227,w*.51,.028,.009,'#eabb6e');
+    for(const y of [.028,.544])box(a,0,y,.036,w*.803,.021,.38,'#bb743f',.009);
+    for(let i=-2;i<=2;i++)ball(a,i*.026,.355-.011*Math.abs(i),.227,.011,.038,.009,'#ffe7a0',8,0,0,-i*.39);
+    for(const s of [-1,1])box(a,0,.31+.07*s,.224,w*.62,.008,.011,paper);
   }else if(kind==='tin'){
     const color=[pine,'#c33d24','#438097','#844939','#b66736'][k];
     tube(a,0,.133,0,.146,.146,.245,color);
-    for(const y of [.019,.255])tube(a,0,y,0,.151,.151,.019,'#ffda89');
-    tube(a,0,.146,0,.148,.148,.053,paper);
+    for(const y of [.019,.255])tube(a,0,y,0,.151,.151,.019,'#ffda89',24).finish='metal';
+    hoop(a,0,.267,0,.122,.006,'#c09d65',Math.PI*2,half).finish='metal';
+    hoop(a,0,.274,.055,.037,.008,'#fff4d5',Math.PI*2,half).finish='metal';
+    for(const h of [.041,.223])tube(a,0,h,0,.148,.148,.008,'#f1bd6f',24);
+    tube(a,0,.146,0,.148,.148,.056,paper,24);
+    for(let j=-4;j<=4;j++)box(a,j*.012,.146,.149-j*j*.0005,.003+(j%2===0?.004:0),.037,.003,'#45332b');
+    for(const s of [-1,1])ball(a,.012*s,.081,.147,.013,.023,.005,'#ffc960',8,0,0,-.59*s);
   }else if(kind==='meal'){
-    box(a,0,.071,0,.775,.082,.53,paper,.045);
+    tray(.775,.53,paper);
     ball(a,0,.227,0,.258,.166,.216,'#d88b30',12);
-    for(const i of [-1,1])ball(a,i*.226,.221,.056,.112,.103,.187,'#f3a534',8,.35,-i*.39);
+    for(const i of [-1,1]){
+      ball(a,i*.226,.221,.056,.112,.103,.187,'#ef9f36',13,.35,-i*.39).finish='produce';
+      ball(a,i*.135,.265,-.158,.081,.071,.121,'#e89b37',11,-.26,i*.39);
+      tube(a,i*.176,.301,-.181,.033,.047,.147,'#ffd481',8,.85,0,-i*.53);
+      for(let j=0;j<4;j++)harvest.leaf(a,.21*i,.114,j*.068-.146,.033,.069,i*1.52,-.42+j*.12,j%2?'#78a748':'#4a8338');
+    }
   }else if(kind==='tofu'){
     box(a,0,.085,0,.655,.114,.464,'#f3dcba',.041);
     box(a,0,.172,0,.626,.105,.446,'#fff1cb',.044);
     box(a,0,.151,0,.148,.166,.465,pine,.015);
     box(a,0,.235,0,.098,.003,.124,'#ffe49d');
   }else{
-    box(a,0,.046,0,w*.949,.081,.501,'#f6e8d8',.021);
+    tray(w*.949,.501,'#f3e5d5');
+    // A paper weight label with a green seal and a small barcode.
+    const tag=group(a,-w*.216,.222,.13,.11);
+    box(tag,0,0,0,w*.356,.009,.159,'#fff4d4');
+    box(tag,0,.006,-.045,w*.356,.007,.05,pine);
+    for(let j=-4;j<=4;j++)box(tag,j*w*.031,.007,.029,.003+(j%2===0?.004:0),.006,.053,'#35231a');
     if(kind==='squid'){
       ball(a,0,.156,-.061,.093,.083,.171,'#eadfcf',11);
       for(const s of [-1,1]){
@@ -147,9 +221,12 @@ function unit(a,kind,w,k,harvest,random){
       }
     }else{
       box(a,0,.129,0,w*.841,.102,.456,meats[kind],.041);
-      const n=kind==='ground'?6:kind==='belly'?3:kind==='chicken'?0:1;
-      for(let i=-n;i<=n;i++)box(a,0,.182,i*.165/(n||1),w*.68,.009,n===6?.009:kind==='ribs'?.059:.021,
-        kind==='ground'?'#f99d8a':'#ffdec9',0,0,.23);
+      const n=kind==='ground'?6:kind==='belly'||kind==='salmon'?3:kind==='chicken'?0:1;
+      for(let i=-n;i<=n;i++)for(const s of [-1,1]){
+        const z=i*.165/(n||1)+jitter(.009);
+        const line=kind==='ribs'?.054:kind==='belly'?.024:kind==='salmon'?.009:.012;
+        box(a,s*w*.173,.181,z,w*.361,.006,line,kind==='ground'?'#f99d8a':'#ffdec9',0,0,s*.233+jitter(.127));
+      }
     }
   }
 }

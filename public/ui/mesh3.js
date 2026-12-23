@@ -151,9 +151,11 @@ export function bake(root){
           N.applyNormalMatrix(sunlight);
           const sun=Math.max(0,-.54*N.x+.77*N.y+.349*N.z);
           const rim=Math.max(0,.7*N.x+.5*N.y-.5*N.z);
-          const light=o.unlit?1:.754+.144*N.y+.307*sun+.071*rim;
+          const curved=kind===finish.produce||kind===finish.leaf||kind===finish.hair;
+          const light=o.unlit?1:(.754+.144*N.y+.307*sun+.071*rim)*(curved?.915+.121*N.y:1);
           const warmth=o.unlit?0:.13*sun+.036*N.y;
-          const glow=o.unlit?0:Math.pow(sun,12)*10+Math.pow(rim,10)*9;
+          const gloss=kind===finish.metal?48:kind===finish.produce?32:kind===finish.hair?13:10;
+          const glow=o.unlit?0:Math.pow(sun,12)*gloss+Math.pow(rim,10)*(curved?17:9);
           const red=r*(tones?tones.getX(i):1);
           const green=g*(tones?tones.getY(i):1);
           const navy=blue*(tones?tones.getZ(i):1);

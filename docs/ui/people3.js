@@ -1,8 +1,9 @@
 // Articulated adults. The local frame of each limb starts at its joint, in metres.
-import {behaviour,placeFeet,followLoad,smooth,ground} from './life3.js?v=20261223-inspect1';
+import {posture,supportBasket,shopPose,cashierPose} from './shopping3.js?v=20261223-basket1';
+import {behaviour,placeFeet,followLoad,smooth,ground} from './life3.js?v=20261223-basket1';
 import {Quaternion,BufferGeometry,Float32BufferAttribute,Vector3,CatmullRomCurve3,TubeGeometry} from './lib/three.core.min.js';
 import {parts} from './lib/portrait.js';
-import {group,shape,box,ball,tube,hoop,shade,tau,half} from './mesh3.js?v=20261223-inspect1';
+import {group,shape,box,ball,tube,hoop,shade,tau,half} from './mesh3.js?v=20261223-basket1';
 const PI=Math.PI,cream='#fff2d6',seam='#eacb94',brass='#dda759',ink='#2b2221';
 const models=new Map();
 function geometry(p,index,colors){
@@ -22,7 +23,7 @@ function asset(name,side=1,grip=false){
   for(let i=0;i<xyz.length;i+=3){
     let x=xyz[i]/1e5,y=xyz[i+1]/1e5,z=xyz[i+2]/1e5;
     if(name==='hand'&&y<-.071){
-      const r=grip?.038:.23,a=(-y-.071)/r;
+      const r=grip==='cupped'?.066:grip==='soft'?.115:grip?.038:.23,a=(-y-.071)/r;
       y=-.071-(r+x)*Math.sin(a);x=-r+(r+x)*Math.cos(a);
     }
     if(name!=='hand'){
@@ -145,7 +146,27 @@ function hair(g,woman,style,c){
     ball(g,0,.081,-.124,.061,.052,.048,c,16);
     for(let j=0;j<6;j++)hoop(g,0,.079,-.121,.043+j*.002,.005,shade(c,8+j),tau,.36*j,.17);
   }else if(long){
-    cut(g,[[.029,.078,.045,-.078],[-.06,.091,.046,-.093],[-.145,.099,.038,-.094],[-.232,.107,.042,-.117],[-.28,.092,.034,-.131],[-.307,.05,.018,-.125],[-.319,.002,.004,-.122]],c,.079,24);
+    // A separate flowing section can lag a head turn and settle against
+    // the back while the customer leans over a basket.
+    const flow=group(g,0,-.061,-.093,0,true);
+    g.parent.flow=flow;
+    const pattern=[[.068,.078,.039,.014],[.003,.091,.046,0],[-.066,.094,.04,-.008],
+      [-.128,.099,.038,-.022],[-.183,.105,.042,-.037],[-.222,.089,.033,-.045],[-.254,.038,.019,-.037],[-.262,.003,.003,-.032]];
+    cut(flow,pattern,c,.055,40);
+    for(let j=0;j<36;j++){
+      const theta=tau*j/36;
+      const stripe=pattern.slice(0,-1).map(([y,w,d,z],i)=>{
+        const a=theta+.13*Math.sin(i*.82+theta);
+        const r=1.024+.058*Math.sin(5*a+i*.36);
+        return [Math.sin(a)*w*r,y+(i===6?.017*Math.cos(j*2.2):0),z+Math.cos(a)*d*r];
+      });
+      stroke(flow,stripe,j%4?.00174:.0025,shade(c,(17*j)%27-7),14,4);
+    }
+    for(const s of [-1,1]){
+      const jewel=group(g,s*.08,-.048,.013);
+      hoop(jewel,0,0,0,.009,.00175,brass,tau,0,half).finish='metal';
+      ball(jewel,0,-.012,0,.005,.006,.005,'#fff1d3',9);
+    }
   }else{
     const tail=group(g,0,.048,-.126,0,true);
     g.parent.tail=tail;
@@ -214,6 +235,13 @@ function portrait(h,woman,hairColor,style,employee,tone){
     for(let i=0;i<4;i++){
       const hairs=brows.slice(i%2,11-i).map(([x,y,z],j)=>[x+i*s*.00037,y+.00066*i+.0004*Math.sin(j*.58),z+.00034*i]);
       stroke(h,hairs,.00081,shade(hairColor,8+i*5),10,4);
+    }
+    if(!woman&&hairColor==='#554639'){
+      const rim=group(h,x,.001,.098,s*.168);
+      rim.scale.y=.778;
+      hoop(rim,0,0,0,.026,.002,'#302c2b').finish='metal';
+      stroke(h,[[s*.056,.007,.094],[s*.068,.007,.061],[s*.079,.01,.001],[s*.08,.002,-.018]],.0018,'#37312b');
+      if(s===1)stroke(h,[[-.009,.005,.101],[0,.008,.106],[.009,.005,.101]],.002,brass);
     }
     if(!employee&&style==='long'){
       hoop(h,x,0,.099,.024,.00145,'#7a4c32',tau,0,.14*s);
@@ -324,6 +352,26 @@ export function person(parent,x,z,angle,opt){
     }
     cut(core,[[.108,.172,.122],[.095,.172,.121],[.072,.166,.118]],shade(shirt,-12),.007,32);
   }
+  if(opt.walking){
+    const edge=shade(shirt,-32);
+    // Curved placket, split hem, pocket welt and a stitched yoke.
+    stroke(core,[[.013,.464,.093],[.013,.388,.126],[.013,.335,.145],[.013,.26,.131],[.013,.157,.121]],.0022,edge);
+    stroke(core,[[-.144,.417,-.075],[-.053,.396,-.107],[.062,.399,-.109],[.143,.418,-.076]],.002,edge,12);
+    for(const s of [-1,1]){
+      stroke(core,[[s*.051,.485,.076],[s*.093,.453,.086],[s*.13,.469,.056]],.0023,shade(shirt,32));
+      for(let i=0;i<3;i++){
+        const v=.159+.027*i;
+        stroke(core,[[s*.042,v,.112],[s*.109,v+.018,.086],[s*.151,v+.041,.036]],.0026,shade(shirt,i%2?14:-14),8);
+      }
+    }
+    if(!woman){
+      stroke(core,[[.044,.388,.124],[.055,.316,.136],[.083,.3,.132],[.124,.323,.107],[.123,.387,.088],[.044,.388,.124]],.0021,edge);
+      box(core,.102,.378,.114,.029,.012,.008,cream,0,0,.55);
+    }else{
+      stroke(core,[[-.075,.487,.058],[-.039,.451,.114],[0,.417,.126],[.04,.456,.107],[.075,.489,.057]],.0019,brass,18);
+      ball(core,0,.413,.133,.009,.013,.004,brass,10);
+    }
+  }
   if(employee)apron(core,player);
   const legs=[],arms=[];
   for(const s of [-1,1]){
@@ -336,13 +384,13 @@ export function person(parent,x,z,angle,opt){
     cut(knee,[[-.331,.062,.063],[-.363,.061,.064]],shade(pants,18));
     const foot=group(knee,0,-.396,0,.07*s,true);
     const toe=trainers(foot,player?'#287554':'#805031',s);
-    if(knit){
+    if(knit||opt.walking&&!woman){
       for(const o of [hip,knee])for(const v of o.children)if(v.geo)v.finish='denim';
       const pocket=[[.042,.011,-.123],[-.042,.011,-.123],[-.04,-.047,-.125],[0,-.067,-.132],[.04,-.047,-.125],[.042,.011,-.123]];
       stroke(hip,pocket.map(([x,y,z])=>[x*s,y,z]),.0011,'#786d60',14,4);
       stroke(hip,[[.091*s,.008,0],[.099*s,-.088,.002],[.096*s,-.171,.003],[.078*s,-.316,.005],[.069*s,-.398,.008]],.0019,'#877e70');
       stroke(knee,[[.069*s,.004,.008],[.071*s,-.081,0],[.065*s,-.195,0],[.057*s,-.328,.001]],.0018,'#8c7a62');
-      cut(knee,[[-.336,.062,.064],[-.346,.062,.064]],'#364966',.006);
+      cut(knee,[[-.336,.062,.064],[-.346,.062,.064]],shade(pants,12),.006);
     }
     hip.rotation.order='ZXY';
     legs.push({hip,knee,foot,toe,s});
@@ -357,20 +405,38 @@ export function person(parent,x,z,angle,opt){
       cut(elbow,[[-.217,.044,.044],[-.244,.042,.043],[-.246,.031,.032]],shade(shirt,-17),.006,24);
     }
     cut(elbow,[[-.076,.049,.052],[-.112,.048,.05],[-.165,.039,.042],[-.232,.028,.032],[-.259,.022,.028],[-.28,.014,.022]],skin,.003,16);
-    if(s===1&&!knit)tube(elbow,0,-.22,0,.036,.034,.02,player?'#a0582c':'#51362b',16);
+    if(s===1&&!knit){
+      tube(elbow,0,-.22,0,.036,.034,.021,player?'#a0582c':'#51362b',16);
+      tube(elbow,.036,-.22,0,.018,.019,.009,brass,16,0,0,half);
+      tube(elbow,.042,-.22,0,.015,.015,.004,'#203239',16,0,0,half);
+      box(elbow,.045,-.216,.002,.002,.011,.003,cream);
+    }
+    if(opt.walking){
+      stroke(arm,[[s*.052,.009,0],[s*.064,-.053,.005],[s*.057,-.151,.003],[s*.054,-.267,0]],.0019,shade(shirt,-31));
+      for(const y of [-.067,-.076])tube(elbow,0,y,0,.064,.064,.0035,shade(shirt,21),18);
+    }
     const grip=(!!opt.basket||(player&&employee))&&s===-1;
     const wrist=group(elbow,0,-.265,0,0,true);
     ball(wrist,0,.002,0,.023,.028,.029,skin,14);
-    const switchHand=employee&&player&&grip;
+    const interactive=(opt.walking&&s===1)||(employee&&!grip);
+    const switchHand=employee&&player&&grip||interactive;
     const fist=switchHand?group(wrist,0,0,0,0,true):wrist;
     shape(fist,asset('hand',s,grip),0,0,0,1,1,1,tone);
     let palm;
-    if(switchHand){
+    let fingers;
+    if(interactive){
+      fingers=[fist];
+      for(const bend of ['soft','cupped']){
+        const pose=group(wrist,0,0,0,0,true);
+        shape(pose,asset('hand',s,bend),0,0,0,1,1,1,tone);
+        pose.visible=false;fingers.push(pose);
+      }
+    }else if(switchHand){
       palm=group(wrist,0,0,0,0,true);
       shape(palm,asset('hand',s,false),0,0,0,1,1,1,tone);
       palm.visible=false;
     }
-    arms.push({arm,elbow,wrist,s,grip,fist,palm});
+    arms.push({arm,elbow,wrist,s,grip,fist,palm,fingers});
   }
   let board;
   if(player&&employee){
@@ -488,7 +554,6 @@ export function articulate(a,t,phase,amount,seed=0,run=0,lean=0,serving=false,br
     a.core.rotation.y*=1-.82*effort;
     a.head.rotation.x+=effort*(.04+.21*box.lower-.06*amount);
   }
-  placeFeet(a,phase,amount,run,context?state:null);
   if(a.board){
     const free=serving>.15||!!box;
     a.board.visible=!free;a.arms[0].palm.visible=free;a.arms[0].fist.visible=!free;
@@ -512,6 +577,8 @@ export function articulate(a,t,phase,amount,seed=0,run=0,lean=0,serving=false,br
       wrist.rotation.y-=.48*(inspect+reach);wrist.rotation.x+=.21*(inspect+reach);
     }
   }
+  posture(a,context);
+  placeFeet(a,phase,amount,run,context?state:null);
   if(a.board){
     const u=spring('checking',context?.checking?1:0,12);
     if(!box&&!serving&&u>.001){
@@ -531,22 +598,22 @@ export function articulate(a,t,phase,amount,seed=0,run=0,lean=0,serving=false,br
   }
   if(serving)serve(a,context?.scanTime??state.time,seed,Number(serving));
   if(box)grasp(a,box,phase,brake,lean);
-  const choose=(context?.pick||0)+(context?.pay||0);
-  if(choose>0){
-    const height=(context?.shelfRow||0)*(context?.pick||0);
-    a.core.rotation.x+=.116*choose+.028*height;
-    a.core.rotation.y-=.23*choose;
-    a.head.rotation.x+=.117*choose;
-    const {arm,elbow,wrist}=a.arms[1];
-    arm.rotation.x+=(-.85-arm.rotation.x)*choose-.27*height;
-    elbow.rotation.x+=(-.79-elbow.rotation.x)*choose;
-    wrist.rotation.x+=.24*choose;
-    if(a.packet?.visible){
-      const fold=1-choose;
-      arm.rotation.z-=.54*fold;
-      elbow.rotation.x-=.45*fold;
-      wrist.rotation.y-=.82*fold;
-    }
+  const customer=context?.customer;
+  if(customer)supportBasket(a,customer);
+  if(a.employee&&context?.goods){
+    if(serving&&context.payer?.stage==='pay'){
+      const u=Number(serving);
+      a.core.rotation.x+=u*.369;
+      a.head.rotation.x+=u*.135;
+      cashierPose(a,context.payer,context.goods);
+    }else cashierPose(a,null,context.goods);
+  }
+  if(a.head.flow){
+    const nod=a.core.rotation.x+a.head.rotation.x;
+    const counter=spring('locksPitch',-.71*nod+.082*amount*Math.sin(2*phase)-.07*brake,13);
+    const sway=spring('locksSide',.07*amount*Math.sin(phase)+.22*lean-.19*a.head.rotation.y,11);
+    a.head.flow.rotation.set(Math.min(.12,Math.max(-.43,counter)),-.4*a.head.rotation.y,sway);
   }
   if(context)followLoad(a,state,amount,run,lean,brake);
+  if(customer)shopPose(a,customer,context.goods);
 }

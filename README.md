@@ -29,6 +29,8 @@ Gian hàng có các nhóm rau củ, trái cây, thịt tươi, hải sản, th�
 
 Chọn **Vào siêu thị** để đi qua cửa kính tự động. Nhấn **V** để nhìn từ trên cao và chọn điểm đến, hoặc nhấn **M** để mở danh sách các quầy. Khách tự đi mua sắm, lấy hàng, xếp hàng ở máy tính tiền và mang túi ra cửa trước. Khi chạm dải gạch vàng ở mép đường, khách tự động biến mất. Khách mới đi vào từ làn bên kia. Người chơi dừng tại mép đường ở cả hai vai và có thể đi ngược vào.
 
+- **Theo dõi khách** hoặc phím **K** đưa máy quay đến cạnh một khách đang mua sắm. Xem khách với tay lấy từng món trên kệ, xem hàng và bỏ vào giỏ. Ở quầy tính tiền, khách đặt từng món lên băng chuyền, thu ngân quét mã và đóng túi. Màn hình ghi số món đã quét và tổng tiền. Khách chạm thẻ rồi xách túi đi ra.
+- Bấm **0,5×** để xem chậm, **Khách tiếp theo** để đổi người hoặc **Esc** để về nhân vật của mình. Chế độ xem chậm áp dụng cho cả mô phỏng. Vị trí của người chơi được giữ nguyên.
 - **Người mua** có thể chạm vào quầy để chọn món, xem giỏ và đặt đơn thử.
 - **Nhân viên → Nhập hàng** đưa nhân viên qua cửa sau đến xe tải. Chọn quầy, nhập số lượng theo phiếu rồi bấm **Kiểm hàng tại xe**. Ghi số thực giao gồm cả hàng hỏng, sau đó ghi riêng số hỏng. **Khớp tất cả** chỉ điền những ô thực giao còn trống.
 - **Đối chiếu phiếu** tách hàng thiếu, hỏng và hàng tốt giao dư. Ví dụ, phiếu 8 gói, giao 6, hỏng 1 thì nhận 5. Chọn **Nhận thùng và đưa lên quầy** để tự di chuyển. Dùng phím di chuyển để tự bê hoặc chọn **Tự đi** để tiếp tục. Hàng chỉ cộng một lần khi đặt xuống kệ. Nhấn Esc để hủy trước khi đặt. Nếu cả chuyến không có sản phẩm đạt, có thể lưu phiếu từ chối.

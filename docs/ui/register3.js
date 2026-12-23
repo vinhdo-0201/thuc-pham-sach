@@ -1,6 +1,7 @@
 // The register occupies the front metre. Keep the side aisles and the
 // standing space between the worktop and the back bar clear of props.
-import {group,box,tube,ball,hoop,image,plane,seeded,shade} from './mesh3.js?v=20261223-inspect1';
+import {registerState,till} from './timing3.js?v=20261223-basket1';
+import {group,box,tube,ball,hoop,image,plane,seeded,shade} from './mesh3.js?v=20261223-basket1';
 const dark='#183831',paper='#ffefc9',gold='#d4aa63',black='#21282b';
 const brass=o=>o.finish='metal';
 function badge(c,x,y,r,color){
@@ -23,16 +24,33 @@ function display(g){
   box(pos,0,.026,0,.527,.049,.289,black,.017);
   box(pos,0,.138,-.039,.087,.254,.078,'#374243',.014);
   box(pos,0,.262,0,.566,.342,.062,black,.023,-.146);
-  const glass=image(768,440,(c,w,h)=>{
-    const grad=c.createLinearGradient(0,0,w,h);
+  const glass=image(768,440,()=>{});
+  const c=glass.getContext('2d');
+  let last;
+  g.showSale=(customer,invalidate)=>{
+    const active=customer?.stage==='pay';
+    const {index,paid,progress}=active?registerState(customer):{};
+    const item=active&&customer.items[index];
+    const key=active?[customer.id,customer.visit,item.sku,customer.scanned,paid>=till.tap,progress>till.reader].join('.'):'';
+    if(key===last)return;
+    last=key;
+    const grad=c.createLinearGradient(0,0,768,440);
     grad.addColorStop(0,'#215645');grad.addColorStop(1,'#0d2828');
-    c.fillStyle=grad;c.fillRect(0,0,w,h);
-    c.textAlign='center';badge(c,w/2,104,44,'#e6c07e');
-    c.fillStyle=paper;c.font='bold 69px Georgia,serif';c.fillText('Thực phẩm sạch',384,236,680);
-    c.fillStyle='#d4e6cc';c.font='500 31px Arial';c.fillText('Kính chào quý khách',384,306);
-    c.fillStyle='#e6c07e';c.fillRect(334,356,100,3);
+    c.fillStyle=grad;c.fillRect(0,0,768,440);
+    c.textAlign='center';badge(c,384,86,40,'#e6c07e');
+    c.fillStyle=paper;c.font='bold 63px Inter,Arial,sans-serif';
+    const complete=active&&paid>=till.tap;
+    c.fillText(complete?'Đã thanh toán':item?item.name:'Thực phẩm sạch',384,211,682);
+    c.fillStyle='#d4e6cc';c.font='500 35px Inter,Arial,sans-serif';
+    const count=active&&customer.scanned;
+    const amount=active&&customer.items.slice(0,count).reduce((n,p)=>n+p.price,0);
+    c.fillText(active?count+' / '+customer.items.length+' món   ·   '+amount.toLocaleString('vi-VN')+' đ':'Kính chào quý khách',384,294);
+    c.fillStyle='#79aa8f';c.fillRect(129,358,510,6);
+    c.fillStyle='#e6c07e';c.fillRect(129,358,active?510*count/customer.items.length:510,6);
     c.fillStyle='#f7ffff0a';c.beginPath();c.moveTo(0,0);c.lineTo(350,0);c.lineTo(124,440);c.lineTo(0,440);c.fill();
-  });
+    invalidate?.(glass);
+  };
+  g.showSale(null);
   panel(pos,0,.267,.032,.523,.296,glass).rotation.x=-.146;
   const led=ball(pos,.228,.112,.011,.006,.004,.003,'#b6ec78');led.unlit=true;
   box(pos,.028,.267,-.041,.494,.28,.012,'#223d36',.005,-.146);
@@ -44,12 +62,24 @@ function display(g){
   box(g,0,.945,.318,.511,.009,.332,'#a5a595',.004);
   box(g,0,.951,.318,.45,.009,.272,'#18242b',.004);
   box(g,0,.957,.318,.388,.002,.006,'#f44f48').unlit=true;
-  const till=group(g,.468,.943,.196,-.086);
-  box(till,0,.077,0,.22,.156,.249,black,.022);
-  box(till,0,.153,.018,.174,.016,.022,'#0e1e21');
-  box(till,0,.196,.009,.126,.092,.004,'#f8eed7',0,-.26);
-  for(let i=0;i<4;i++)box(till,-.011,.227-i*.011,.005+i*.003,i%2?.078:.095,.002,.002,'#85786c',0,-.26);
-  ball(till,.061,.108,.126,.007,.007,.004,'#89d894').unlit=true;
+  // Recessed feed belt, guide rails and a card terminal within the shopper's reach.
+  box(g,-.219,.948,.69,.325,.008,.544,'#213433');
+  for(const d of [-1,1])brass(box(g,-.219+d*.168,.959,.7,.015,.027,.544,'#93a7a2'));
+  for(let i=0;i<26;i++)box(g,-.219,.954,.448+i*.0198,.318,.004,.006,'#354a48');
+  for(const x of [-.29,-.13])for(const side of [-1,1])
+    box(g,x+.023*side,.961,.855,.012,.006,.067,'#adc4ae',0,0,side*.76);
+  const terminal=group(g,-.517,.951,.785,.04);
+  box(terminal,0,.042,0,.157,.084,.151,black,.012);
+  box(terminal,0,.121,0,.136,.062,.223,'#25393c',.018,.29);
+  box(terminal,0,.164,-.041,.11,.007,.095,'#84d1b6',0,.29).unlit=true;
+  for(let i=-1;i<=1;i++)for(let j=0;j<3;j++)
+    box(terminal,i*.032,.149-j*.008,.022+j*.028,.025,.012,.021,j===2&&i===1?'#65c785':'#d7dcd8',.002,.29);
+  const tillBox=group(g,.709,.943,.196,-.086);
+  box(tillBox,0,.077,0,.22,.156,.249,black,.022);
+  box(tillBox,0,.153,.018,.174,.016,.022,'#0e1e21');
+  box(tillBox,0,.196,.009,.126,.092,.004,'#f8eed7',0,-.26);
+  for(let i=0;i<4;i++)box(tillBox,-.011,.227-i*.011,.005+i*.003,i%2?.078:.095,.002,.002,'#85786c',0,-.26);
+  ball(tillBox,.061,.108,.126,.007,.007,.004,'#89d894').unlit=true;
 }
 function shoppingBag(g,x,z,yaw,grain){
   const bag=group(g,x,.944,z,yaw);
@@ -123,8 +153,14 @@ function backBar(g,grain,slat){
 export function fitRegister(g,grain,slat,plant){
   backBar(g,grain,slat);
   display(g);
-  shoppingBag(g,.895,.258,.094,grain);
-  shoppingBag(g,1.395,.367,-.174,grain);
+  shoppingBag(g,1.127,.211,.094,grain);
+  shoppingBag(g,1.583,.243,-.174,grain);
+  // Return bay for empty hand baskets.
+  for(let i=0;i<4;i++){
+    box(g,1.267,.96+.024*i,.756,.453,.023,.404,'#225d4e',.006);
+    box(g,1.267,.97+.024*i,.961,.45,.007,.008,gold);
+  }
+  box(g,1.267,1.045,.757,.414,.012,.365,'#123630');
   plant(g,-1.59,.941,.289,.916);
   for(const s of [-1,1]){
     brass(box(g,1.99*s,.434,.972,.017,.517,.021,gold));

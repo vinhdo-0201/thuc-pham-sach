@@ -64,7 +64,7 @@ function hardware(canvas,gl) {
   uniform sampler2D pic, grain;
   uniform highp sampler2DShadow depth;
   uniform vec3 light,eye;
-  uniform float strength,opacity;
+  uniform float strength,opacity,rackLight;
   uniform bool night,detail;
   out vec4 pixel;
   float shade(float incidence){
@@ -223,10 +223,23 @@ function hardware(canvas,gl) {
     float rim=pow(1.-nv,4.);
     vec3 sky=environment(reflect(-v,n),rough);
     vec3 reflection=sky*(f0+rim*(1.-f0))*(1.-rough)*(stone?.39:hair?.14:metal?.72:.127);
+    if(rackLight!=0.){
+      // Cool white refrigerator LEDs and warm strips under timber shelves.
+      // The broad source lights upward normals and reflects as a thin line.
+      vec3 led=rackLight<0.?vec3(.74,.935,1.):vec3(1.,.825,.564);
+      float facing=smoothstep(-.66,.98,n.y);
+      float falloff=.5+.5*clamp((bindPos.y+.106)/.212,0.,1.);
+      bounce+=led*falloff*facing*(night?.64:.27);
+      vec3 r=reflect(-v,n);
+      float streak=1.-smoothstep(.013,.162+rough*.24,abs(r.y-.817));
+      reflection+=led*streak*falloff*(1.-rough)*(fruit||metal?.37:.14);
+    }
     if(hair){
       vec3 tangent=normalize(hairAxis-n*dot(n,hairAxis)+vec3(.001));
       float band=1.-abs(dot(h,tangent)-.075);
-      glint=glint*.24+.114*direct*nl*pow(peak(band),8.);
+      float sheen=pow(peak(1.-abs(dot(h,tangent)+.136)),25.);
+      glint=glint*.24+direct*nl*(.108*pow(peak(band),8.)+.054*sheen);
+      reflection+=sky*vec3(.062,.043,.027)*rim;
     }
     if(stone&&detail&&world.y<.04&&inside>.001){
       // Rough reflections of skylight bays and pendant lights on the tiled floor.
@@ -310,6 +323,7 @@ function hardware(canvas,gl) {
   gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'depth'),1);
   const uniform=k=>gl.getUniformLocation(program,k);
   const proj=uniform('proj'),light=uniform('light'),shadowMat=uniform('sun'),weight=uniform('strength');
+  const rackLight=uniform('rackLight');
   const toSun=gl.getUniformLocation(caster,'toSun');
   const model=uniform('model'),eye=uniform('eye'),nightMode=uniform('night'),detail=uniform('detail');
   const noise=gl.createTexture();
@@ -346,16 +360,16 @@ function hardware(canvas,gl) {
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.enable(gl.BLEND);
   gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   function bind(b){
-      if(!buffers.has(b)){
+      if(!buffers.has(b.data)){
         const vao=gl.createVertexArray();gl.bindVertexArray(vao);
         gl.bindBuffer(gl.ARRAY_BUFFER,allocate());gl.bufferData(gl.ARRAY_BUFFER,b.data,gl.STATIC_DRAW);
         for(const i of [0,2]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?2:3,gl.FLOAT,false,32,i*12);}
         gl.bindBuffer(gl.ARRAY_BUFFER,allocate());gl.bufferData(gl.ARRAY_BUFFER,b.surface,gl.STATIC_DRAW);
         for(const i of [3,4]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.UNSIGNED_BYTE,true,8,(i-3)*4)}
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,allocate());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,b.idx,gl.STATIC_DRAW);
-        buffers.set(b,vao);
+        buffers.set(b.data,vao);
       }
-      gl.bindVertexArray(buffers.get(b));
+      gl.bindVertexArray(buffers.get(b.data));
   }
   const glow=link(`#version 300 es
     layout(location=0) in vec4 bulb;
@@ -455,6 +469,7 @@ function hardware(canvas,gl) {
       if(!transparent&&b.node.transparent){gl.enable(gl.BLEND);gl.depthMask(false);transparent=true}
       gl.uniform1f(opacity,b.node.opacity??1);gl.uniform1f(jaw,b.node.jaw||0);
       bind(b);gl.bindTexture(gl.TEXTURE_2D,texture(b.pic));
+      gl.uniform1f(rackLight,b.node.rackLight||0);
       gl.uniform1f(weight,sunOn?(b.node.floor?.83:b.gate?.character?.54:b.gate?.75:0):0);
       gl.uniformMatrix4fv(model,false,b.node.matrixWorld.elements);
       gl.uniformMatrix4fv(shadowMat,false,mvp.multiplyMatrices(sunClip,b.node.matrixWorld).elements);

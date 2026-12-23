@@ -419,3 +419,29 @@ body.tour-expanded{overflow:hidden}
   #tour button{transition:none}
   .tour-wait:after{animation:none}
 }
+
+/* Watch a live basket from shelf to checkout. */
+.follow-customer,.watch-controls{position:absolute;z-index:2;display:flex;align-items:center;gap:8px;box-shadow:var(--lift);backdrop-filter:blur(14px)}
+.follow-customer{top:112px;left:19px;color:var(--pine);font-weight:680;font-size:.82rem;border-radius:12px;background:var(--glass);padding:9px 14px}
+.follow-customer:hover{background:#e7f4dc}
+#viewport:is(.watching,.overhead,.on-trip) .follow-customer,#viewport.watching :is(.locator,.tour-actions,#joystick,#interact){display:none}
+#viewport.watching #market-canvas{cursor:default}
+.watch-controls{bottom:22px;left:50%;transform:translateX(-50%);width:min(484px,calc(100% - 28px));padding:13px 14px 13px 19px;border-radius:18px;background:#0b2924f2;border:1px solid #edf3d936;box-shadow:0 8px 28px #001e1736;color:white}
+.watch-summary{flex:1;min-width:0}
+.watch-summary>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.watch-summary small{color:var(--leaf);font-size:.715rem;letter-spacing:.05em;text-transform:uppercase;font-weight:690}
+.watch-summary b{font-size:.92rem;margin:2px 0}
+.watch-summary span{font-size:.77rem;color:#d0e4d8}
+.watch-controls button{display:grid;place-items:center;min-width:38px;height:38px;border-radius:11px;font:650 .8rem Inter,sans-serif;background:#ffffff1c}
+.watch-controls button:hover{background:#ffffff30}
+.watch-controls button[aria-pressed=true]{background:var(--leaf);color:#10362c}
+@media(max-width:1000px){.follow-customer{top:105px;left:14px}}
+@media(max-width:800px){
+  .follow-customer{top:82px;left:14px;font-size:.73rem;padding:7px 10px}
+  .watch-controls{padding:9px 8px 9px 12px;gap:5px;bottom:9px;width:min(452px,calc(100% - 14px))}
+  .watch-summary b{font-size:.822rem;white-space:normal;line-height:1.25}
+  .watch-summary span,.watch-summary small{font-size:.68rem}
+  .watch-controls button{min-width:33px;height:36px;flex-shrink:0}
+}
+@media(max-width:560px){.follow-customer{top:80px;left:9px}}
+@media(max-height:480px){.follow-customer{top:81px;left:9px}.watch-controls{padding:6px 12px}.watch-summary small{display:none}}
