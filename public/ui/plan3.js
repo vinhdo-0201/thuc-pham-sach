@@ -5,19 +5,26 @@ export const booths=[
  ['pay','Thanh toán','',0,-4.92,0,'#19584b','basket'],
  ['meat','Thịt tươi','Thịt tươi',-5.75,-4.1,.32,'#943e35','beef'],
  ['fish','Hải sản','Hải sản tươi',5.75,-4.1,-.32,'#2e6881','fish'],
- ['grain','Trứng & gạo','Trứng & ngũ cốc',-5.36,9.28,Math.PI-.54,'#9e5e24','wheat'],
- ['bean','Đậu hũ','Đậu & chế phẩm',-1.94,12.65,Math.PI,'#567345','leaf'],
- ['tin','Đồ hộp','Thịt hộp & chế biến',2.18,12.65,Math.PI,'#365d79','box'],
- ['meal','Món chín','Món chín',5.72,9.28,Math.PI+.6,'#a34826','drumstick']
+ ['grain','Trứng & gạo','Trứng & ngũ cốc',-6.35,8.32,Math.PI-.54,'#9e5e24','wheat'],
+ ['bean','Đậu hũ','Đậu & chế phẩm',-3.78,12.65,Math.PI,'#567345','leaf'],
+ ['tin','Đồ hộp','Thịt hộp & chế biến',3.78,12.65,Math.PI,'#365d79','box'],
+ ['meal','Món chín','Món chín',6.35,8.32,Math.PI+.6,'#a34826','drumstick']
 ].map(([id,name,category,x,z,angle,color,icon])=>{
   const w=id==='pay'?4.5:['tin','bean'].includes(id)?3.75:4.46;
   const co=Math.cos(angle),si=Math.sin(angle);
   const spot=(u,d)=>({x:x+co*u+si*d,z:z+co*d-si*u});
   return {id,name,category,x,z,angle,color,icon,w,co,si,spot,front:spot(0,2.07),anchor:spot(0,1.16)};
 });
-export const bounds={left:-9.25,right:9.25,top:-6.86,bottom:13.75};
-export const plants=[[-8.8,-5.65],[8.8,-5.65],[-3.22,-6.91],[3.22,-6.91],[-6.96,2.4],[6.96,2.4],[-8.55,9.8],[8.55,9.8],[-4.38,12.8],[4.38,12.8]];
-export const visitors=[[-3.415,4.295,2.91],[3.25,4.315,-2.91],[2.07,-1.9,-2.33],[-5.97,6.65,-.36]];
+export const bounds={left:-9.25,right:9.25,top:-11.94,bottom:20.42};
+// Positive Z faces the street. Only a staff walker can cross the loading threshold.
+export const frontZ=14.91, backZ=-8.34;
+export const lobby={x:0,z:6.2}, street={x:0,z:18.7}, unloading={x:0,z:-11.81};
+export const entry={id:'entry',name:'Cửa trước',front:lobby,anchor:{x:0,z:frontZ},angle:0};
+export const exit={id:'exit',name:'Ra cửa trước',front:street,anchor:entry.anchor,angle:Math.PI};
+export const dock={id:'dock',name:'Xe giao hàng',front:unloading,anchor:{x:0,z:-12.45},angle:0};
+export const destinations=[...booths,entry,exit,dock];
+export const plants=[[-8.8,-5.65],[8.8,-5.65],[-5.57,-7.4],[5.57,-7.4],[-6.96,2.4],[6.96,2.4],[-8.55,9.8],[8.55,9.8],[-6.64,12.8],[6.64,12.8]];
+export const visitors=[[-3.415,4.295,2.91],[3.25,4.315,-2.91],[2.07,-1.9,-2.33],[-6.35,5.76,-.36]];
 export function local(b,x,z){
   return [(x-b.x)*b.co-(z-b.z)*b.si,(x-b.x)*b.si+(z-b.z)*b.co];
 }
@@ -29,20 +36,25 @@ function solid(b,back,front){
   return {...b,...b.spot(0,(back+front)/2),depth:(front-back)/2};
 }
 const stalls=booths.filter(b=>b!==checkout).map(b=>solid(b,-1.13,1.025));
-const publicSpace=[...stalls,solid(checkout,-1.61,1.025)];
-const staffSpace=[...stalls,solid(checkout,-.02,1.025),solid(checkout,-1.61,-1.146)];
+// Thick jambs in the floor plan keep click-to-walk and the analog stick in sync.
+const wall=(x,z,w,depth)=>({x,z,w,depth,si:0,co:1});
+const split=(z,gap)=>[-1,1].map(s=>wall(s*(5+gap/2),z,10-gap,.14));
+const shared=[...stalls,...split(frontZ,1.84),
+  ...[-1,1].flatMap(s=>[wall(s*8.2,18.1,2.85,3),wall(s*6.8,-10.5,5.7,2.35)])];
+const publicSpace=[...shared,wall(0,backZ-2,20,2.14),solid(checkout,-1.61,1.025)];
+const staffSpace=[...shared,...split(backZ,1.67),solid(checkout,-.02,1.025),solid(checkout,-1.61,-1.146)];
 const obstacles=staff=>staff?staffSpace:publicSpace;
 
 // Round the corners of oriented stalls by the radius of the walker's body.
 // The path planner and the manual controller share the same free space.
 const radius=.345;
-const circles=[...plants.map(([x,z])=>({x,z,r:.78})),...visitors.map(([x,z])=>({x,z,r:.656}))];
+const circles=plants.map(([x,z])=>({x,z,r:.78}));
 const limit=(n,l,h)=>Math.max(l,Math.min(h,n));
 export function open(x,z,extra=0,staff=false){
   if(x<bounds.left+extra||x>bounds.right-extra||z<bounds.top+extra||z>bounds.bottom-extra)return false;
   for(const b of obstacles(staff)){
     const a=x-b.x,c=z-b.z;
-    if(Math.abs(a)>3.6+extra||Math.abs(c)>3.6+extra)continue;
+    if(Math.max(Math.abs(a),Math.abs(c))>b.w/2+b.depth+radius+extra)continue;
     const u=a*b.co-c*b.si,d=a*b.si+c*b.co;
     const dx=Math.max(0,Math.abs(u)-b.w/2), dz=d-limit(d,-b.depth,b.depth);
     if(dx*dx+dz*dz<(radius+extra)**2)return false;
@@ -62,7 +74,7 @@ export function slide(pos,dx,dz,staff=false){
       let contact=false;
       for(const b of obstacles(staff)){
         const rx=x-b.x,rz=z-b.z;
-        if(Math.abs(rx)>3.6||Math.abs(rz)>3.6)continue;
+        if(Math.max(Math.abs(rx),Math.abs(rz))>b.w/2+b.depth+radius)continue;
         const u=rx*b.co-rz*b.si,d=rx*b.si+rz*b.co;
         const a=u-limit(u,-b.w/2,b.w/2), c=d-limit(d,-b.depth,b.depth);
         const dist=a*a+c*c;

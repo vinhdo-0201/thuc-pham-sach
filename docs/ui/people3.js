@@ -1,8 +1,8 @@
 // Articulated adults. The local frame of each limb starts at its joint, in metres.
-import {behaviour,placeFeet,followLoad,smooth,ground} from './life3.js?v=20261217-motion2';
-import {BufferGeometry,Float32BufferAttribute,Vector3,CatmullRomCurve3,TubeGeometry} from './lib/three.core.min.js';
+import {behaviour,placeFeet,followLoad,smooth,ground} from './life3.js?v=20261223-market3';
+import {Quaternion,BufferGeometry,Float32BufferAttribute,Vector3,CatmullRomCurve3,TubeGeometry} from './lib/three.core.min.js';
 import {parts} from './lib/portrait.js';
-import {group,shape,box,ball,tube,hoop,shade,tau,half} from './mesh3.js?v=20261217-motion2';
+import {group,shape,box,ball,tube,hoop,shade,tau,half} from './mesh3.js?v=20261223-market3';
 const PI=Math.PI,cream='#fff2d6',seam='#eacb94',brass='#dda759',ink='#2b2221';
 const models=new Map();
 function geometry(p,index,colors){
@@ -386,7 +386,7 @@ export function person(parent,x,z,angle,opt){
     const badge=group(core,0,.354,-.13);
     for(const s of [-1,1])ball(badge,s*.013,0,0,.012,.024,.005,'#ffc96b',9,0,0,-s*.66);
   }
-  return {body,pivot,core,head,legs,arms,eyes,employee,player,board,skirt,woman};
+  return {body,pivot,core,head,legs,arms,eyes,employee,player,board,skirt,woman,walking:opt.walking};
 }
 
 const sat=x=>Math.max(0,Math.min(1,x));
@@ -409,6 +409,41 @@ function serve(a,t,seed,blend){
     elbow.rotation.x=mix(elbow.rotation.x,-1.046-.147*use+.071*(s<0?tap:0));
     const r=wrist.rotation;
     r.set(mix(r.x,-.19+.492*use),mix(r.y,s*use*1.27),mix(r.z,s*.26));
+  }
+}
+
+// The crate and both hands share a target in body space. Project an elbow pole
+// onto the bend plane, solve the triangle, then undo the parents' rotations.
+const downAxis=new Vector3(0,-1,0),gripTarget=new Vector3(),reachDir=new Vector3(),
+      elbowPole=new Vector3(),upperDir=new Vector3(),lowerDir=new Vector3();
+const inverseParent=new Quaternion(),upperRot=new Quaternion(),lowerRot=new Quaternion(),handRot=new Quaternion();
+export function cratePose(job,phase,brake,lean){
+  const walk=job.stage==='carry',put=job.stage==='place';
+  return {z:.388+(put?.201:.125)*job.extend,
+    y:1.121+(walk?.018*Math.cos(phase*2):0)-(put?.009:.11)*job.lower,
+    pitch:walk?.022*brake:0,roll:walk?-.043*lean:0};
+}
+function grasp(a,j,phase,brake,lean){
+  const box=cratePose(j,phase,brake,lean);
+  const {core,pivot}=a;
+  inverseParent.copy(pivot.quaternion).multiply(core.quaternion).invert();
+  for(const {arm,elbow,wrist,s} of a.arms){
+    gripTarget.set(s*.258,box.y+.032+s*box.roll*.242,box.z-.073);
+    gripTarget.sub(pivot.position).applyQuaternion(inverseParent).divide(core.scale);
+    reachDir.copy(gripTarget).sub(arm.position);
+    const d=Math.max(.025,Math.min(.5449,reachDir.length()));
+    reachDir.normalize();
+    elbowPole.set(s*.471,-1,-.18);
+    elbowPole.addScaledVector(reachDir,-elbowPole.dot(reachDir)).normalize();
+    const along=(d*d+.28**2-.265**2)/(2*d);
+    upperDir.copy(reachDir).multiplyScalar(along).addScaledVector(elbowPole,Math.sqrt(Math.max(0,.28**2-along**2)));
+    lowerDir.copy(reachDir).multiplyScalar(d).sub(upperDir).normalize();
+    upperRot.setFromUnitVectors(downAxis,upperDir.normalize());
+    lowerRot.setFromUnitVectors(downAxis,lowerDir);
+    handRot.setFromAxisAngle({x:1,y:0,z:0},-1.54+box.pitch).premultiply(inverseParent);
+    arm.quaternion.slerp(upperRot,j.weight);
+    elbow.quaternion.slerp(upperRot.invert().multiply(lowerRot),j.weight);
+    wrist.quaternion.slerp(lowerRot.invert().multiply(handRot),j.weight);
   }
 }
 
@@ -441,9 +476,18 @@ export function articulate(a,t,phase,amount,seed=0,run=0,lean=0,serving=false,br
   if(a.skirt){
     a.skirt.rotation.set(spring('hemX',-.039*inspect,6),spring('hemY',-.24*headYaw,5),spring('hemZ',-.025*weight,5));
   }
+  const box=context?.load;
+  if(box){
+    const effort=box.weight;
+    a.pivot.position.y-=.027*effort+.054*box.lower*effort;
+    a.core.rotation.x+=effort*(.047+.194*box.extend);
+    a.core.rotation.z*=1-.74*effort;
+    a.core.rotation.y*=1-.82*effort;
+    a.head.rotation.x+=effort*(.04+.21*box.lower-.06*amount);
+  }
   placeFeet(a,phase,amount,run,context?state:null);
   if(a.board){
-    const free=serving>.15;
+    const free=serving>.15||!!box;
     a.board.visible=!free;a.arms[0].palm.visible=free;a.arms[0].fist.visible=!free;
   }
   const dip=spring('settle',brake*.014-amount*.009*loading,14);
@@ -451,19 +495,37 @@ export function articulate(a,t,phase,amount,seed=0,run=0,lean=0,serving=false,br
     const arc=s*Math.cos(phase-.19)*amount;
     arm.position.y=.428+dip+.004*breath-(grip?.013:0)+.006*arc;
     arm.position.z=.017*arc-.012*brake;
+    arm.rotation.y=0;elbow.rotation.y=0;elbow.rotation.z=0;
     arm.rotation.z=s*((grip?.39:.126)+.016*breath+.046*amount+.038*swing*s*amount);
     arm.rotation.x=(grip?-.017:.136)+(grip?.115:.403+.19*run)*arc+.19*run;
     elbow.rotation.x=-(grip?.34:.32)-.021*breath+(grip?.034:.152)*arc-(grip?.13:.76)*run-.064*brake;
     wrist.rotation.set(grip?-arm.rotation.x-elbow.rotation.x-a.core.rotation.x+.08*amount*Math.sin(phase-.55)+.13*brake:.058*arc,
       s*.16,grip?-arm.rotation.z+.12*lean:.047*arc);
     if(s>0&&(!a.employee||a.player&&!serving)){
-      const browse=!a.player&&!a.employee?1:0,chin=!a.woman?inspect:0;
+      const browse=!a.player&&!a.employee?1-amount:0,chin=!a.woman?inspect:0;
       arm.rotation.x-=.173*browse+.95*reach+.966*inspect-.77*chin;
       arm.rotation.z+=.076*inspect-.34*chin;
       elbow.rotation.x-=.44*browse+.31*reach-.106*inspect+1.43*chin;
       wrist.rotation.y-=.48*(inspect+reach);wrist.rotation.x+=.21*(inspect+reach);
     }
   }
-  if(serving)serve(a,state.time,seed,Number(serving));
+  if(serving)serve(a,context?.scanTime??state.time,seed,Number(serving));
+  if(box)grasp(a,box,phase,brake,lean);
+  const choose=(context?.pick||0)+(context?.pay||0);
+  if(choose>0){
+    a.core.rotation.x+=.116*choose;
+    a.core.rotation.y-=.23*choose;
+    a.head.rotation.x+=.117*choose;
+    const {arm,elbow,wrist}=a.arms[1];
+    arm.rotation.x+=(-.85-arm.rotation.x)*choose;
+    elbow.rotation.x+=(-.79-elbow.rotation.x)*choose;
+    wrist.rotation.x+=.24*choose;
+    if(a.packet?.visible){
+      const fold=1-choose;
+      arm.rotation.z-=.54*fold;
+      elbow.rotation.x-=.45*fold;
+      wrist.rotation.y-=.82*fold;
+    }
+  }
   if(context)followLoad(a,state,amount,run,lean,brake);
 }

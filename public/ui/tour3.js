@@ -1,14 +1,17 @@
-import {articulate} from './people3.js';
+import {createCrowd} from './crowd3.js';
+import {createDelivery} from './delivery3.js';
+import {articulate,cratePose} from './people3.js';
 import {PerspectiveCamera,Vector3} from './lib/three.core.min.js';
 import {buildMarket} from './market3.js';
 import {renderer} from './render3.js';
-import {booths,floorTarget,local,checkout,register} from './plan3.js';
+import {booths,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js';
 import {angleDelta,createWalker,ease} from './motion3.js';
 import {ico} from './kit.js';
 
 const pi=Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const controls={
+ overview:['Toàn cảnh siêu thị (V)','<path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/>'],
  camera:['Đổi góc nhìn (C)','<path d="M9 5 7 8H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-3l-2-3Z"/><circle cx="12" cy="14" r="3.5"/>'],
  map:['Bản đồ quầy hàng (M)','<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/>'],
  night:['Chuyển ngày và đêm','<path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>'],
@@ -24,7 +27,7 @@ export function tourView(standalone){
   return `<section id="tour" aria-label="Cửa hàng 3D">
   <div class="tour-title">
     <div class="tour-heading"><${standalone?'h1':'h2'}>Dạo chợ <em>3D</em></${standalone?'h1':'h2'}>
-      <p>Mua thử không cần đăng nhập. Không phát sinh đơn thật.</p>
+      <p>Mua sắm, trực quầy và nhập hàng trong siêu thị mô phỏng.</p>
     </div>
     <div class="tour-links">
       ${standalone?'<a href="/">'+ico('store',17)+' Cửa hàng chính</a>':'<a href="/cho-3d.html">Mở riêng '+ico('upRight',17)+'</a>'}
@@ -35,10 +38,19 @@ export function tourView(standalone){
     <div class="cv-sky"></div>
     <canvas id="market-canvas" aria-label="Dùng WASD để đi, giữ Shift để chạy. Kéo để xoay, nhấn E hoặc chạm quầy hàng." tabindex="0"></canvas>
     <div class="tour-wait"><img src="/mark.svg" width="52" height="52" alt="">Đang mở cửa hàng 3D…</div>
+    <div id="sky-labels" hidden>${destinations.filter(b=>b!==entry).map(b=>`<button data-visit="${b.id}" style="--zone:${b.color||'#296052'}">${b===dock?'Cửa sau':b===exit?'Cửa trước':b.name}<small></small></button>`).join('')}<i></i></div>
+    <div id="scene-film"></div>
     <div class="tour-tools">${Object.entries(controls).map(([k,[s]])=>`<button data-tour="${k}" aria-label="${s}" title="${s}">${icon(k)}</button>`).join('')}</div>
     <div class="role-switch" role="group" aria-label="Đổi vai">
       <button data-role="buyer" aria-pressed="true">${ico('user',18)}Người mua</button>
-      <button data-role="seller" aria-pressed="false">${ico('store',18)}Người bán</button>
+      <button data-role="seller" aria-pressed="false">${ico('store',18)}Nhân viên</button>
+    </div>
+    <button id="street" data-tour="street">${ico('store',17)}<span>Vào siêu thị</span></button>
+    <button id="journal" data-demo="log" hidden>${ico('history',17)}<span>Nhật ký</span></button>
+    <div class="trip" hidden>
+      <div><small></small><b></b><progress value="0" max="1"></progress></div>
+      <button data-tour="resume">Tự đi</button>
+      <button data-tour="abort" aria-label="Hủy chuyến nhập hàng">${ico('close',18)}</button>
     </div>
     <button id="station" data-tour="station" hidden>${ico('store',18)}<span>Vào quầy</span></button>
     <button id="interact" data-tour="use" hidden><kbd>E</kbd><span></span></button>
@@ -47,7 +59,7 @@ export function tourView(standalone){
     <div class="tour-actions">
       <button data-demo="orders" id="tour-orders" title="Đơn thử">${ico('receipt',20)}<span>Đơn thử</span><b hidden></b></button>
       <button data-demo="cart" id="tour-bag">${ico('basket',20)}<span>Giỏ thử</span><b>0</b></button>
-      <button data-tour="map" id="tour-stock" hidden>${ico('box',20)}<span>Nhập hàng</span></button>
+      <button data-tour="dock" id="tour-stock" hidden>${ico('box',20)}<span>Nhập hàng</span></button>
     </div>
   </div>
   <div class="tour-tips">
@@ -55,6 +67,7 @@ export function tourView(standalone){
     <span><kbd>Shift</kbd> Chạy</span>
     <span>${mouse} Kéo để xoay</span>
     <span><kbd>E</kbd> Tương tác</span>
+    <span><kbd>V</kbd> Toàn cảnh</span>
     <span class="touch-tip">Đẩy cần để đi, đẩy hết để chạy. Vuốt để xoay.</span>
     <button data-tour="help">${icon('help')}Hướng dẫn</button>
   </div>
@@ -62,7 +75,7 @@ export function tourView(standalone){
   </section>`;
 }
 
-export function createTour({products,close,interact,cartCount,popup,role}){
+export function createTour({practice,products,close,interact,cartCount,popup,role}){
   const area=document.querySelector('#tour'),surface=area.querySelector('#viewport');
   const cn=area.querySelector('canvas'),hint=area.querySelector('#interact'),notice=area.querySelector('.tour-status');
   const station=area.querySelector('#station');
@@ -84,6 +97,70 @@ export function createTour({products,close,interact,cartCount,popup,role}){
   let old=0,time=0,nextDraw=0,hires=false,settle=0;
   let drag=null,goal=null,near=null,timer,request=0;
   let stickX=0,stickY=0,joyId=null,onScreen=true,boost=false;
+  const streetButton=area.querySelector('#street'),journal=area.querySelector('#journal');
+  const sky=area.querySelector('#sky-labels'),trip=area.querySelector('.trip');
+  const badges=[...sky.querySelectorAll('button')].map(el=>({el,b:destinations.find(b=>b.id===el.dataset.visit)}));
+  const pins=sky.querySelector('i'),overviewButton=area.querySelector('[data-tour=overview]');
+  let aerial=false,bay=0,facade=0,receiptUntil=0,protectedSkus=null;
+  const delivery=createDelivery(walker,practice,(record,b)=>{
+    if(!record){message('Chưa cộng hàng. Kiểm tra sức chứa của kệ.');return}
+    protectedSkus=new Set(record.lines.map(l=>l.sku));receiptUntil=time+6;
+    updateProducts(practice().products);
+    const item=record.lines[0];
+    message(record.lines.length===1?
+      practice().product(item.sku).name+' · Kệ '+item.before+' + '+item.qty+' = '+item.after:
+      'Quầy '+b.name+' · Đã nhập '+record.lines.reduce((n,l)=>n+l.qty,0)+' đơn vị · Phiếu #'+record.id,4900);
+    surface.classList.remove('arrived');
+    requestAnimationFrame(()=>surface.classList.add('arrived'));
+  });
+  function startVisitors(){
+    return createCrowd(practice(),()=>updateProducts(practice().products));
+  }
+  let crowd=startVisitors();
+  function restartCrowd(){
+    crowd.dispose();crowd=startVisitors();delivery.clear();refreshTrip();refreshBadges();
+  }
+  function refreshBadges(){
+    for(const {el,b} of badges){
+      const total=products.filter(p=>p.category===b.category).reduce((n,p)=>n+p.available,0);
+      el.querySelector('small').textContent=b===dock?(staff()?'Nhận hàng':'Nhân viên'):b===exit?'Ra / vào':
+        b===checkout?practice().sales+' lượt mua':total+' trên kệ';
+      el.disabled=b===dock&&!staff();
+    }
+    journal.querySelector('span').textContent='Nhật ký'+(practice().sales?' · '+practice().sales:'');
+  }
+  function setOverview(value){
+    aerial=value;
+    sky.hidden=!aerial;
+    overviewButton.setAttribute('aria-pressed',String(value));
+    surface.classList.toggle('overhead',aerial);dirty=true;
+  }
+  function refreshTrip(){
+    const job=delivery.current;
+    const on=!!job;
+    if(trip.hidden===on){
+      trip.hidden=!on;
+      surface.classList.toggle('on-trip',on);
+      for(const e of area.querySelectorAll('[data-role],#tour-orders,#tour-stock,#station,#street,#journal'))e.disabled=on;
+    }
+    if(!on)return;
+    const n=job.lines.reduce((v,l)=>v+l.qty,0);
+    const label=job.stage==='lift'?'1 / 3   Lấy thùng tại xe':job.stage==='carry'?'2 / 3   Vận chuyển':'3 / 3   Đặt lên kệ';
+    if(trip.firstElementChild.firstElementChild.textContent!==label){
+      trip.querySelector('small').textContent=label;
+      trip.querySelector('b').textContent=job.target.name+' · '+n+' đơn vị';
+    }
+    trip.querySelector('[data-tour=resume]').hidden=!job.manual;
+    const prog=trip.querySelector('progress');
+    job.total=Math.max(job.total||0,walker.remaining);
+    prog.value=job.stage==='lift'?.16*job.age/1.29:job.stage==='carry'?.16+.66*(1-walker.remaining/(job.total||1)):.82+job.age*.145;
+  }
+  function load(lines){
+    if(!staff()||!delivery.start(lines))return false;
+    setOverview(false);notice.hidden=true;hint.hidden=true;first=false;
+    area.querySelector('[data-tour=camera]').setAttribute('aria-pressed','false');
+    refreshTrip();dirty=true;return true;
+  }
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const visibility=new IntersectionObserver(([entry])=>{
     onScreen=entry.isIntersecting;
@@ -104,26 +181,31 @@ export function createTour({products,close,interact,cartCount,popup,role}){
   const events=new AbortController(),listen=(target,type,handler,opts={})=>target.addEventListener(type,handler,{...opts,signal:events.signal});
   function message(s,ms=2050){
     clearTimeout(timer);notice.textContent=s;notice.hidden=false;
+    if(!s.includes(' · Kệ ')&&!s.includes(' · Đã nhập '))surface.classList.remove('arrived');
     if(ms)timer=setTimeout(()=>notice.hidden=true,ms);
   }
   function reset(welcome=false){
     if(scene)scene.seller.life=scene.player.life=null;
-    stop();inspectUntil=0;focusStall=null;walker.reset();serviceView=0;reach=0;stationState();tilt=.257;zoom=4.81;yaw=0;goal=null;near=null;
+    stop();setOverview(false);inspectUntil=0;focusStall=null;walker.reset();
+    Object.assign(player,street);facade=1;bay=0;serviceView=0;reach=0;stationState();tilt=.257;zoom=4.81;yaw=0;goal=null;near=null;
     Object.assign(look,{x:player.x,z:player.z,yaw,tilt,zoom});
     first=false;hint.hidden=true;dirty=true;settle=0;
     area.querySelector('[data-tour=camera]').setAttribute('aria-pressed','false');
-    if(!welcome)message('Đã về lối vào');
+    if(!welcome)message('Đã về cửa trước');
   }
   function map(){
-    popup('map','Chọn quầy hàng',`<div class="tour-list">${booths.map(b=>`<button data-visit="${b.id}" style="--hue:${b.color}"><span></span>${b.name}${icon('map')}</button>`).join('')}</div>`);
+    popup('map','Chọn quầy hàng',`<div class="tour-list"><button data-visit="${player.z>frontZ?'entry':'exit'}">${ico('store',18)}${player.z>frontZ?'Vào siêu thị':'Ra cửa trước'}</button>
+    ${staff()?'<button data-visit="dock">Nhập hàng · Cửa sau</button>':'<button data-tour="overview">Toàn cảnh 3D</button>'}
+    ${booths.map(b=>`<button data-visit="${b.id}" style="--hue:${b.color}"><span></span>${b.name}${icon('map')}</button>`).join('')}</div>`);
   }
   function help(){
     popup('help','Cách đi chợ',`<div class="tour-help">
       <p><b>Người mua</b>Chạm vào quầy để chọn món. Mở giỏ thử, kiểm tra số lượng rồi đặt đơn. Không cần tài khoản hay tiền thật.</p>
-      <p><b>Người bán</b>Chạm quầy thanh toán hoặc chọn Vào quầy để đứng sau máy tính tiền. Chọn Xử lý đơn hoặc nhấn E để xác nhận, hoàn tất hay hủy đơn thử. Chọn Rời quầy để đi ra. Các quầy hàng cho phép nhập thêm hàng.</p>
+      <p><b>Nhân viên · Nhập hàng</b>Chọn Nhập hàng để đi qua cửa sau đến xe tải. Chọn quầy và số lượng, rồi nhận thùng. Hàng chỉ được cộng sau khi đặt lên kệ. Xem Nhật ký để kiểm tra phiếu nhập và các lượt khách tự mua.</p>
+      <p><b>Thu ngân</b>Chạm quầy thanh toán hoặc chọn Vào quầy để đứng sau máy tính tiền. Chọn Xử lý đơn hoặc nhấn E để xác nhận, hoàn tất hay hủy đơn thử. Chọn Rời quầy để đi ra.</p>
       <p><b>Di chuyển</b>Dùng WASD hoặc phím mũi tên, giữ Shift để chạy. Chạm sàn để tự đi hoặc đẩy cần điều khiển. Di chuyển thủ công để đổi đường đi.</p>
       <p><b>Góc nhìn</b>Kéo để xoay hoặc giữ J và L. Giữ Shift và lăn chuột để thu phóng. Nhấn C đổi góc nhìn, E mở quầy.</p>
-      <p><b>Phím tắt</b>M mở bản đồ, R về lối vào, F phóng to, Esc dừng tự đi hoặc đóng cửa sổ.</p>
+      <p><b>Phím tắt</b>V xem toàn cảnh, M mở bản đồ, R về cửa trước, F phóng to, Esc dừng tự đi hoặc đóng cửa sổ.</p>
       <button class="shop-primary" data-demo="close">Tiếp tục đi chợ</button></div>`);
   }
   function expanded(on){
@@ -134,14 +216,26 @@ export function createTour({products,close,interact,cartCount,popup,role}){
     dirty=true;
   }
   function toggle(action){
+    if(action==='overview'&&area.querySelector('.panel-map[open]'))close();
     if(document.querySelector('dialog[open]'))return;
+    if(action==='overview')return setOverview(!aerial);
+    if(action==='expand')return expanded(!document.body.classList.contains('tour-expanded'));
+    if(delivery.current){
+      if(action==='abort'){
+        delivery.clear();refreshTrip();dirty=true;return message('Đã hủy chuyến · Tồn kho giữ nguyên');
+      }
+      if(action==='resume'||action==='use')return delivery.guide();
+      if(action!=='night')return;
+    }
+    if(action==='street')return visit(player.z>frontZ?entry:exit);
+    if(action==='dock'&&staff())return visit(dock);
+    if(action==='camera'&&aerial)return setOverview(false);
     if(action==='help')return help();
     if(action==='quality'){
       return popup('quality','Chất lượng hình ảnh',`<div class="quality-list">${qualityOptions.map(([value,title,summary])=>`<button data-quality="${value}" aria-pressed="${quality===value}"><b>${title}</b><span>${summary}</span></button>`).join('')}</div>`);
     }
     if(action==='map')return map();
     if(action==='reset')return reset();
-    if(action==='expand')return expanded(!document.body.classList.contains('tour-expanded'));
     if(action==='night'){
       night=!night;surface.classList.toggle('by-night',night);
       const btn=area.querySelector('[data-tour=night]');
@@ -175,8 +269,13 @@ export function createTour({products,close,interact,cartCount,popup,role}){
     message('Đang rời quầy…',1550);
   }
   function visit(b){
-    if(!b)return;
-    if(!scene)return interact(b);
+    if(!b||delivery.current||b===dock&&!staff())return;
+    if(b===exit&&aerial&&player.z>frontZ)b=entry;
+    setOverview(false);
+    if(!scene){
+      if(b===dock||b===entry||b===exit)return message('Đang chuẩn bị không gian 3D…');
+      return interact(b);
+    }
     if(!document.body.classList.contains('tour-expanded')){
       const rect=surface.getBoundingClientRect();
       if(rect.top<0||rect.bottom>innerHeight)surface.scrollIntoView({block:'center'});
@@ -185,12 +284,14 @@ export function createTour({products,close,interact,cartCount,popup,role}){
     if(shift&&serving())return interact(checkout);
     if(!walker.visit(b)){message('Hãy chọn lối đi khác.');return}
     goal=b;hint.hidden=true;stationState();
-    if(shift&&first){
+    if((shift||b===dock)&&first){
       first=false;
       area.querySelector('[data-tour=camera]').setAttribute('aria-pressed','false');
     }
     look.yaw=b.angle;look.tilt=first?.145:.257;
-    if(shift)message('Đang vào quầy thanh toán…',0);
+    if(b===dock)message('Đang ra cửa sau nhận hàng…',0);
+    else if(b===entry||b===exit)message(b===entry?'Đang vào siêu thị…':'Đang ra cửa trước…',0);
+    else if(shift)message('Đang vào quầy thanh toán…',0);
     else if(dist(player,b.front)>1)message('Đang đến quầy '+b.name.toLowerCase()+'…',0);
     dirty=true;
   }
@@ -200,7 +301,7 @@ export function createTour({products,close,interact,cartCount,popup,role}){
   }
   function stop(){
     keys.clear();taps.clear();releaseStick();drag=null;
-    walker.halt();goal=null;notice.hidden=true;
+    if(!delivery.current)walker.halt();goal=null;notice.hidden=true;
     look.x=player.x;look.z=player.z;dirty=true;stationState();
   }
   function walk(dt){
@@ -220,11 +321,29 @@ export function createTour({products,close,interact,cartCount,popup,role}){
     zoom+=(look.zoom-zoom)*ease(14,dt);
     const moving=walker.active||x||z;
     const wasServing=serving();
-    walker.step(dt,x,z,yaw,boost||keys.has('shift'));
+    if(delivery.current){
+      const job=delivery.current;
+      delivery.step(dt,x,z,yaw);
+      if(job.stage==='carry'&&!job.manual&&!drag&&!rotate){
+        const angle=job.target.angle;
+        look.yaw=walker.remaining<2.6?angle-.88:player.face-pi+.59;
+        look.tilt=.229;
+      }
+      refreshTrip();dirty=true;
+    }else walker.step(dt,x,z,yaw,boost||keys.has('shift'));
+    const towardBay=!first&&staff()&&player.z<backZ+.6?clamp((-player.z-7.7)/3.85,0,1):0;
+    const towardFront=!first?clamp((player.z-frontZ+.45)/3.62,0,1):0;
+    bay+=(towardBay-bay)*ease(8,dt);
+    facade+=(towardFront-facade)*ease(8,dt);
+    const inside=player.z<=frontZ;
+    if(streetButton.dataset.place!==String(inside)){
+      streetButton.dataset.place=inside;
+      streetButton.lastChild.textContent=inside?'Ra cửa trước':'Vào siêu thị';
+    }
     if(wasServing!==serving()){stationState();notice.hidden=true}
     // Follow the last metres into the aisle, staying below the canopy.
-    const inBay=staff()&&!first&&player.z<checkout.z+.2&&Math.abs(player.x)<2.78;
-    const into=staff()&&!first&&(goal?.id==='pay'||inBay)?clamp(1-dist(player,register)/3.35,0,1):0;
+    const inBay=staff()&&!first&&Math.abs(player.z-register.z)<.68&&Math.abs(player.x)<2.57;
+    const into=staff()&&!first&&!delivery.current&&(goal?.id==='pay'||inBay)?clamp(1-dist(player,register)/3.35,0,1):0;
     serviceView+=(into-serviceView)*(reduced?1:ease(6.5,dt));
     if(Math.abs(into-serviceView)>.001)dirty=true;
     for(const [key,end] of taps)if(time>=end)taps.delete(key);
@@ -242,7 +361,11 @@ export function createTour({products,close,interact,cartCount,popup,role}){
         const b=goal;goal=null;near=b;
         player.face=target;walker.halt();notice.hidden=true;
         stationState();
-        if(shift)message('Đang trực quầy · Chọn Xử lý đơn',2700);
+        if(b===entry||b===exit){
+          if(b===exit){look.yaw=0;look.tilt=.257}
+          message(b===entry?'Chọn quầy để mua hàng':'Đã ra cửa trước');
+        }else if(b===dock){bay=1;interact(b)}
+        else if(shift)message('Đang trực quầy · Chọn Xử lý đơn',2700);
         else{
           inspectUntil=time+1.45;focusStall=b;
           interact(b);
@@ -280,22 +403,50 @@ export function createTour({products,close,interact,cartCount,popup,role}){
     const a=role()==='seller'?scene.seller:scene.player;
     scene.player.body.visible=false;scene.seller.body.visible=false;
     a.body.position.set(player.x,0,player.z);a.body.rotation.y=player.face;
-    a.body.visible=!first&&!atCounter;shadow.visible=a.body.visible;
+    a.body.visible=(!first||aerial)&&!atCounter;shadow.visible=a.body.visible;
     shadow.position.set(player.x,.024,player.z);
-    const inspect=time<inspectUntil&&!goal&&!walker.active;
+    const job=delivery.current;
+    const inspect=!job&&time<inspectUntil&&!goal&&!walker.active;
     let target=inspect?focusStall?.anchor:(goal||near)?.anchor;
     if(!target&&!walker.active){
       const neighbour=people.find(n=>n.body.visible&&dist(n.body.position,player)<2.3);
       if(neighbour)target=neighbour.body.position;
     }
     articulate(a,t,player.phase,player.anim,0,player.run,player.lean,reach,player.brake,
-      {target:target||camera.position,turn:player.turn,inspect});
+      {target:target||camera.position,turn:player.turn,inspect,load:job,scanTime:serving()&&crowd.queue[0]?.stage==='pay'?crowd.queue[0].clock:undefined});
+    const {cargo,spare}=scene.outside;
+    spare.visible=!job||job.stage!=='lift';
+    cargo.visible=!!job;
+    if(job){
+      const box=cratePose(job,player.phase,player.brake,player.lean);
+      cargo.position.set(player.x+Math.sin(player.face)*box.z,box.y,player.z+Math.cos(player.face)*box.z);
+      cargo.rotation.set(box.pitch,player.face,box.roll,'YXZ');
+    }
     const n=cartCount();
     scene.player.contents.forEach((o,i)=>o.visible=i<n);
     showRoute();
+    const payer=crowd.queue[0];
+    scene.scanner.visible=payer?.stage==='pay'&&payer.clock<payer.items.length*.91;
+    if(scene.scanner.visible){
+      const f=(payer.clock%.91)/.91;
+      scene.scanner.position.x=.39-.684*f;
+      scene.scanner.rotation.y=Math.sin(f*pi)*.29;
+    }
     for(let i=0;i<people.length;i++){
       const npc=people[i];
-      articulate(npc,t,0,0,(i+1)*1.39,0,0,npc.employee,0,{target:player});
+      const c=crowd.customers[i],paying=crowd.queue[0];
+      if(c){
+        npc.body.position.set(c.x,0,c.z);npc.body.rotation.y=c.face;
+        const packed=['depart','exit','outside','return'].includes(c.stage)&&c.items.length>0;
+        const taken=c.stage==='pay'?Math.min(c.items.length,Math.floor(c.clock/.91)+1):0;
+        npc.packet.visible=!!c.hand;
+        npc.carrying.visible=!packed;npc.paperBag.visible=packed;
+        npc.contents.forEach((o,n)=>o.visible=!packed&&n<c.items.length-taken);
+        articulate(npc,t,c.phase,c.anim,(i+1)*1.39,0,.21*c.turn,false,0,
+          {target:c.stage==='browse'?c.shelf.anchor:c.stage==='pay'?register:player,
+           turn:c.turn,browse:c.stage==='browse',pick:c.reach,pay:c.scan});
+      }else articulate(npc,t,0,0,(i+1)*1.39,0,0,true,0,
+        {target:paying||player,scanTime:paying?.stage==='pay'?paying.clock:undefined});
     }
     const narrow=surface.clientWidth/surface.clientHeight<1.1;
     const framing=first?0:serviceView;
@@ -303,6 +454,22 @@ export function createTour({products,close,interact,cartCount,popup,role}){
     const pitch=first?tilt:(tilt+(narrow?.045:0))*(1-framing)+.124*framing;
     camera.position.set(look.x+Math.sin(yaw)*r,first?1.61:1.635-.347*framing+Math.tan(pitch)*r,look.z+Math.cos(yaw)*r);
     camera.rotation.set(-pitch,yaw,0,'YXZ');
+    // Use a side view of the truck so the crate and employee stay in frame.
+    if(bay>.001&&!first){
+      const u=bay*bay*(3-2*bay);
+      const panel=!!area.querySelector('.panel-receive[open]')&&!narrow&&surface.clientWidth>960;
+      const aim=panel?3.54:0;
+      const x=-4.41,z=-9.72;
+      camera.position.lerp(focus.set(x,2.39,z),u);
+      camera.rotation.set(-pitch*(1-u)-.18*u,yaw+angleDelta(yaw,Math.atan2(x-aim,3.88))*u,0,'YXZ');
+    }
+    if(facade>.001&&!first){
+      const u=facade*facade*(3-2*facade);
+      camera.position.y+=(3.55-camera.position.y)*u;
+      camera.position.z+=Math.cos(yaw)*2.31*u;
+      camera.position.x+=Math.sin(yaw)*2.31*u;
+      camera.rotation.x+=( -.155-camera.rotation.x)*u;
+    }
     // In conversation, frame the cashier beside the dialog.
     if(atCounter){
       camera.position.set(-.32,1.597,-3.57);
@@ -311,9 +478,31 @@ export function createTour({products,close,interact,cartCount,popup,role}){
     }else if(serving()&&surface.clientWidth>960&&area.querySelector('.panel-orders[open]')){
       camera.setViewOffset(surface.clientWidth,surface.clientHeight,226,0,surface.clientWidth,surface.clientHeight);
     }else if(camera.view?.enabled)camera.clearViewOffset();
+    if(aerial){
+      const height=Math.max(37,25/Math.max(camera.aspect,.48));
+      camera.position.set(0,height,2.4+height*.42);
+      camera.lookAt(0,0,2.4);
+    }
     camera.updateMatrixWorld();
     const eye=camera.position;
-    panes.forEach((m,i)=>m.visible=([eye.z>-7.6,eye.x>-9.8,eye.z<14.5,eye.x<9.8])[i]);
+    if(aerial){
+      const position=(el,x,y,z)=>{
+        const point=focus.set(x,y,z).project(camera);
+        el.style.left=((point.x+1)*50)+'%';el.style.top=((1-point.y)*50)+'%';
+      };
+      for(const {el,b} of badges){
+        const pos=b===exit?{x:0,z:16.9}:b===dock?{x:0,z:-13.5}:b;
+        const lane=Math.sign(pos.x)*Math.max(0,Math.min(4.1,(655-surface.clientHeight)/65));
+        const shift=surface.clientWidth<545&&[booths[3],booths[4]].includes(b)?Math.sign(pos.x)*1.72:0;
+        position(el,pos.x+lane+shift,2.1,pos.z);
+      }
+      position(pins,player.x,2,player.z);
+    }
+    scene.outside.front.node.visible=aerial?false:(eye.z-frontZ)*(player.z-frontZ)>=0;
+    scene.outside.rear.node.visible=(eye.z-backZ)*(player.z-backZ)>=0&&!aerial;
+    scene.outside.van.visible=aerial||eye.z>-12.49||Math.abs(eye.x)>1.42||player.z>backZ;
+    scene.outside.spare.visible=scene.outside.spare.visible&&scene.outside.van.visible;
+    panes.forEach((m,i)=>m.visible=i===0?eye.x>-9.8:eye.x<9.8);
     // Remove ceiling fixtures when the orbit camera would look through them.
     scene.roof.visible=eye.y<5.54;
     for(const m of scene.strings)m.visible=eye.y<5.1&&Math.abs(eye.z-m.position.z)>1.16;
@@ -321,7 +510,7 @@ export function createTour({products,close,interact,cartCount,popup,role}){
     for(const m of scene.pots)m.visible=first||dist(eye,m.position)>1.41;
     for(const b of stands){
       b.node.visible=true;
-      if(first||atCounter)continue;
+      if(first||atCounter||aerial)continue;
       if(b.id==='pay'&&staff()&&player.z<checkout.z+.22&&Math.abs(player.x)<3.6&&Math.cos(yaw)>.68)continue;
       for(let i=.45;i<r+.25;i+=.265){
         const [u,d]=local(b,player.x+Math.sin(yaw)*i,player.z+Math.cos(yaw)*i);
@@ -332,7 +521,7 @@ export function createTour({products,close,interact,cartCount,popup,role}){
       const p=npc.body.position;
       const dx=p.x-player.x,dz=p.z-player.z;
       const proj=dx*Math.sin(yaw)+dz*Math.cos(yaw);
-      npc.body.visible=!(npc===scene.cashier&&staff())&&!(proj>.51&&proj<r+.49&&Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<.87);
+      npc.body.visible=!(npc===scene.cashier&&(serving()||staff()&&dist(player,register)<1.24))&&(aerial||!(proj>.51&&proj<r+.49&&Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))<.87));
     }
     for(const actor of [...people,scene.player,scene.seller]){
       for(const leg of actor.legs)leg.shade.visible=actor.body.visible;
@@ -341,6 +530,13 @@ export function createTour({products,close,interact,cartCount,popup,role}){
   }
   function updateHint(){
     let best=1.72;near=null;
+    if(aerial||delivery.current){hint.hidden=true;return}
+    if(staff()&&player.z<backZ+.45&&Math.abs(player.x)<2.54){
+      near=dock;
+      hint.hidden=!!(goal||walker.walkingTo||document.querySelector('dialog[open]'));
+      hint.lastChild.textContent='Nhận hàng từ xe';
+      hint.style.left='50%';hint.style.top='67%';return;
+    }
     if(serving()){near=checkout;hint.hidden=true;return}
     for(const b of scene.stands){
       if(!b.node.visible)continue;
@@ -367,10 +563,20 @@ export function createTour({products,close,interact,cartCount,popup,role}){
     hint.style.left=clamp(x,half+12,w-half-12)+'px';hint.style.top=clamp(y,w<720?125:82,h-85)+'px';
   }
   function pick(cx,cy){
+    if(delivery.current){delivery.guide();return}
     const rect=cn.getBoundingClientRect();
     ray.set((cx-rect.left)/rect.width*2-1,1-(cy-rect.top)/rect.height*2,.6).unproject(camera).sub(camera.position).normalize();
     const p=camera.position;
     let best=Infinity,hit;
+    if(!aerial&&Math.abs(ray.z)>.0001){
+      for(const [z,limit] of [[frontZ,2.16],[-12.34,1.65],[backZ,1.81]]){
+        const t=(z-p.z)/ray.z;
+        if(t>0&&Math.abs(p.x+ray.x*t)<limit&&p.y+ray.y*t>0&&p.y+ray.y*t<3.37){
+          if(z===frontZ&&Math.abs(player.z-frontZ)<6.3)return visit(player.z>frontZ?entry:exit);
+          if(z<0&&player.z<-6.6&&staff())return visit(dock);
+        }
+      }
+    }
     for(const b of scene.stands){
       if(!b.node.visible)continue;
       const [u,d]=local(b,p.x,p.z),vx=ray.x*b.co-ray.z*b.si,vz=ray.x*b.si+ray.z*b.co;
@@ -392,12 +598,12 @@ export function createTour({products,close,interact,cartCount,popup,role}){
     const w=surface.clientWidth,h=surface.clientHeight;if(!w||!h)return;
     const aspect=w/h;
     camera.aspect=aspect;
-    camera.fov=first?Math.min(83,Math.max(63,76/aspect)):aspect<1.1?68:aspect<1.52?57:49;
+    camera.fov=aerial?51:first?Math.min(83,Math.max(63,76/aspect)):aspect<1.1?68:aspect<1.52?57:49;
     camera.updateProjectionMatrix();
     const sharp=quality==='ultra',lite=quality==='low';
     const density=window.devicePixelRatio||1;
     const pixelBudget=ren.gpu?(sharp?8294400:lite?1048576:3200000):
-      high?(sharp?3550000:lite?960000:2350000):(sharp?975000:lite?280000:525000);
+      high?(sharp?1950000:lite?490000:925000):(sharp?975000:lite?280000:525000);
     const ratio=ren.gpu?(sharp?Math.max(2.35,density):lite?1:Math.max(1.5,density)):
       high?(sharp?2.35:lite?1.2:1.9):(sharp?1.32:1);
     const dpr=Math.min(ratio,2.75,Math.sqrt(pixelBudget/(w*h)))*(quality==='auto'&&!high?scale:1);
@@ -415,13 +621,17 @@ export function createTour({products,close,interact,cartCount,popup,role}){
       if(keys.size||joyId!==null||drag||taps.size)stop();
       if(!onScreen||document.hidden||!scene||(!atCounter&&!desk&&time>=inspectUntil+.47)){old=stamp;return}
     }
-    const dt=clamp((stamp-(old||stamp-16))/1000,.001,.16);
+    const dt=clamp((stamp-(old||stamp-16))/1000,.001,.32);
     old=stamp;time+=dt;
-    if(!dialog)walk(dt);
+    if(!dialog){
+      walk(dt);
+      crowd.step(dt,player,delivery.current?.locked||(time<receiptUntil?protectedSkus:null));
+      scene.outside.update(dt,player,crowd.customers,staff());
+    }
     const working=Number(serving());
     reach+=(working-reach)*ease(9.5,dt);
     if(Math.abs(reach-working)<.002)reach=working;
-    const active=!!(drag||goal||walker.active||time<settle||time<inspectUntil+.42||reach!==working);
+    const active=!!(delivery.current||drag||goal||walker.active||time<settle||time<inspectUntil+.42||reach!==working);
     const high=!active;
     if(!dirty&&stamp<nextDraw&&high===hires)return;
 
@@ -440,7 +650,7 @@ export function createTour({products,close,interact,cartCount,popup,role}){
         perfCount=0;perfTotal=0;
       }
     }
-    nextDraw=stamp+(active?0:ren.gpu?40:620);
+    nextDraw=stamp+(active?0:ren.gpu?33:130);
     dirty=false;
   }
   listen(area,'click',e=>{
@@ -453,7 +663,7 @@ export function createTour({products,close,interact,cartCount,popup,role}){
       try{localStorage.setItem('ktp-graphics-v1',quality)}catch{}
       close();dirty=true;message('Hình ảnh · '+option[1]);return;
     }
-    if(el.dataset.visit){close();visit(booths.find(b=>b.id===el.dataset.visit));}
+    if(el.dataset.visit){close();visit(destinations.find(b=>b.id===el.dataset.visit));}
     else toggle(el.dataset.tour);
   });
   listen(window,'keydown',e=>{
@@ -463,8 +673,8 @@ export function createTour({products,close,interact,cartCount,popup,role}){
     else if(['w','a','s','d','arrowup','arrowleft','arrowright','arrowdown','j','l'].includes(key)){
       e.preventDefault();if(!e.repeat)taps.set(key,time+.079);keys.add(key);
     }else if(!e.repeat){
-      if(key==='escape'){if(!walker.walkingTo)expanded(false);stop()}
-      else if(['e','m','c','r','f','?'].includes(key))toggle(({e:'use',m:'map',c:'camera',r:'reset',f:'expand','?':'help'})[key]);
+      if(key==='escape'){if(aerial)setOverview(false);else if(delivery.current)toggle('abort');else{if(!walker.walkingTo)expanded(false);stop()}}
+      else if(['e','m','c','r','f','v','?'].includes(key))toggle(({v:'overview',e:'use',m:'map',c:'camera',r:'reset',f:'expand','?':'help'})[key]);
     }
   });
   listen(window,'keyup',e=>keys.delete(e.key.toLowerCase()));listen(window,'blur',stop);
@@ -518,7 +728,7 @@ export function createTour({products,close,interact,cartCount,popup,role}){
       look.x=player.x;look.z=player.z;
       look.yaw=yaw=0;look.tilt=tilt=.257;
     }
-    stationState();
+    stationState();journal.hidden=!staff();refreshBadges();
     area.querySelector('#tour-bag b').textContent=cartCount();dirty=true;
   }
   function failure(){
@@ -533,12 +743,15 @@ export function createTour({products,close,interact,cartCount,popup,role}){
       request=requestAnimationFrame(loop);
     }catch(e){scene=null;console.error(e);failure()}
   }
-  requestAnimationFrame(()=>requestAnimationFrame(launch));
+  const signage=['700 32px "Playfair Display"','700 26px Inter'];
+  const fonts=signage.map(font=>document.fonts?.load(font,'Thực phẩm sạch • Trứng và gạo').catch(()=>null));
+  Promise.race([Promise.all(fonts),new Promise(done=>setTimeout(done,1000))])
+    .then(()=>requestAnimationFrame(()=>requestAnimationFrame(launch)));
   function updateProducts(list){
-    products=list;
+    products=list;refreshBadges();
     if(scene)scene.updatePrices(list,pic=>ren.invalidate(pic));
     dirty=true;
   }
-  return {sync,visit,updateProducts,stop,message,
-    dispose(){document.body.classList.remove('tour-expanded');running=false;cancelAnimationFrame(request);events.abort();observer.disconnect();visibility.disconnect();clearTimeout(timer);ren?.dispose()}};
+  return {sync,visit,updateProducts,stop,message,load,restartCrowd,busy:()=>!!delivery.current,
+    dispose(){crowd.dispose();document.body.classList.remove('tour-expanded');running=false;cancelAnimationFrame(request);events.abort();observer.disconnect();visibility.disconnect();clearTimeout(timer);ren?.dispose()}};
 }

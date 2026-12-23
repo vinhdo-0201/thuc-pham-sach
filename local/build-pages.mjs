@@ -27,12 +27,13 @@ const demoRules = [
   "base-uri 'none'", "object-src 'none'", "form-action 'none'",
 ].join('; ');
 const revision = '20261212-2';
-const marketRevision = '20261217-motion2';
+const shopRevision = '20261217-motion2';
+const marketRevision = '20261223-market3';
 function urls(s) {
   return s.replace(/(src="[^"]+\.js|from '\.\/[^']+\.js)(["'])/g, (match,src,quote) => {
       // Keep the Three.js module shared with RoundedBoxGeometry's relative import.
       if (src.includes('./lib/')) return match;
-      const version = src.endsWith('/ui/shop.js') || src.endsWith('3.js') ? marketRevision : revision;
+      const version = src.endsWith('/ui/shop.js') ? shopRevision : src.endsWith('3.js') ? marketRevision : revision;
       return src + '?v=' + version + quote;
     })
     .replaceAll('href="/cho-3d.html"', 'href="'+base+'cho-3d/"')

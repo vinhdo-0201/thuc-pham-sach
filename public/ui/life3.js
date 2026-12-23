@@ -50,7 +50,7 @@ export function behaviour(a,t,seed,ctx,amount,lean){
   if(t-r.gesture>3.2)r.gesture=t+1.8+rand()*4.6;
   const b=t-r.blink,u=t-r.gesture;
   const shut=smooth(b/.063)*smooth((.193-b)/.13);
-  const inspect=npc?smooth(u/.82)*smooth((3.2-u)/1.13):0;
+  const inspect=a.walking?spring('browse',ctx?.browse?.84:0,7):npc?smooth(u/.82)*smooth((3.2-u)/1.13):0;
   const weight=spring('load',r.side,4);
   const reach=spring('reach',a.player&&ctx?.inspect?1:0,11);
   const turn=clamp(ctx?.turn||0,.85);
@@ -65,10 +65,10 @@ export function behaviour(a,t,seed,ctx,amount,lean){
   const search=npc?r.focus*.9:r.focus*.38;
   const look=attend?clamp(facing,.65):search;
   const headYaw=spring('look',mix(look,0,amount)+turn*.63+.18*lean,24);
-  const pitch=npc?.215+.1*r.fix+.119*inspect:.014+.055*r.fix+reach*.21;
+  const pitch=npc?(a.walking?.045+.15*inspect:.215)+.1*r.fix+.119*inspect:.014+.055*r.fix+reach*.21;
   const down=spring('down',pitch,7);
   const swivel=spring('pivot',npc?r.focus*.43+.064*weight:0,3.7);
-  if(npc)a.body.rotation.y=r.base+swivel;
+  if(npc&&!a.walking)a.body.rotation.y=r.base+swivel;
   const eyeX=spring('eyeX',clamp((pitch-down)+.047*r.fix+r.dy,.14),53);
   const eyeY=spring('eyeY',clamp((look*(1-amount)+turn*.93-headYaw)*.64+.16*look+r.dx,.29),53);
   for(const eye of a.eyes){

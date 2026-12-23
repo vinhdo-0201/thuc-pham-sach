@@ -1,4 +1,4 @@
-import { samples } from './sample3.js?v=20261217-motion2';
+import { samples } from './sample3.js?v=20261223-market3';
 
 // This session has no connection to shop accounts, payment, or the order API.
 const key = 'thuc-pham-sach:practice:v1';
@@ -7,8 +7,9 @@ const next = { pending: ['confirmed','cancelled'], confirmed: ['completed','canc
 const valid = (n, max) => Number.isSafeInteger(n) && n >= 0 && n <= max;
 const empty = () => ({
   role: 'buyer',
-  catalog: samples.map(p => ({ ...p, qty: 0 })),
+  catalog: samples.map(p => ({ ...p, qty: 0, picked: 0 })),
   orders: [],
+  ledger: [], serial: 0, sales: 0, revenue: 0,
 });
 
 function restore(storage) {
@@ -34,6 +35,16 @@ function restore(storage) {
       });
       return { id:i+1, status:order.status, payment:order.payment, lines, total:sum(lines) };
     });
+    // Old tabs have no ledger. Bad history must not wipe a valid shopping cart.
+    if (valid(saved.serial,1e9) && valid(saved.sales,saved.serial) &&
+        valid(saved.revenue,Number.MAX_SAFE_INTEGER) && Array.isArray(saved.ledger)) {
+      state.serial=saved.serial; state.sales=saved.sales; state.revenue=saved.revenue;
+      state.ledger=saved.ledger.slice(-60).filter(e=>e && valid(e.id,state.serial) &&
+        ['in','sale'].includes(e.type) && valid(e.time,8.64e15) && Array.isArray(e.lines) &&
+        e.lines.length>0 && e.lines.length<=known.size &&
+        e.lines.every(l=>l && known.has(l.sku) && valid(l.qty,9999) && l.qty &&
+          valid(l.before,9999) && valid(l.after,9999)));
+    }
     return state;
   } catch { return empty(); }
 }
@@ -41,15 +52,69 @@ const sum = lines => lines.reduce((n,p) => n + p.price*p.qty, 0);
 
 export function createPractice(storage) {
   let state = restore(storage);
+  // Customers' baskets live only during a visit. Restore unpurchased units on reload.
+  const baskets=new Map();
   const save = () => {
-    const items = Object.fromEntries(state.catalog.map(({sku,available,qty}) => [sku,{available,qty}]));
-    try { storage?.setItem(key,JSON.stringify({items,role:state.role,orders:state.orders})); }
+    const items = Object.fromEntries(state.catalog.map(({sku,available,picked,qty}) => [sku,{available:available+picked,qty}]));
+    try { storage?.setItem(key,JSON.stringify({items,role:state.role,orders:state.orders,ledger:state.ledger,serial:state.serial,sales:state.sales,revenue:state.revenue})); }
     catch { /* Private browsing may only allow in-memory play. */ }
   };
   const product = sku => state.catalog.find(p => p.sku === sku);
   const cart = () => state.catalog.filter(p => p.qty);
+  const room = sku => {
+    const p=product(sku);
+    if(!p)return 0;
+    // Leave room for cancelled orders and returns from uncompleted baskets.
+    let n=9999-p.available-p.picked;
+    for(const o of state.orders)if(next[o.status])
+      for(const l of o.lines)if(l.sku===sku)n-=l.qty;
+    return Math.max(0,n);
+  };
+  function record(type,lines){
+    const entry={id:++state.serial,type,time:Date.now(),lines};
+    state.ledger.push(entry);
+    if(state.ledger.length>60)state.ledger.shift();
+    save();
+    return entry;
+  }
+  function canReceive(lines){
+    const first=product(lines?.[0]?.sku);
+    return state.role==='seller' && first && Array.isArray(lines) && lines.length>0 &&
+      lines.length<=state.catalog.length && new Set(lines.map(l=>l?.sku)).size===lines.length &&
+      lines.every(l=>l && product(l.sku)?.category===first.category && valid(l.qty,room(l.sku)) && l.qty>0);
+  }
   return {
-    product, cart,
+    product, cart, room, canReceive,
+    get ledger(){return state.ledger},
+    get sales(){return state.sales},
+    get revenue(){return state.revenue},
+    pick(customer,sku){
+      const p=product(sku);
+      if(!p||p.available<=p.qty)return false;
+      const bag=baskets.get(customer)||new Set();
+      if(bag.has(sku))return false;
+      p.available--;p.picked++;
+      bag.add(sku);baskets.set(customer,bag);
+      return true;
+    },
+    drop(customer){
+      for(const sku of baskets.get(customer)||[]){
+        const p=product(sku);p.available++;p.picked--;
+      }
+      baskets.delete(customer);
+    },
+    pay(customer){
+      const bag=baskets.get(customer);
+      if(!bag?.size)return null;
+      const lines=Array.from(bag,sku=>{
+        const p=product(sku),before=p.available+p.picked;
+        p.picked--;state.revenue+=p.price;
+        return {sku,qty:1,before,after:before-1};
+      });
+      baskets.delete(customer);
+      state.sales++;
+      return record('sale',lines);
+    },
     get role() { return state.role; },
     get products() { return state.catalog; },
     get orders() { return state.orders; },
@@ -68,12 +133,13 @@ export function createPractice(storage) {
       save();
       return true;
     },
-    replenish(sku) {
-      const p = product(sku);
-      if (!p || state.role !== 'seller' || p.available > 9994) return false;
-      p.available += 5;
-      save();
-      return true;
+    receive(lines){
+      if(!canReceive(lines))return false;
+      return record('in',lines.map(({sku,qty})=>{
+        const p=product(sku),before=p.available;
+        p.available+=qty;
+        return {sku,qty,before,after:before+qty};
+      }));
     },
     checkout(payment) {
       const items = cart();
@@ -103,6 +169,7 @@ export function createPractice(storage) {
       return true;
     },
     reset() {
+      baskets.clear();
       state = empty();
       save();
     },

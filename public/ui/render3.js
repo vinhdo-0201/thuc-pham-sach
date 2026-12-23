@@ -165,6 +165,22 @@ function hardware(canvas,gl) {
       bounce+=vec3(.207,.123,.067)*pool;
       l=normalize(ray);
     }
+    // Diffuse daylight through the timber rafters, warm spill from shelf strips.
+    float inside=(1.-smoothstep(9.4,10.2,abs(world.x)))*
+      (1.-smoothstep(11.15,11.75,abs(world.z-3.285)));
+    if(detail&&inside>.001){
+      vec2 roofHit=world.xz+sunDir.xz*((6.19-world.y)/sunDir.y);
+      vec2 bay=abs(fract((roofHit-vec2(0.,3.3))/vec2(4.,4.9)+.5)-.5);
+      float penumbra=.025+.009*peak(6.-world.y);
+      vec2 rays=smoothstep(vec2(.008),vec2(penumbra),bay);
+      float beam=1.-rays.x*rays.y;
+      if(!night){
+        direct*=1.-inside*beam*.485;
+        bounce+=vec3(.022,.031,.026)*inside;
+      }
+      float edgeLight=exp(-abs(abs(world.x)-3.75)*.77-abs(world.z-1.86)*.84);
+      bounce+=vec3(.26,.149,.061)*edgeLight*inside*(night?1.:.48);
+    }
     float nl=peak(dot(n,l));
     vec3 h=normalize(v+l);
     float nh=peak(dot(n,h)),vh=peak(dot(v,h));
@@ -190,7 +206,23 @@ function hardware(canvas,gl) {
       float band=1.-abs(dot(h,tangent)-.075);
       glint=glint*.24+.114*direct*nl*pow(peak(band),8.);
     }
-    if(cloth)reflection+=sky*rim*.049;
+    if(stone&&detail&&world.y<.04&&inside>.001){
+      // Rough reflections of skylight bays and pendant lights on the tiled floor.
+      vec3 r=reflect(-v,n);
+      vec2 hit=world.xz+r.xz*(4.15/max(.12,r.y));
+      vec2 spread=abs(hit-vec2(hit.x<0.?-2.55:2.55,3.3));
+      spread.x=min(spread.x,abs(abs(hit.x)-7.15));
+      spread.y=abs(mod(spread.y+4.45,4.45)-2.225);
+      float pool=exp(-dot(spread,spread)*1.45)*(1.-smoothstep(8.,11.,abs(hit.x)));
+      float soft=1.-smoothstep(4.,14.,distanceToEye);
+      reflection+=vec3(1.,.66,.29)*pool*soft*(night?.49:.127)*inside;
+    }
+    if(cloth)reflection+=sky*rim*.071;
+    if(skin){
+      float scatter=pow(peak(dot(v,-l)),3.)*rim;
+      bounce+=vec3(.244,.087,.031)*scatter;
+      reflection+=vec3(.043,.028,.014)*rim;
+    }
     vec3 radiance=diffuse*(bounce*(1.-.21*occ)+direct*wrap)*albedo.a*(metal?.36:1.);
     radiance+=glint+reflection;
     vec3 color=displayRGB(radiance*(night?.769:stone?.765:.916));
@@ -203,8 +235,8 @@ function hardware(canvas,gl) {
   void main(){gl_Position=toSun*vec4(pos,1.0);}`,`#version 300 es
   precision highp float;
   void main(){}`);
-  const sun=new OrthographicCamera(-14.6,14.6,14.6,-14.6,.5,64);
-  sun.position.set(-13,21,11);sun.lookAt(0,0,3.5);sun.updateMatrixWorld();
+  const sun=new OrthographicCamera(-19.7,19.7,19.7,-19.7,.5,70);
+  sun.position.set(-13,21,8.6);sun.lookAt(0,0,1.1);sun.updateMatrixWorld();
   const sunClip=new Matrix4().multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse);
   const maxSize=gl.getParameter(gl.MAX_TEXTURE_SIZE);
   // Keep the fixed stall shadows in a depth renderbuffer on desktop.

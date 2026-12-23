@@ -27,9 +27,14 @@ Gian hàng có các nhóm rau củ, trái cây, thịt tươi, hải sản, th�
 
 ### [Dạo chợ 3D](https://vinhdo-0201.github.io/thuc-pham-sach/cho-3d/)
 
-Chọn **Người bán** rồi chạm quầy thanh toán, chọn **Vào quầy** hoặc chọn **Thanh toán** trên bản đồ. Nhân vật đi vòng qua lối bên hông và đứng sau máy tính tiền. Chọn **Xử lý đơn** hoặc nhấn E để xem đơn thử, sau đó chọn **Rời quầy** để trở lại lối mua hàng.
+Chọn **Vào siêu thị** để đi qua cửa kính tự động. Nhấn **V** để nhìn từ trên cao và chọn điểm đến, hoặc nhấn **M** để mở danh sách các quầy. Khách tự đi mua sắm, lấy hàng, xếp hàng ở máy tính tiền và mang túi ra cửa trước.
 
-Chợ 3D lưu giỏ hàng, tồn kho và đơn thử trong phiên của tab hiện tại. Các thao tác này không gửi đơn hoặc thay đổi kho thật. Rau quả có sẵn trong giỏ đan chỉ để trang trí. **Giỏ thử** cho biết số món đã chọn.
+- **Người mua** có thể chạm vào quầy để chọn món, xem giỏ và đặt đơn thử.
+- **Nhân viên** chọn **Nhập hàng** để đi qua cửa sau đến xe tải. Chọn quầy và số lượng từng mặt hàng trong cùng chuyến. Nút **Nhận thùng và đưa lên quầy** cho nhân viên tự đi. Dùng phím di chuyển để tự bê hàng hoặc chọn **Tự đi** để tiếp tục. Nhấn Esc để hủy chuyến trước khi đặt thùng xuống.
+- **Nhật ký** lưu 60 giao dịch gần nhất của xe giao hàng và khách tự mua. Phiếu nhập hiển thị số lượng trước và sau khi xếp hàng lên kệ. Khách lấy một món sẽ giữ một đơn vị từ kệ. Khi tính tiền, hệ thống ghi doanh thu một lần. Hàng khách chưa thanh toán được trả lại nếu tải lại trang.
+- **Vào quầy** đưa nhân viên đến sau máy tính tiền. Chọn **Xử lý đơn** để xác nhận, giao hoặc hủy đơn do người chơi đặt. **Rời quầy** đưa nhân viên về lối mua hàng.
+
+Tồn kho, giỏ, doanh thu và đơn thử chỉ lưu trong phiên của tab hiện tại. Các thao tác trong mô phỏng không gửi đơn hoặc thay đổi kho thật. Có thể đặt lại ca trong phần đơn thử.
 
 Dùng WASD để đi, giữ Shift để chạy, kéo để xoay góc nhìn và nhấn E để tương tác. Mở **Chất lượng hình ảnh** ở góc trên bên phải để chọn một trong ba mức.
 

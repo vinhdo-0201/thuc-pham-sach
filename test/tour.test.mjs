@@ -33,7 +33,7 @@ test('Tất cả 33 sản phẩm có đúng một quầy. Thu ngân đứng riê
   }
 });
 
-test('Lối vào thông thoáng. Không đi xuyên kệ, chậu cây hoặc khách',()=>{
+test('Lối vào thông thoáng. Không đi xuyên kệ hoặc chậu cây',()=>{
   assert.equal(open(entrance.x,entrance.z),true);
   for(const b of booths){
     assert.equal(open(b.x,b.z),false);
@@ -42,7 +42,7 @@ test('Lối vào thông thoáng. Không đi xuyên kệ, chậu cây hoặc khá
     assert.ok(Math.abs(u)<1e-5&&Math.abs(d-2.07)<1e-5);
     assert.deepEqual(pathTo(entrance,b),[]);
   }
-  for(const [x,z] of [...visitors,...plants])assert.equal(open(x,z),false);
+  for(const [x,z] of plants)assert.equal(open(x,z),false);
   assert.equal(open(15,-8),false);
   assert.equal(line(booths[0].front,booths[0].spot(0,-2)),false);
 });
@@ -185,7 +185,7 @@ test('Không đi nhanh hơn theo đường chéo và không trôi khi cần đi�
   assert.ok(w.p.x<entrance.x&&Math.abs(w.p.z-entrance.z)<1e-8);
 });
 
-test('Bám cạnh quầy nghiêng, tránh khách, không xuyên quầy kể cả khi bước dài',()=>{
+test('Bám cạnh quầy nghiêng, tránh chậu cây, không xuyên quầy kể cả khi bước dài',()=>{
   const b=booths[0],p=b.spot(0,1.4);
   slide(p,b.co-1.4*b.si,-b.si-1.4*b.co);
   const [u,d]=local(b,p.x,p.z);
@@ -193,7 +193,7 @@ test('Bám cạnh quầy nghiêng, tránh khách, không xuyên quầy kể cả
   const q={...entrance};
   slide(q,0,-14);
   assert.ok(open(q.x,q.z)&&q.z>booths[2].z+1);
-  const v={x:visitors[0][0],z:visitors[0][1]};
+  const v={x:plants[0][0],z:plants[0][1]};
   const target=floorTarget(v);
   assert.ok(target&&open(target.x,target.z));
   assert.equal(floorTarget({x:bounds.left-9,z:0}),null);
@@ -234,7 +234,7 @@ test('Đổi vai, nhập hàng, mua không đăng nhập, lưu đơn và xử l�
   let s=createPractice(storage);
   assert.equal(s.products.length,33);
   assert.equal(s.role,'buyer');
-  assert.equal(s.replenish(sku),false);
+  assert.equal(s.receive([{sku,qty:5}]),false);
   assert.equal(s.checkout('cash'),null);
   assert.equal(s.switchRole('admin'),false);
   assert.equal(s.change(sku,1),true);
@@ -246,7 +246,7 @@ test('Đổi vai, nhập hàng, mua không đăng nhập, lưu đơn và xử l�
   assert.equal(s.checkout('cash'),null);
   assert.equal(s.change(sku,1),false);
   const available=s.product(sku).available;
-  assert.equal(s.replenish(sku),true);
+  assert.equal(s.receive([{sku,qty:5}]).type,"in");
   assert.equal(s.product(sku).available,available+5);
   s.switchRole('buyer');
   const o=s.checkout('card');
@@ -444,4 +444,22 @@ test('Chớp mắt không bóp nhãn cầu, nhân vật có nhịp riêng và ch
   }
   assert.ok(closed&&reopened&&offset&&nod);
   assert.ok(a.life.s.reach.x<.01);
+});
+
+test('Cửa trượt phản ứng với khách và chỉ mở cửa kho khi có nhân viên',async t=>{
+  const ctx=new Proxy({createRadialGradient:()=>({addColorStop(){}})},
+    {get:(o,k)=>o[k]??(()=>{})});
+  globalThis.document={createElement:()=>({getContext:()=>ctx})};
+  t.after(()=>delete globalThis.document);
+  const {buildExterior}=await import('../public/ui/arrival3.js');
+  const {frontZ,backZ}=await import('../public/ui/plan3.js');
+  const area=buildExterior(group(null),null,()=>{});
+  const player={x:0,z:backZ};
+  area.update(.4,player,[{x:.76,z:frontZ}],false);
+  assert.equal(area.front.amount,1);assert.equal(area.rear.amount,0);
+  assert.ok(area.front.leaves.every(p=>Math.abs(p.leaf.position.x)>area.front.span));
+  area.update(1,player,[],true);
+  assert.equal(area.front.amount,0);assert.equal(area.rear.amount,1);
+  area.update(1,{x:0,z:0},[],true);
+  assert.equal(area.rear.amount,0);
 });

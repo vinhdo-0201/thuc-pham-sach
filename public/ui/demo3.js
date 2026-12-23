@@ -1,3 +1,4 @@
+import {booths,dock} from './plan3.js';
 import { createPractice } from './store3.js';
 import { createTour, tourView } from './tour3.js';
 import { esc, ico, money } from './kit.js';
@@ -55,15 +56,18 @@ export function mountDemo(slot){
     if(stock)tour.updateProducts(store.products);
     tour.sync();
   }
+  let preferred,manifest,chosen;
   function changeRole(role){
+    if(tour.busy())return;
+    preferred=null;
     if(store.role===role || !store.switchRole(role))return;
     tour.stop();
     sync();
-    tour.message(buyer()?'Người mua · Chọn món ở các quầy':'Chọn Vào quầy hoặc chạm quầy thanh toán');
+    tour.message(buyer()?'Người mua · Chọn món ở các quầy':'Nhập hàng ở cửa sau hoặc vào quầy thu ngân');
   }
   function buttons(p){
     const sku=p.sku,name=esc(p.name);
-    if(!buyer())return `<button data-demo="restock" data-sku="${sku}" class="demo-restock" aria-label="Nhập thêm 5 ${name}" ${p.available>9994?'disabled':''}>+5</button>`;
+    if(!buyer())return `<button data-demo="request" data-sku="${sku}" class="demo-restock" aria-label="Lấy ${name} từ xe" ${store.room(sku)?'':'disabled'}>${ico('plus',19)}</button>`;
     if(!p.qty)return `<button class="add-food" data-demo="add" data-sku="${sku}" aria-label="Thêm ${name} vào giỏ thử" ${p.available?'':'disabled'}>${ico('plus',21)}</button>`;
     return `<div class="stepper">
       <button data-demo="less" data-sku="${sku}" aria-label="Bớt ${name}">${ico(p.qty===1?'trash':'minus',16)}</button>
@@ -80,16 +84,81 @@ export function mountDemo(slot){
       ${buttons(p)}</div>`;
   }
   function showBooth(b){
+    if(b.id==='dock')return receive();
     if(b.id==='pay')return buyer()?checkout(true):orders();
     booth=b;
     const list=store.products.filter(p=>p.category===b.category);
-    popup('stall',(buyer()?'Quầy ':'Nhập hàng · ')+b.name,`
-      ${buyer()?'':'<p class="demo-note">Nhấn +5 để nhập thêm 5 đơn vị vào kho thử.</p>'}
+    popup('stall',(buyer()?'Quầy ':'Tồn tại quầy · ')+b.name,`
+      ${buyer()?'':'<p class="demo-note">Chọn dấu + để ra xe nhận hàng cho quầy này.</p>'}
       <div class="stall-lines">${list.map(p=>item(p)).join('')}</div>
       <div class="stall-bottom">
         ${action('close','Đi tiếp','shop-link')}
-        ${buyer()?action('cart',ico('basket',18)+' Giỏ thử ('+store.count()+')'+(store.count()?' · '+money(store.total()):'')):action('orders','Xử lý đơn')}
+        ${buyer()?action('cart',ico('basket',18)+' Giỏ thử ('+store.count()+')'+(store.count()?' · '+money(store.total()):'')):action('request','Ra xe nhập hàng')}
       </div>`);
+  }
+  function receive(){
+    if(buyer()||tour.busy())return;
+    const rows=booths.filter(b=>b.category);
+    const b=rows.find(b=>b.category===preferred?.category)||rows[0];
+    chosen=b;
+    const sku=preferred?.sku;preferred=null;
+    manifest=new Map();
+    popup('receive','Nhập hàng từ xe',`
+      <div class="unload-top"><div><b>Cửa sau</b><span>Xe 29C · 0201</span></div>
+      <button data-demo="log">Nhật ký</button></div>
+      <div class="unload-choose"><label for="section-3">Quầy nhận</label>
+      <select id="section-3">${rows.map(row=>`<option value="${row.id}" ${row===b?'selected':''}>${esc(row.name)}</option>`).join('')}</select></div>
+      <div class="stall-lines" id="unload-lines"></div>
+      <div class="unload-foot">
+        <p id="load-total" aria-live="polite"></p>
+        <button class="shop-primary" data-demo="load">Nhận thùng và đưa lên quầy</button>
+      </div>`);
+    function list(initial){
+      manifest.clear();
+      find('#unload-lines').innerHTML=store.products.filter(p=>p.category===chosen.category).map(p=>{
+        const max=store.room(p.sku),qty=initial===p.sku&&max?1:0;
+        if(qty)manifest.set(p.sku,qty);
+        return `<div class="unload-item">${photo(p)}<div><b>${esc(p.name)}</b>
+        <small>${esc(p.unit)}</small><small data-after="${p.sku}">Trên kệ ${p.available}</small></div>
+        <div class="count-3"><button data-demo="adjust" data-sku="${p.sku}" data-delta="-1" aria-label="Bớt ${esc(p.name)}">−</button>
+        <input type="number" inputmode="numeric" min="0" max="${max}" step="1" data-qty="${p.sku}" aria-label="Số lượng ${esc(p.name)}" value="${qty}" ${max?'':'disabled'}>
+        <button data-demo="adjust" data-delta="1" data-sku="${p.sku}" aria-label="Thêm ${esc(p.name)}">+</button></div></div>`;
+      }).join('');
+      find('#unload-lines').scrollTop=0;
+      refresh();
+    }
+    list(sku);
+    find('#section-3').onchange=e=>{chosen=rows.find(row=>row.id===e.target.value);list()};
+    find('#unload-lines').oninput=refresh;
+  }
+  function refresh(){
+    let count=0,bad=false;
+    manifest.clear();
+    for(const input of dialog.querySelectorAll('[data-qty]')){
+      const sku=input.dataset.qty,n=input.valueAsNumber,p=store.product(sku),max=store.room(sku);
+      const valid=Number.isSafeInteger(n)&&n>=0&&n<=max;
+      input.setAttribute('aria-invalid',String(!valid));
+      input.previousElementSibling.disabled=valid&&n===0;
+      input.nextElementSibling.disabled=!max||valid&&n>=max;
+      const detail=find('[data-after="'+sku+'"]');
+      detail.textContent=!valid?'Nhập số nguyên từ 0 đến '+max:!max?'Đã đầy kệ':'Trên kệ '+p.available+(n?' → '+(p.available+n):'');
+      if(!valid)bad=true;
+      if(valid&&n){manifest.set(sku,n);count+=n}
+    }
+    find('#load-total').textContent=bad?'Kiểm tra các ô số lượng được đánh dấu.':count?
+      count+' đơn vị · Cộng vào tồn khi đặt lên quầy '+chosen.name:'Chọn số lượng cho một hoặc nhiều mặt hàng cùng quầy.';
+    find('[data-demo=load]').disabled=bad||!count;
+  }
+  function log(){
+    if(buyer())return;
+    const rows=[...store.ledger].reverse();
+    popup('log','Nhật ký siêu thị',`
+      <div class="unload-top"><div><b>${store.sales} lượt khách tự mua</b><span>${money(store.revenue)} · Doanh thu mô phỏng</span></div></div>
+      <div class="stall-lines">${rows.length?rows.map(e=>`<article class="journal">
+      <header><b>${e.type==='in'?'Phiếu nhập':'Khách thanh toán'} #${e.id}</b>
+      <small>${new Date(e.time).toLocaleTimeString('vi-VN')}</small></header>
+      ${e.lines.map(l=>`<div><span>${esc(store.product(l.sku).name)}</span><b>${e.type==='in'?'+':'−'}${l.qty}</b>${e.type==='in'?`<small>Kệ ${l.before} → ${l.after}</small>`:''}</div>`).join('')}</article>`).join(''):'<p class="practice-box">Chưa có giao dịch trong ca này.</p>'}</div>
+      <div class="unload-foot"><p>60 giao dịch gần nhất trong tab này. Đơn bạn tự đặt nằm ở mục Xử lý đơn.</p>${action('close','Trở lại siêu thị')}</div>`);
   }
   let fromCart=false;
   function detail(p){
@@ -165,6 +234,7 @@ export function mountDemo(slot){
     if(!btn||btn.disabled)return;
     const {demo,sku,role,id,step}=btn.dataset;
     if(role)return changeRole(role);
+    if(tour.busy()&&demo!=='close')return;
     switch(demo){
       case 'close':return close();
       case 'orders':return orders();
@@ -173,9 +243,28 @@ export function mountDemo(slot){
       case 'cart':return cart();
       case 'stall':return showBooth(booth);
       case 'detail':return detail(store.product(sku));
-      case 'add': case 'less': case 'restock':{
-        if(!(demo==='restock'?store.replenish(sku):store.change(sku,demo==='add'?1:-1)))return;
-        sync(demo==='restock');
+      case 'log':return log();
+      case 'request':
+        if(buyer())return;
+        preferred=sku?store.product(sku):booth;
+        close();return tour.visit(dock);
+      case 'adjust':{
+        if(panel!=='receive'||buyer())return;
+        const field=find('[data-qty="'+sku+'"]');
+        field.value=Math.max(0,Math.min(store.room(sku),Math.trunc(field.valueAsNumber||0)+Number(btn.dataset.delta)));
+        refresh();return;
+      }
+      case 'load':{
+        if(panel!=='receive'||buyer())return;
+        refresh();
+        if(btn.disabled)return;
+        const lines=Array.from(manifest,([sku,qty])=>({sku,qty}));
+        if(!tour.load(lines)){find('#load-total').textContent='Chưa thể nhận thùng. Hãy quay lại xe ở cửa sau.';return}
+        close();return;
+      }
+      case 'add': case 'less':{
+        if(!store.change(sku,demo==='add'?1:-1))return;
+        sync();
         const keep=dialog.querySelector('.stall-lines')?.scrollTop;
         if(panel==='bag')cart();
         else if(panel==='detail')detail(store.product(sku));
@@ -200,18 +289,18 @@ export function mountDemo(slot){
         if(store.process(Number(id),step)){sync(true);orders()}
         return;
       case 'reset-check':return popup('reset','Đặt lại trải nghiệm?',`<div class="practice-box">
-        <p>Giỏ và đơn thử trong tab này sẽ được xóa. Kho thử sẽ trở về số lượng ban đầu.</p>
+        <p>Giỏ, đơn thử và nhật ký nhập bán của tab này sẽ được xóa. Kho thử sẽ trở về số lượng ban đầu.</p>
         ${action('reset','Đặt lại phiên thử')}${action('orders','Quay lại','quiet')}</div>`);
       case 'reset':
-        store.reset();payment='cash';sync(true);close();tour.message('Đã tạo phiên thử mới');return;
+        store.reset();tour.restartCrowd();payment='cash';sync(true);close();tour.message('Đã tạo phiên thử mới');return;
     }
   }
-  tour=createTour({products:store.products,close,interact:showBooth,cartCount:()=>store.count(),popup,role:()=>store.role});
+  tour=createTour({practice:()=>store,products:store.products,close,interact:showBooth,cartCount:()=>store.count(),popup,role:()=>store.role});
   sync();
   slot.addEventListener('click',handle,{signal:events.signal});
   dialog.addEventListener('cancel',e=>{e.preventDefault();close()},{signal:events.signal});
   if(standalone)window.addEventListener('pageshow',e=>{
-    if(e.persisted){store=practice();close();sync(true)}
+    if(e.persisted){store=practice();tour.restartCrowd();close();sync(true)}
   },{signal:events.signal});
   return {dispose(){events.abort();tour.dispose()}};
 }

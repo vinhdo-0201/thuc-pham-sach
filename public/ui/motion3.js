@@ -1,4 +1,4 @@
-import { line, pathTo, slide, open, checkout, register } from './plan3.js';
+import { backZ, line, pathTo, slide, open, checkout, register } from './plan3.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
@@ -36,9 +36,9 @@ export function roundRoute(start,waypoints,staff=false){
 
 // Substep both the manual and guided controllers at no more than 1/120 s.
 // Integration uses seconds, not the number of times the display repaints.
-export function createWalker(){
+export function createWalker(pace=3.15){
   const p={};
-  let staff=false;
+  let staff=false,loaded=false;
   let route=[],remaining=0,cruise=0,vx=0,vz=0;
   function cancel(){
     route=[];remaining=0;cruise=0;
@@ -54,7 +54,9 @@ export function createWalker(){
     if(on===staff)return;
     halt();staff=on;
     // A customer cannot inherit the staff-only position, even mid-route.
-    if(!staff&&!open(p.x,p.z))Object.assign(p,checkout.front,{face:Math.PI});
+    if(!staff&&!open(p.x,p.z)){
+      Object.assign(p,p.z<backZ+.6?{x:0,z:backZ+.72}:checkout.front,{face:Math.PI});
+    }
   }
   function go(end){
     const raw=pathTo(p,end,staff);
@@ -70,7 +72,7 @@ export function createWalker(){
     const q=route[0];
     const angle=Math.abs(angleDelta(p.face,Math.atan2(q.x-p.x,q.z-p.z)));
     const approach=route.at(-1)===register && remaining<2.8;
-    const target=Math.min(approach?1.55:corner?1.88:3.15,Math.sqrt(2*6*remaining)) *
+    const target=Math.min(approach?1.55:corner?Math.min(pace,1.88):loaded?2.18:pace,Math.sqrt(2*6*remaining)) *
       (1-.82*clamp((angle-.45)/1.7,0,1));
     cruise=toward(cruise,target,(target>cruise?10:13)*dt);
     let travel=dt*(old+cruise)*.5;
@@ -92,7 +94,7 @@ export function createWalker(){
     const len=Math.hypot(x,z);
     const strength=clamp((len-.085)/.915,0,1);
     const turn=len?Math.abs(angleDelta(p.face,yaw+Math.atan2(x,z))):0;
-    const speed=strength*(sprint?3.68:2.19)*(1-.81*clamp((turn-.65)/1.54,0,1));
+    const speed=strength*(loaded?1.97:sprint?3.68:2.19)*(1-.81*clamp((turn-.65)/1.54,0,1));
     const co=Math.cos(yaw),si=Math.sin(yaw),gain=speed/(len||1);
     const tx=(co*x+si*z)*gain,tz=(co*z-si*x)*gain;
     const delta=Math.hypot(tx-vx,tz-vz);
@@ -145,6 +147,7 @@ export function createWalker(){
     }
   }
   return {p,reset,go,cancel,halt,step,setStaff,face,
+    setLoaded(value){loaded=!!value},
     get atRegister(){return staff&&!route.length&&distance(p,register)<.01},
     visit(b){return go(staff&&b.id==='pay'?register:b.front)},
     get active(){return !!(route.length||p.speed>.001||p.anim>.01||Math.abs(p.lean)>.005)},

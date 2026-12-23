@@ -1,9 +1,10 @@
-import {mats} from './life3.js?v=20261217-motion2';
-import {orchard} from './produce3.js?v=20261217-motion2';
-import {fitRegister} from './register3.js?v=20261217-motion2';
-import {person} from './people3.js?v=20261217-motion2';
-import {box,ball,tube,plane,group,half,tau,hoop,image,shade,seeded,bake} from './mesh3.js?v=20261217-motion2';
-import {booths,plants,visitors,register} from './plan3.js?v=20261217-motion2';
+import {buildExterior} from './arrival3.js?v=20261223-market3';
+import {mats} from './life3.js?v=20261223-market3';
+import {orchard} from './produce3.js?v=20261223-market3';
+import {fitRegister} from './register3.js?v=20261223-market3';
+import {person} from './people3.js?v=20261223-market3';
+import {box,ball,tube,plane,group,half,tau,hoop,image,shade,seeded,bake} from './mesh3.js?v=20261223-market3';
+import {booths,plants,visitors,register} from './plan3.js?v=20261223-market3';
 const pi=Math.PI,white='#fff5d9',wood='#ad6639',oak='#ca884d',honey='#e8ad68',trim='#75422b',pine='#175641',gold='#eabb6e';
 const lamp=[1,.96,.76],skyline=[.28,.385,.58],signLight=[.86,.86,.95];
 let rand=seeded(),harvest;
@@ -18,12 +19,13 @@ function lettering(title,tone,w,h,kind='sign'){
     c.lineWidth=kind==='price'?8:3;
     c.beginPath();c.roundRect(9,9,W-18,H-18,14);c.stroke();
     c.fillStyle='#fff8df';c.textAlign='center';c.textBaseline='middle';
-    c.font='bold '+Math.round(H*(kind==='price'?.52:.58))+(kind==='price'?'px Inter,Arial,sans-serif':'px Georgia, "Times New Roman",serif');
+    c.font='bold '+Math.round(H*(kind==='price'?.52:.58))+(kind==='price'?'px Inter,Arial,sans-serif':'px "Playfair Display",Georgia,serif');
     if(kind==='price'){
-      c.font='bold '+Math.round(H*.415)+'px Arial,sans-serif';
+      c.font='bold '+Math.round(H*.415)+'px Inter,Arial,sans-serif';
       c.fillText(title.price,W/2,H*.667,W*.84);
-      c.fillStyle='#edd5a0';c.font='bold '+Math.round(H*.204)+'px Arial,sans-serif';
-      c.fillText(title.name,W/2,H*.269,W*.84);
+      c.fillStyle='#edd5a0';c.font='bold '+Math.round(H*.204)+'px Inter,Arial,sans-serif';
+      c.fillText(title.name||'',W*.406,H*.269,W*.68);
+      c.fillStyle='#ffdc7e';c.fillText('×'+title.qty,W*.858,H*.269,W*.193);
     }else c.fillText(title,W/2,H*.535,W*.81);
     if(kind!=='price')for(const x of [W*.054,W*.946]){
       c.save();c.translate(x,H*.5);c.rotate(.75);c.fillStyle='#efcb87';c.fillRect(-6,-6,12,12);c.restore();
@@ -127,11 +129,6 @@ function floorMap(){
       ctx.restore();
     }
     for(const [x,z] of plants)shadow(x+.15,z-.11,.95,.68,.51);
-    for(const [x,z] of visitors){
-      shadow(x,z,.438,.261,.43);
-
-      shadow(x+.209,z-.2,.314,.248,.14);
-    }
   });
 }
 function plant(g,x,y,z,h=1.8){
@@ -172,7 +169,7 @@ function city(root){
   for(let side=0;side<4;side++){
     const g=group(root,0,0,3.5,side*half,true);g.tone=skyline;g.city=true;
     for(let i=0;i<22;i++){
-      const x=(i-10.5)*3.15+wiggle(.6),h=rand()*5+3,d=-22-rand()*9;
+      const x=(i-10.5)*3.15+wiggle(.6),h=rand()*5+3,d=(side%2?-22:-28)-rand()*9;
       let tone=['#95bacc','#8bacc1','#a6c6d5','#9bb4bf','#c2d5d9'][i%5];
       box(g,x,h-4.5,d,2.85,9,2.68,tone).pic=glass;
       if(i%3!==0)box(g,x,h+.37,d,1.72,.75,1.88,tone);
@@ -183,7 +180,7 @@ function city(root){
     }
     for(let i=-17;i<18;i++){
       const h=.7+rand()*2.51;
-      const z=-14.1-rand(),green=['#5f9568','#78a35b','#528d7b','#588168'][Math.abs(i)%4];
+      const z=side%2?-14.1-rand():-24.8-rand(),green=['#5f9568','#78a35b','#528d7b','#588168'][Math.abs(i)%4];
       ball(g,i*1.23,h*.31,z,1.85,h*.78,1.23,green,9);
       if(i%3===0){
         tube(g,i*1.23,h*.64,z+.35,.061,.13,h*1.26,'#876342',7);
@@ -212,10 +209,10 @@ function room(root){
   }
   city(root);
   const panes=[],strings=[],pendants=[],pots=[];
-  for(let k=0;k<4;k++){
-    const w=k%2?22.7:20.24;
-    const z=k===2?-14.91:k===0?-7.91:-10.12;
-    const frame=group(root,0,0,k%2?3.5:0,k*half,true);
+  for(const k of [1,3]){
+    const w=23.25;
+    const z=-10.12;
+    const frame=group(root,0,0,3.285,k*half,true);
     frame.gate=true;frame.noShadow=true;panes.push(frame);
     const pane=group(frame,0,0,0,0,true);
     pane.transparent=true;pane.pane=true;
@@ -237,6 +234,11 @@ function room(root){
     box(frame,0,5.92,z,w,.33,.53,trim);
     box(frame,0,5.78,z+.13,w,.085,.49,honey);
     for(const i of [-1,1])vine(frame,i*(w/2-2.15)-1,5.7,z+.34,2.28);
+  }
+  const outside=buildExterior(root,slat,plant);
+  for(const side of [-1,1]){
+    vine(outside.front.node,side*5.3-1.41,3.71,2.257,2.71);
+    vine(outside.front.node,side*8.27-1.28,5.78,.734,2.54);
   }
   const roof=group(root,0,0,0,0,true);
   for(let i=-9;i<=9;i++)box(roof,i,6.31,3.5,.06,.09,22.86,'#304e4a');
@@ -268,7 +270,7 @@ function room(root){
       const bulb=ball(row,i*.72,start-.2,0,.084,.109,.084,'#fff1ad',7);bulb.unlit=true;bulb.tone=lamp;
     }
   }
-  return {panes,strings,pendants,pots,roof};
+  return {panes,strings,pendants,pots,roof,outside};
 }
 function basket(g,x,y,z){
   const b=group(g,x,y,z);
@@ -295,16 +297,33 @@ function hold(a){
   const hand=a.arms[0].wrist;
   a.handle=group(hand,.032,-.08317,.004,0,true);
   const carrying=basket(a.handle,0,-.27183,0);
+  carrying.moving=true;
+  if(a.walking){
+    const packet=a.packet=group(a.arms[1].wrist,0,-.112,0,0,true);
+    box(packet,0,0,0,.092,.162,.107,'#efa655',.01);
+    box(packet,0,-.004,0,.094,.066,.11,pine);
+    const bag=a.paperBag=group(a.handle,0,-.284,0,0,true);
+    box(bag,0,0,0,.225,.372,.288,'#ce9458',.012);
+    for(const side of [-1,1]){
+      hoop(bag,side*.066,.181,0,.096,.008,'#8d5429',pi,0,half);
+      box(bag,side*.114,0,0,.007,.063,.287,pine);
+      box(bag,0,0,side*.145,.228,.063,.006,pine);
+      ball(bag,side*.041,.217,.041,.047,.085,.043,'#6a9c40',10,0,0,side*-.44);
+    }
+    box(bag,0,.187,0,.208,.006,.266,'#633b1e');
+    ball(bag,.01,.19,-.073,.062,.067,.062,'#fa9235',12);
+    bag.visible=packet.visible=false;
+  }
   carrying.scale.set(.515,.615,.71);
-  // Permanent display produce. The five extra meshes still follow cartCount.
+  a.contents=[];
   for(let i=0;i<5;i++){
-    const d=i*tau/5,r=group(carrying,Math.cos(d)*.171,.22,Math.sin(d)*.151,d);
+    const d=i*tau/5,r=group(carrying,Math.cos(d)*.171,.22,Math.sin(d)*.151,d,true);a.contents.push(r);
     const color=['#ea5632','#82a52d','#ed9028','#be331e','#91b34e'][i];
     ball(r,0,0,0,.106,.098,.095,color,14).finish='produce';
     tube(r,0,.099,0,.007,.01,.046,trim,6,.3);
     ball(r,.043,.103,0,.063,.008,.028,'#4b812d',9,0,.27,.17).finish='leaf';
   }
-  for(let i=0;i<4;i++)harvest.leaf(carrying,-.121,.299,-.09,.055,.123,1.37*i,-1.13,'#78a341');
+  for(let i=0;i<3;i++)harvest.leaf(a.contents[1],0,.077,0,.055,.123,1.37*i,-1.13,'#78a341');
   return carrying;
 }
 function fill(g,x,y,z,w,what){
@@ -412,7 +431,7 @@ const labels={
   grain:['TRUNG-GA','GAO-ST25','TRUNG-GA'],tin:['HEO-HOP','BO-HOP','PATE-HEO'],
   meal:['GA-LUOC-NGUYEN-CON'],bean:['DAU-HU']
 };
-const price=p=>!p?'Tạm ngưng':p.available?p.price.toLocaleString('vi-VN')+' đ':p.sku==='GA-LUOC-NGUYEN-CON'?'Liên hệ':'Hết hàng';
+const price=p=>!p?'Tạm ngưng':p.available?p.price.toLocaleString('vi-VN')+' đ':'Hết hàng';
 function casework(g,b,products,tickets){
   const {w,id,color}=b;
   const plank=id==='pay'?trim:wood;
@@ -431,6 +450,9 @@ function casework(g,b,products,tickets){
     return;
   }
   const cols=3,ww=(w-.3)/cols;
+  g.bins=[];
+  const assortment=[...products.values()].filter(p=>p.category===b.category);
+  const display=[...new Set([...labels[id],...assortment.map(p=>p.sku)])];
   for(let j=0;j<3;j++)for(let i=0;i<cols;i++){
     const q=group(g,(i-1)*ww,.832+j*.235,.64-j*.63);
     q.rotation.x=.136;
@@ -441,15 +463,20 @@ function casework(g,b,products,tickets){
       if(side===1)for(const end of [-1,1])ball(q,end*(ww/2-.074),.117,.311,.013,.013,.007,'#694225',6);
       box(q,0,.195,.286*side,ww-.028,.034,.047,honey);
     }
-    fill(q,0,.071,0,ww-.08,goods[id][(j*cols+i)%goods[id].length]);
+    const bin=group(q,0,0,0,0,true);
+    const k=j*cols+i,sku=display[k%display.length];
+    const min=1+Math.floor(k/display.length);
+    bin.visible=(products.get(sku)?.available??0)>=min;
+    g.bins.push({bin,sku,min});
+    fill(bin,0,.071,0,ww-.08,goods[id][k%goods[id].length]);
   }
   const tags=labels[id];
   for(let i=-1;i<=1;i++){
     const item=products.get(tags.length===1?(i===0?tags[0]:null):tags[i+1]);
     if(item){
-      const label=price(item);
-      const pic=sign(g,i*ww,.805,1.008,.896,.312,{price:label,name:item.name},'#213831','price');
-      tickets.push({sku:item.sku,name:item.name,label,pic});
+      const label=price(item),qty=item.available;
+      const pic=sign(g,i*ww,.805,1.008,.896,.312,{price:label,name:item.name,qty},'#213831','price');
+      tickets.push({sku:item.sku,name:item.name,label,qty,pic});
     }
   }
   box(g,0,.461,.96,w*.72,.367,.056,color,.026);
@@ -475,9 +502,17 @@ function awning(g,b){
     tube(g,s*(w/2-.106),1.045,.799,.072,.072,.417,gold,8);
     box(g,s*(w/2-.106),y-.177,.04,.13,.147,2.218,trim,0,.21);
   }
+  // Timber soffit, recessed lighting and a raised fascia above the display.
+  box(g,0,y-.155,-.077,w+.18,.068,2.24,trim,0,.155).pic=slat;
+  for(let j=-3;j<=3;j++){
+    const x=j*w/7.6;
+    tube(g,x,y-.253,.251,.098,.083,.077,gold,12);
+    const led=tube(g,x,y-.3,.251,.071,.071,.03,'#fff4cf',12);
+    led.unlit=true;led.tone=lamp;
+  }
   const stripe=(w+.37)/13;
   for(let i=-6;i<=6;i++){
-    const c=i%2?white:color;
+    const c=i%2?shade(white,-4):color;
     box(g,stripe*i,y+.018,-.036,stripe+.007,.094,2.474,c,0,.213).pic=clothMap;
     box(g,stripe*(i+.5),y+.068,-.032,.009,.008,2.45,shade(c,-37),0,.213);
 
@@ -517,6 +552,11 @@ export function buildMarket(products=[]){
   rand=seeded();materials();harvest=orchard();
   const world=group(null,0,0,0,0,true);
   const roomParts=room(world);
+  const scanner=group(world,0,1.047,booths.find(b=>b.id==='pay').z+.362,0,true);
+  scanner.visible=false;
+  box(scanner,0,0,0,.148,.173,.119,'#eb9c48',.012);
+  box(scanner,0,.009,0,.15,.084,.128,pine);
+  box(scanner,0,-.03,.067,.151,.005,.003,'#ff6358').unlit=true;
   const stands=booths.map(b=>{
     const node=group(world,b.x,0,b.z,b.angle,true);node.gate=true;
     casework(node,b,items,tickets);awning(node,b);
@@ -528,13 +568,12 @@ export function buildMarket(products=[]){
     {style:'bun',shirt:'#f2b454',pants:'#91604b',size:.967,locks:'#51301d'},
     {style:'short',shirt:'#b45f40',pants:'#3c514c',woman:false,size:1.04}
   ];
-  const people=visitors.map(([x,z,yaw],i)=>person(world,x,z,yaw,visitorsStyle[i]));
-  hold(people[0]);
+  const people=visitors.map(([x,z,yaw],i)=>person(world,x,z,yaw,{...visitorsStyle[i],basket:true,walking:true}));
+  for(const shopper of people)shopper.carrying=hold(shopper);
   const employee={style:'bun',shirt:'#faf9f4',pants:'#43372b',employee:true};
   const cashier=person(world,register.x,register.z,0,employee);
   people.push(cashier);
-  const second=person(world,5.37,-4.26,-.29,{...employee,woman:false,style:'short',size:1.04});
-  second.body.position.y=.136;people.push(second);
+
   const cloth=image(128,128,(c,W,H)=>{
     const grd=c.createRadialGradient(64,64,18,64,64,64);
     grd.addColorStop(0,'#4e2d1b7a');grd.addColorStop(.48,'#573a2560');grd.addColorStop(1,'#53352100');
@@ -552,12 +591,6 @@ export function buildMarket(products=[]){
     disc.noShadow=disc.transparent=true;
     plane(disc,0,0,0,.33,.465,cloth,-half);
   }
-  player.contents=[];
-  for(let i=0;i<5;i++){
-    const add=group(player.carrying,Math.cos(i*2.5)*.154,.306+Math.floor(i/3)*.022,Math.sin(i*2.5)*.134,0,true);
-    ball(add,0,0,0,.095,i===2?.163:.091,.094,['#ec4a27','#f49422','#72ad39','#ffc135','#6e9b31'][i],9);
-    player.contents.push(add);
-  }
   // One reusable destination marker and a short trail in world space.
   const target=group(world,0,.031,0,0,true);
   target.visible=false;target.noShadow=true;
@@ -570,13 +603,15 @@ export function buildMarket(products=[]){
   });
   function updatePrices(products,invalidate){
     const catalog=new Map(products.map(p=>[p.sku,p]));
+    for(const {node} of stands)for(const {bin,sku,min} of node.bins||[])
+      bin.visible=(catalog.get(sku)?.available??0)>=min;
     for(const label of tickets){
-      const value=price(catalog.get(label.sku));
-      if(value===label.label)continue;
-      const art=lettering({price:value,name:label.name},'#213831',.896,.312,'price');
+      const value=price(catalog.get(label.sku)),qty=catalog.get(label.sku)?.available||0;
+      if(value===label.label&&qty===label.qty)continue;
+      const art=lettering({price:value,name:label.name,qty},'#213831',.896,.312,'price');
       const c=label.pic.getContext('2d');
-      c.drawImage(art,0,0);label.label=value;invalidate(label.pic);
+      c.drawImage(art,0,0);label.label=value;label.qty=qty;invalidate(label.pic);
     }
   }
-  return {world,stands,people,cashier,player,seller,shadow,trail,target,...roomParts,draws:bake(world),updatePrices};
+  return {world,stands,people,cashier,player,seller,shadow,trail,target,scanner,...roomParts,draws:bake(world),updatePrices};
 }
