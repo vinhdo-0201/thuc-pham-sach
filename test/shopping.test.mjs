@@ -105,6 +105,19 @@ test('Camera theo đúng khách, bỏ qua người đã rời đi và khôi ph�
     assert.ok(cam.position.toArray().every(Number.isFinite));
     assert.match(bar.firstElementChild.children[1].textContent,/Rời siêu thị/);
   }
+  const payer=c[2];
+  payer.items=[{name:'Nấm',price:15000},{name:'Gà',price:250000},{name:'Mực',price:119000}];
+  view.set(payer);
+  const cam=new PerspectiveCamera(50,1.6,.08,60);
+  for(const [i,amount] of [0,15000,265000,384000].entries()){
+    payer.scanned=i;
+    payer.clock=till.start+i*till.period;
+    view.frame(cam,payer.clock);
+    assert.equal(bar.firstElementChild.children[2].textContent,'Đã quét '+i+' / 3 · '+amount.toLocaleString('vi-VN')+' đ');
+  }
+  payer.clock+=till.tap+.05;
+  view.frame(cam,payer.clock);
+  assert.equal(bar.firstElementChild.children[2].textContent,'Đã trả · 384.000 đ');
   view.set(null);
   assert.equal(view.rate,1);assert.ok(bar.hidden);
   c.forEach(p=>p.visible=false);

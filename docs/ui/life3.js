@@ -1,6 +1,6 @@
 // Metres, radians, seconds. The simulation owns no DOM or renderer resources.
 import {Euler,Quaternion,Vector3} from './lib/three.core.min.js';
-import {angleDelta,strideMetres} from './motion3.js?v=20261223-basket1';
+import {angleDelta,strideMetres} from './motion3.js?v=20261223-basket2';
 
 const pi=Math.PI,tau=2*pi;
 const clamp=(x,limit=1)=>Math.min(limit,Math.max(-limit,x));

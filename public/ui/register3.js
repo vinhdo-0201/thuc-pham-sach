@@ -1,6 +1,6 @@
 // The register occupies the front metre. Keep the side aisles and the
 // standing space between the worktop and the back bar clear of props.
-import {registerState,till} from './timing3.js';
+import {registerState,scannedAmount,till} from './timing3.js';
 import {group,box,tube,ball,hoop,image,plane,seeded,shade} from './mesh3.js';
 const dark='#183831',paper='#ffefc9',gold='#d4aa63',black='#21282b';
 const brass=o=>o.finish='metal';
@@ -43,7 +43,7 @@ function display(g){
     c.fillText(complete?'Đã thanh toán':item?item.name:'Thực phẩm sạch',384,211,682);
     c.fillStyle='#d4e6cc';c.font='500 35px Inter,Arial,sans-serif';
     const count=active&&customer.scanned;
-    const amount=active&&customer.items.slice(0,count).reduce((n,p)=>n+p.price,0);
+    const amount=active&&scannedAmount(customer);
     c.fillText(active?count+' / '+customer.items.length+' món   ·   '+amount.toLocaleString('vi-VN')+' đ':'Kính chào quý khách',384,294);
     c.fillStyle='#79aa8f';c.fillRect(129,358,510,6);
     c.fillStyle='#e6c07e';c.fillRect(129,358,active?510*count/customer.items.length:510,6);

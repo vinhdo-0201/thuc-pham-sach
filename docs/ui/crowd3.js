@@ -1,9 +1,9 @@
 // Separate shopping lists, baskets and a FIFO queue. Sales use the tab's practice store.
-import {booths,checkout,visitors,slide,open,frontZ,bounds} from './plan3.js?v=20261223-basket1';
-import {createWalker,angleDelta,strideMetres} from './motion3.js?v=20261223-basket1';
-import {pickupSpot} from './shelf3.js?v=20261223-basket1';
-import {take,till,paymentStart,registerState} from './timing3.js?v=20261223-basket1';
-import {seeded} from './mesh3.js?v=20261223-basket1';
+import {booths,checkout,visitors,slide,open,frontZ,bounds} from './plan3.js?v=20261223-basket2';
+import {createWalker,angleDelta,strideMetres} from './motion3.js?v=20261223-basket2';
+import {pickupSpot} from './shelf3.js?v=20261223-basket2';
+import {take,till,paymentStart,registerState} from './timing3.js?v=20261223-basket2';
+import {seeded} from './mesh3.js?v=20261223-basket2';
 const pi=Math.PI, distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const shelves=booths.filter(b=>b.category);
 const queuePoint=i=>checkout.spot(.008,1.434+1.13*i);

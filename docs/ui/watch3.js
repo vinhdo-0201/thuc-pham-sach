@@ -1,7 +1,7 @@
 import {Vector3} from './lib/three.core.min.js';
-import {activity,registerState,till} from './timing3.js?v=20261223-basket1';
-import {checkout,local,frontZ,backZ} from './plan3.js?v=20261223-basket1';
-import {ease,angleDelta} from './motion3.js?v=20261223-basket1';
+import {activity,registerState,scannedAmount,till} from './timing3.js?v=20261223-basket2';
+import {checkout,local,frontZ,backZ} from './plan3.js?v=20261223-basket2';
+import {ease,angleDelta} from './motion3.js?v=20261223-basket2';
 import {ico} from './kit.js?v=20261212-2';
 
 export function watchView(){
@@ -29,7 +29,7 @@ function describe(c,block){
   write(caption,'Khách '+(c.id+1)+'   /   '+(pay?'Thu ngân':rack?c.shelf.name:c.z>frontZ?'Cửa trước':'Siêu thị'));
   write(title,activity(c)+(item?' · '+item.name:''));
   const space=c.items.length?'Giỏ · '+c.items.length+' món':'Giỏ trống';
-  const amount=c.items.reduce((n,p)=>n+p.price,0);
+  const amount=pay?scannedAmount(c):c.items.reduce((n,p)=>n+p.price,0);
   const sale=pay&&pay.paid<till.tap?'Đã quét '+c.scanned+' / '+c.items.length:'Đã trả';
   const done=['depart','outside','exit'].includes(c.stage);
   write(sub,pay||done&&amount?sale+' · '+amount.toLocaleString('vi-VN')+' đ':space+(basket?'  /  '+basket:''));

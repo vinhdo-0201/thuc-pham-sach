@@ -1,14 +1,14 @@
-import {watchView,subject,createWatch} from './watch3.js?v=20261223-basket1';
-import {registerState} from './timing3.js?v=20261223-basket1';
-import {createCrowd} from './crowd3.js?v=20261223-basket1';
-import {createDelivery} from './delivery3.js?v=20261223-basket1';
-import {articulate,cratePose} from './people3.js?v=20261223-basket1';
+import {watchView,subject,createWatch} from './watch3.js?v=20261223-basket2';
+import {registerState} from './timing3.js?v=20261223-basket2';
+import {createCrowd} from './crowd3.js?v=20261223-basket2';
+import {createDelivery} from './delivery3.js?v=20261223-basket2';
+import {articulate,cratePose} from './people3.js?v=20261223-basket2';
 import {PerspectiveCamera,Vector3} from './lib/three.core.min.js';
-import {shelfProducts} from './shelf3.js?v=20261223-basket1';
-import {buildMarket} from './market3.js?v=20261223-basket1';
-import {renderer} from './render3.js?v=20261223-basket1';
-import {booths,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261223-basket1';
-import {angleDelta,createWalker,ease} from './motion3.js?v=20261223-basket1';
+import {shelfProducts} from './shelf3.js?v=20261223-basket2';
+import {buildMarket} from './market3.js?v=20261223-basket2';
+import {renderer} from './render3.js?v=20261223-basket2';
+import {booths,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261223-basket2';
+import {angleDelta,createWalker,ease} from './motion3.js?v=20261223-basket2';
 import {ico} from './kit.js?v=20261212-2';
 
 const pi=Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));

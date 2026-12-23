@@ -11,6 +11,12 @@ export function registerState(c){
   const progress=tillTime(c,index);
   return {paid,index,progress,reading:Math.abs(progress-till.scan)<.14};
 }
+// The till display and spectator caption show the same running subtotal.
+export function scannedAmount(c){
+  let sum=0;
+  for(let i=0;i<c.scanned;i++)sum+=c.items[i].price;
+  return sum;
+}
 export function activity(c){
   if(c.stage==='browse'){
     const t=c.clock-c.pause;

@@ -2,10 +2,10 @@
 // exact baked surfaces from the shelf, including their individual colour, UVs
 // and orientation. No new meshes or texture uploads when a visit starts.
 import {Vector3,Quaternion} from './lib/three.core.min.js';
-import {group,box,tube,hoop,half} from './mesh3.js?v=20261223-basket1';
-import {smooth} from './life3.js?v=20261223-basket1';
-import {checkout} from './plan3.js?v=20261223-basket1';
-import {take,till,tillTime,registerState} from './timing3.js?v=20261223-basket1';
+import {group,box,tube,hoop,half} from './mesh3.js?v=20261223-basket2';
+import {smooth} from './life3.js?v=20261223-basket2';
+import {checkout} from './plan3.js?v=20261223-basket2';
+import {take,till,tillTime,registerState} from './timing3.js?v=20261223-basket2';
 
 const gripOffset=.151;
 const V=(x=0,y=0,z=0)=>new Vector3(x,y,z);
