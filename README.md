@@ -47,7 +47,7 @@ Dùng WASD để đi, giữ Shift để chạy, kéo để xoay góc nhìn và n
 - **Cao** ưu tiên độ nét và bóng mềm khi máy hỗ trợ WebGL 2. Mức này cần nhiều bộ nhớ đồ họa hơn.
 - **Mượt** giảm số điểm ảnh và tắt bóng đổ theo hướng nắng, vẫn giữ bóng tiếp xúc dưới chân.
 
-Bản WebGL 2 dùng [ba GLB MakeHuman có khung xương và vật liệu PBR](public/ui/models/README.md) cho 5 khách nữ, 4 khách nam và 1 thu ngân. Mỗi khách có giỏ và lượt thanh toán riêng. Tổng dung lượng của ba tệp khoảng 9,44 MiB. Khi chưa có GLB tương thích hoặc máy đang dùng CPU, nhân vật dùng khớp và chuyển động tính tại chỗ trong `public/ui/people3.js` và `public/ui/life3.js`. Hình học khuôn mặt và bàn tay có nguồn gốc MakeHuman, xem [ghi công và giấy phép](public/ui/lib/HUMAN-CREDITS.txt). Chạy `node --test test/*.test.mjs` để kiểm tra và `node local/build-pages.mjs` để tạo lại thư mục `docs/`.
+Bản WebGL 2 dùng [10 GLB MakeHuman có khung xương và vật liệu PBR](public/ui/models/README.md). Mỗi người trong 9 khách có khuôn mặt, tóc và trang phục riêng. Thu ngân dùng một mẫu riêng có đồng phục xanh. Dung lượng của cả nhóm là 16,49 MiB. Mỗi khách giữ giỏ và lượt thanh toán độc lập, đi theo hai làn ở lối hẹp và giảm tốc trước khi giao nhau. Khi chưa có GLB tương thích hoặc máy đang dùng CPU, nhân vật dùng khớp và chuyển động tính tại chỗ trong `public/ui/people3.js` và `public/ui/life3.js`. Hình học khuôn mặt và bàn tay có nguồn gốc MakeHuman, xem [ghi công và giấy phép](public/ui/lib/HUMAN-CREDITS.txt). Chạy `node --test test/*.test.mjs` để kiểm tra và `node local/build-pages.mjs` để tạo lại thư mục `docs/`.
 
 ### Quản trị và nhân viên
 

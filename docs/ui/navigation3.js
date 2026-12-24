@@ -1,79 +1,133 @@
-import {checkout,slide} from './plan3.js?v=20261223-cast1';
-import {strideMetres} from './motion3.js?v=20261223-cast1';
+import {checkout,slide,open} from './plan3.js?v=20261223-cast1';
+import {angleDelta,ease,strideMetres} from './motion3.js?v=20261223-cast1';
 
-export const queuePitch=1.34, clearance=1.04;
+export const queuePitch=1.34, clearance=1.04, playerSpace=.82;
 export const queuePoint=i=>checkout.spot(.008,1.434+queuePitch*i);
 const queued=c=>c.stage==='queue'||c.stage==='pay';
+const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
 
-// A guide can turn a corner before its owner gets there. Slow it down
-// instead of letting a waiting shopper cut diagonally across another lane.
-export function steer(c,dt,player,customers){
-  const p=c.walker.p,ox=c.x,oz=c.z;
-  if(!c.goal)return;
-  // When several pedestrians meet in the narrow middle aisle, replan from
-  // the actual feet, with occupied places as temporary discs. Retain the
-  // original destination, reservation and FIFO position.
-  if(c.blocked>.55){
-    const avoid=[];
-    for(const other of customers){
-      if(other===c||!other.visible)continue;
-      const r=Math.min(clearance+.04,Math.hypot(other.x-ox,other.z-oz)-.001);
-      if(Math.hypot(other.x-c.goal.x,other.z-c.goal.z)>r)avoid.push({x:other.x,z:other.z,r});
-    }
-    Object.assign(p,{x:ox,z:oz,face:c.face});
-    if(!c.walker.go(c.goal,avoid))c.walker.go(c.goal);
-    c.blocked=0;
+// The pinch point between the two produce racks has room for a queue
+// and one narrow lane on each side. Join the correct side before entering.
+export function route(c){
+  const {goal,walker}=c,via=[];
+  c.corridor=0;
+  // Keep shelf-to-shelf traffic on the perimeter if the customer
+  // would otherwise cross both the checkout queue and the exit lane.
+  if(c.stage==='shop'&&((c.z>2.48&&goal.z<0&&goal.x>2)||(c.z<0&&goal.z>2.48&&c.x< -2))){
+    const side=c.z>2.48?1:-1;
+    via.push({x:side*8.03,z:2.4});
+  }else if(c.z>2.48&&goal.z<2.16){
+    c.corridor=-1;
+    via.push({x:-1.103,z:2.78},{x:-1.103,z:Math.max(goal.z,-.84)});
+  }else if(c.z<.42&&goal.z>2.6){
+    c.corridor=c.lane||1;
+    const x=c.corridor*1.103;
+    via.push({x,z:Math.max(-.79,c.z)},{x,z:2.78});
   }
-  let dx=p.x-ox,dz=p.z-oz,pace=1;
-  const speed=Math.hypot(dx,dz);
+  return walker.go(goal,[],via)||walker.go(goal);
+}
+
+function replan(c,player,customers){
+  const avoid=[];
+  for(const other of [...customers,player]){
+    if(!other||other===c||other.visible===false)continue;
+    const r=Math.min(clearance+.035,Math.hypot(other.x-c.x,other.z-c.z)-.001);
+    if(r>0&&Math.hypot(other.x-c.goal.x,other.z-c.goal.z)>r)
+      avoid.push({x:other.x,z:other.z,r});
+  }
+  Object.assign(c.walker.p,{x:c.x,z:c.z,face:c.face});
+  if(!c.walker.go(c.goal,avoid))route(c);
+  else c.corridor=0;
+  c.blocked=0;
+}
+
+// Follow the path at a bounded acceleration. Predict a crossing before the
+// personal spaces touch. Two oncoming walkers both favour their own right.
+export function steer(c,dt,player,customers){
+  if(!c.goal)return;
+  const p=c.walker.p,ox=c.x,oz=c.z;
   const planted=c.stage==='browse'||c.stage==='pay';
+  // If the player is using this exact till spot the head of the FIFO
+  // must wait. Replanning every frame cannot free an occupied destination.
+  const occupied=player&&player.visible!==false&&Math.hypot(player.x-c.goal.x,player.z-c.goal.z)<playerSpace;
+  if(c.blocked>.65&&!planted&&!occupied)replan(c,player,customers);
+  const dx=p.x-ox,dz=p.z-oz,lag=Math.hypot(dx,dz);
+  const distance=Math.hypot(c.goal.x-ox,c.goal.z-oz);
+  const gain=Math.min(8.6,1.76/(lag||1));
+  let vx=dx*gain,vz=dz*gain,pace=1;
   const near=[];
+  const lane=c.corridor&&oz>-.64&&oz<2.62&&Math.abs(p.x-1.103*c.corridor)<.13;
   for(const other of [...customers,player]){
     if(!other||other===c||other.visible===false)continue;
     const x=ox-other.x,z=oz-other.z,d=Math.hypot(x,z)||.0001;
-    if(d>1.64)continue;
+    if(d>2.85)continue;
     const line=queued(c)&&queued(other);
-    const gap=line?1.23:clearance;
-    const approach=-(x*dx+z*dz)/(d*speed||1);
-    const yieldTo=line?c.index>other.index:other===player||queued(other)||other.stage==='browse'||c.id>other.id;
-    if(other!==player)near.push({other,gap});
-    if(planted)continue;
-    if(approach>.46&&d<gap+.25&&yieldTo&&c.delay<.74)pace=.26;
-    if(d<gap){
-      const push=(gap-d)*1.38/d;
-      dx+=x*push;dz+=z*push;
-    }
-    if(c.stage!=='depart'&&approach>.48&&d<gap+.37&&speed>.016&&!(line&&Math.abs(x)<.25&&c.index>other.index)){
-      // Always pass to the same relative side, even on a head-on approach.
-      const slideBy=(gap+.37-d)*(line&&yieldTo ? .42 : 1.35);
-      dx+=slideBy*z/d;dz-=slideBy*x/d;
-    }
+    const gap=other===player?playerSpace:line&&Math.abs(x)<.45?1.23:clearance;
+    if(d<gap+.18)near.push({other,gap,d});
+    if(planted||distance<.04||lag<.006)continue;
+    const u=vx-(other.vx||0),v=vz-(other.vz||0);
+    const closing=-(x*u+z*v)/d;
+    if(closing<=0||vx*x+vz*z>=0)continue;
+    const ahead=clamp(d*closing/(u*u+v*v||1),0,.74);
+    const miss=Math.hypot(x+u*ahead,z+v*ahead);
+    const risk=clamp((gap+.25-miss)/.61,0,1)*clamp((2.85-d)/1.1,0,1);
+    if(!risk)continue;
+    const follows=line&&c.index>other.index&&Math.abs(x)<.48&&z>0;
+    const yields=line?c.index>other.index:other===player||queued(other)||other.stage==='browse'||c.id>other.id;
+    if(follows||yields&&c.delay<.91)pace=Math.min(pace,1-risk*(follows?.96:.58));
+    if(follows||lane||c.stage==='depart')continue;
+    // Prefer the side we're already passing on, unless the shelf blocks it.
+    const across=(x*v-z*u)/(Math.hypot(u,v)||1);
+    let sign=across>.18?-1:1;
+    if(!open(ox+sign*.44*z/d,oz-sign*.44*x/d))sign=-sign;
+    const lateral=sign*risk*Math.min(1.28,lag*7.1);
+    vx+=lateral*z/d;vz-=lateral*x/d;
   }
-  if(c.stage==='exit'&&c.z<2.7&&c.x*c.lane>.45&&customers.some(o=>queued(o)&&o.z>oz-1.2)){
-    // Just over one metre between the queue and the angled produce racks.
-    dx=c.lane*1.124-ox;
+  if(lane)vx=clamp((c.corridor*1.103-ox)*7,-1.1,1.1);
+  c.delay=pace<.9?c.delay+dt:Math.max(0,c.delay-dt);
+  c.pace+=(Math.min(pace,clamp(1-(lag-.31)*2,.12,1))-c.pace)*ease(10,dt);
+  if(c.stage==='outside'){
+    // The whole edge of the pavement is an exit. Commit to one side
+    // before reaching a bystander and continue past them even if the
+    // guide stops on its original destination.
+    if(occupied&&distance<2.04){
+      c.passSide ||= ox<player.x?-1:1;
+      vx=clamp((player.x+c.passSide*1.13-ox)*3.6,-1.22,1.22);
+      vz=1.12;
+    }else if(!c.walker.walkingTo)vz=Math.max(vz,1);
   }
-  c.delay=pace<1?c.delay+dt:Math.max(0,c.delay-dt*.3);
-  c.pace=speed>.57&&c.walker.walkingTo ? .12 : pace;
-  if(c.stage==='outside'&&!c.walker.walkingTo){
-    if(dz<.075&&player&&Math.hypot(ox-player.x,oz-player.z)<.91)dx+=ox<player.x?-.44:.44;
-    dz=Math.max(dz,.107);
+  // Soft braking at a stationary waypoint. Live shelf reach uses the
+  // original contact curve so timing and wrist alignment stay exact.
+  const limit=c.stage==='outside'?1.84:Math.min(1.84,Math.sqrt(2*6.4*lag));
+  const norm=Math.min(1,limit/(Math.hypot(vx,vz)||1));
+  vx*=norm;vz*=norm;
+  const ax=vx-c.vx,az=vz-c.vz;
+  const blend=Math.min(1,dt*8.4/(Math.hypot(ax,az)||1));
+  slide(c,(c.vx+ax*blend)*dt,(c.vz+az*blend)*dt);
+  // Project out only the inward component. Never move another customer's
+  // feet while they are holding merchandise, paying or waiting their turn.
+  for(const {other,gap,d} of near){
+    const x=c.x-other.x,z=c.z-other.z,length=Math.hypot(x,z),r=Math.min(gap,d);
+    if(length<r&&length>0)slide(c,x*(r/length-1),z*(r/length-1));
   }
-  const k=Math.min(1,dt*13,dt*1.96/(Math.hypot(dx,dz)||1));
-  slide(c,dx*k,dz*k);
-  // Enforce a hard disc after wall sliding, even when the path guide has
-  // stopped. Never displace another actor who is scanning or handling stock.
-  for(const {other,gap} of near){
-    const x=c.x-other.x,z=c.z-other.z,d=Math.hypot(x,z);
-    const r=Math.min(gap,Math.hypot(ox-other.x,oz-other.z));
-    if(d<r&&d>0)slide(c,x*(r/d-1),z*(r/d-1));
-  }
-  if(near.some(({other})=>Math.hypot(c.x-other.x,c.z-other.z)<clearance-1e-7)){
+  if(near.some(({other,gap,d})=>Math.hypot(c.x-other.x,c.z-other.z)<Math.min(gap,clearance,d)-1e-7)){
     c.x=ox;c.z=oz;
   }
-  const travel=Math.hypot(c.x-ox,c.z-oz);
-  const waiting=!planted&&Math.hypot(c.x-c.goal.x,c.z-c.goal.z)>.06;
-  c.blocked=waiting&&(travel<dt*.19||speed>.64)?c.blocked+dt:0;
-  c.anim+=(Math.min(1,travel/(dt*1.42))-c.anim)*(1-Math.exp(-19*dt));
-  c.phase=(c.phase+travel*2*Math.PI/(Math.max(.25,c.anim)*strideMetres(c.anim,0)))%(2*Math.PI);
+  c.vx=(c.x-ox)/dt;c.vz=(c.z-oz)/dt;
+  const speed=Math.hypot(c.vx,c.vz);
+  const waiting=!planted&&distance>.06;
+  c.blocked=waiting&&(speed<.17||lag>.63)?c.blocked+dt:0;
+  // Body yaw follows the actual trajectory on a detour. At a shelf or
+  // queue point the guide controls the final orientation before contact.
+  const moving=waiting&&speed>.17&&c.walker.walkingTo;
+  const tangent=moving?clamp(angleDelta(p.face,Math.atan2(c.vx,c.vz)),-.86,.86):0;
+  const ready=distance<.39&&c.stage==='queue';
+  const heading=ready?Math.PI:p.face+.72*tangent;
+  const turn=angleDelta(c.face,heading);
+  const rotation=clamp(turn*ease(13,dt),-4.8*dt,4.8*dt);
+  c.face+=rotation;
+  c.turn+=(clamp(turn,-.72,.72)-c.turn)*ease(10,dt);
+  c.anim+=(Math.min(1,speed/1.42)-c.anim)*ease(12,dt);
+  const stride=Math.max(.24,c.anim)*strideMetres(c.anim,0);
+  c.phase=(c.phase+2*Math.PI*speed*dt/stride)%(2*Math.PI);
 }

@@ -149,7 +149,32 @@ export function floorTarget(target,staff=false){
   }
   return null;
 }
-// Uniform grid search, then remove waypoints in a straight line of sight.
+// A* expands cells towards the destination. Retain continuous wall and
+// disc tests, including when shortcutting the grid path.
+const neighbours=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]];
+function enqueue(heap,item){
+  let i=heap.length;
+  while(i){
+    const parent=(i-1)>>1;
+    if(heap[parent].rank<=item.rank)break;
+    heap[i]=heap[parent];i=parent;
+  }
+  heap[i]=item;
+}
+function dequeue(heap){
+  const best=heap[0],last=heap.pop();
+  if(heap.length){
+    let i=0;
+    while(2*i+1<heap.length){
+      let j=2*i+1;
+      if(j+1<heap.length&&heap[j+1].rank<heap[j].rank)j++;
+      if(last.rank<=heap[j].rank)break;
+      heap[i]=heap[j];i=j;
+    }
+    heap[i]=last;
+  }
+  return best;
+}
 export function pathTo(a,b,staff=false,avoid=[]){
   const clear=(p,q,pad=0)=>{
     if(avoid.length){
@@ -161,10 +186,14 @@ export function pathTo(a,b,staff=false,avoid=[]){
   if(!b)return [];
   if(!open(b.x,b.z,0,staff))return [];
   if(clear(a,b))return [b];
-  const s=.28,queue=[{x:a.x,z:a.z,i:0,j:0,prev:null}],seen=new Set([0]);
-  for(let at=0;at<queue.length;at++){
-    const p=queue[at];
-    if(Math.hypot(b.x-p.x,b.z-p.z)<.55&&clear(p,b)){
+  const s=.28,queue=[{x:a.x,z:a.z,i:0,j:0,key:0,g:0,rank:0,prev:null}],cost=new Map([[0,0]]);
+  // Local detours are retried as pedestrians move. Bound only these
+  // temporary searches so a blocked aisle can't monopolize a frame.
+  let budget=avoid.length?360:Infinity;
+  while(queue.length&&budget-- > 0){
+    const p=dequeue(queue);
+    if(p.g>cost.get(p.key))continue;
+    if(clear(p,b)){
       const path=[b];for(let m=p;m;m=m.prev)path.push(m);
       const out=[];let t=path.length-1;
       while(t>0){
@@ -176,11 +205,14 @@ export function pathTo(a,b,staff=false,avoid=[]){
       }
       return out;
     }
-    for(const [di,dj] of [[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]]){
-      const i=p.i+di,j=p.j+dj,key=i*256+j;if(seen.has(key))continue;
+    for(const [di,dj] of neighbours){
+      const i=p.i+di,j=p.j+dj,key=i*256+j;
+      const g=p.g+(di&&dj?Math.SQRT2:1)*s;
+      if((cost.get(key)??Infinity)<=g+1e-8)continue;
       const x=a.x+i*s,z=a.z+j*s;
-      if(!open(x,z,0,staff)||!clear(p,{x,z}))continue;
-      seen.add(key);queue.push({i,j,x,z,prev:p});
+      if(!clear(p,{x,z}))continue;
+      cost.set(key,g);
+      enqueue(queue,{i,j,key,x,z,prev:p,g,rank:g+Math.hypot(b.x-x,b.z-z)});
     }
   }
   return [];

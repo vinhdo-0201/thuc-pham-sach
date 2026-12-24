@@ -2,7 +2,11 @@
 import {models} from './models3.js?v=20261223-cast1';
 import {SRGBColorSpace,LinearMipmapLinearFilter} from './lib/three.core.min.js';
 
-export const roles={female:'customer-female.glb',male:'customer-male.glb',cashier:'cashier.glb'};
+// This order matches the independent shoppers in plan3.js, including revisits.
+export const shopperRoles=['female','male','mai','an','linh','minh','vy','khoa','thu'];
+export const roles=Object.freeze({
+  ...Object.fromEntries(shopperRoles.map(id=>[id,'customer-'+id+'.glb'])),cashier:'cashier.glb'
+});
 export const limit=12*1024*1024;
 export function inspectGLB(data){
   const v=new DataView(data);
@@ -49,7 +53,11 @@ function prepare(material,anisotropy){
     material.metalness=0;
   }else if(/hair|lash|brow/.test(id)){
     material.metalness=0;material.roughness=Math.max(.57,material.roughness);
-    if(material.transparent||material.alphaTest){
+    if(/brow|lash/.test(id)){
+      // Retain the soft outer ends of fine hairs on non-MSAA canvases.
+      material.transparent=true;material.depthWrite=false;material.opacity=.85;
+      material.alphaTest=.055;material.forceSinglePass=true;
+    }else if(material.transparent||material.alphaTest){
       material.alphaTest=Math.max(.28,material.alphaTest);
       material.transparent=false;material.depthWrite=true;material.alphaToCoverage=true;
     }

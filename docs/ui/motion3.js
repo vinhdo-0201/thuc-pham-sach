@@ -58,9 +58,13 @@ export function createWalker(pace=3.15){
       Object.assign(p,p.z<backZ+.6?{x:0,z:backZ+.72}:checkout.front,{face:Math.PI});
     }
   }
-  function go(end,avoid=[]){
-    const raw=pathTo(p,end,staff,avoid);
-    if(!raw.length)return false;
+  function go(end,avoid=[],via=[]){
+    const raw=[];
+    for(const point of [...via,end]){
+      const leg=pathTo(raw.at(-1)||p,point,staff,avoid);
+      if(!leg.length)return false;
+      raw.push(...leg);
+    }
     route=avoid.length?raw:roundRoute(p,raw,staff);
     remaining=route.reduce((s,q,i)=>s+distance(i?route[i-1]:p,q),0);
     cruise=Math.min(p.speed,2.7);

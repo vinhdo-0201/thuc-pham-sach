@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {AssetLoader,disposeModels,inspectGLB,roles} from '../public/ui/assetLoader3.js';
+import {AssetLoader,disposeModels,inspectGLB,roles,shopperRoles} from '../public/ui/assetLoader3.js';
 import {motionState,solveArm} from '../public/ui/characterSystem3.js';
 import {floorRelief} from '../public/ui/storeEnvironment3.js';
 import {Group,Bone,Vector3,Quaternion} from '../public/ui/lib/three.core.min.js';
@@ -11,8 +11,11 @@ import {open,street,visitors} from '../public/ui/plan3.js';
 import {paymentStart,till} from '../public/ui/timing3.js';
 import {readFile} from 'node:fs/promises';
 
-test('GLB chỉ dùng ba tên cục bộ, bỏ qua vai chưa đăng ký và từ chối phụ thuộc ngoài',async()=>{
-  assert.deepEqual(Object.values(roles),['customer-female.glb','customer-male.glb','cashier.glb']);
+test('GLB chỉ dùng tên đã đăng ký trong cửa hàng, bỏ qua vai chưa đăng ký và từ chối phụ thuộc ngoài',async()=>{
+  assert.equal(shopperRoles.length,visitors.length);
+  assert.equal(new Set(Object.values(roles)).size,visitors.length+1);
+  for(const id of shopperRoles)assert.match(roles[id],/^customer-[a-z]+\.glb$/);
+  assert.equal(roles.cashier,'cashier.glb');
   const loader=new AssetLoader(1);
   assert.equal(await loader.load('../file'),null);
   loader.dispose();

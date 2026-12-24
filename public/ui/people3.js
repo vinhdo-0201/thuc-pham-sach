@@ -526,8 +526,10 @@ export function articulate(a,t,phase,amount,seed=0,run=0,lean=0,serving=false,br
   const step=Math.cos(phase+.37*run);
   const loading=Math.max(0,Math.sin(2*phase))**3;
   const floor=context?ground(a.body.position.x,a.body.position.z)/a.body.scale.x:0;
-  const hips=floor+.878+.0016*breath-amount*(.012+.067*step*step+.008*run+.008*loading);
-  const shift=(.031-.012*run)*swing*amount+.024*weight*idle;
+  const shopper=!!context?.customer;
+  const bob=shopper?.052:.067,sway=shopper?.024:.031;
+  const hips=floor+.878+.0016*breath-amount*(.012+bob*step*step+.008*run+.008*loading);
+  const shift=(sway-.012*run)*swing*amount+.024*weight*idle;
   a.pivot.position.set(shift,hips,0);
   a.pivot.rotation.y=-k*(.092+.045*run)*amount-.032*weight*idle;
   a.pivot.rotation.z=context?-.75*shift:0;

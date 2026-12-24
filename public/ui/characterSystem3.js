@@ -1,5 +1,5 @@
-import {AnimationMixer,Group,Vector3,Quaternion,Euler,LoopOnce,Box3,Frustum,Matrix4,Sphere,Color} from './lib/three.core.min.js';
-import {AssetLoader} from './assetLoader3.js';
+import {AnimationMixer,Group,Vector3,Quaternion,Euler,LoopOnce,Box3,Frustum,Matrix4,Sphere} from './lib/three.core.min.js';
+import {AssetLoader,shopperRoles} from './assetLoader3.js';
 import {models} from './models3.js';
 import {createLighting} from './lighting3.js';
 import {registerState,till,take} from './timing3.js';
@@ -20,7 +20,7 @@ export const boneMap={
   ]
 };
 const canonical=s=>s.replace(/^mixamorig[:_]?/i,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
-export function motionState(c,cashier=false){
+export function motionState(c,cashier=false,wasWalking=false){
   if(cashier)return c?.stage==='pay'&&registerState(c).paid<0?'scan_item':'idle';
   if(!c)return 'idle';
   if(c.stage==='browse'&&c.clock>=c.pause)return 'reach_pick';
@@ -29,7 +29,8 @@ export function motionState(c,cashier=false){
     return paid>=till.pickup?'carry_bag':paid>=0?'pay':'place_on_counter';
   }
   if(['depart','exit','outside'].includes(c.stage)&&c.items.length)return 'carry_bag';
-  return c.anim>.065?'walk':'hold_basket';
+  // A short shuffle while queueing should not keep restarting the walk cycle.
+  return c.anim>(wasWalking?.045:.135)?'walk':'hold_basket';
 }
 const once=new Set(['reach_pick','place_on_counter','scan_item','pay']);
 const v=()=>new Vector3(),q=()=>new Quaternion();
@@ -58,14 +59,16 @@ export function solveArm(chain,guide){
   hand.quaternion.copy(hand.parent.getWorldQuaternion(q()).invert())
     .multiply(guide.wrist.getWorldQuaternion(q())).multiply(correction);
 }
-export function makeRig(actor,root,clips,ponytail){
-  const bones=new Map(),blinks=[];
+export function makeRig(actor,root,clips){
+  const bones=new Map(),blinks=[],folds=[];
   let skin=false;
   root.traverse(o=>{
     if(o.isBone)bones.set(canonical(o.name),o);
     if(o.isSkinnedMesh){skin=true;o.frustumCulled=false}
-    for(const [name,i] of Object.entries(o.morphTargetDictionary||{}))
+    for(const [name,i] of Object.entries(o.morphTargetDictionary||{})){
       if(/^(eye)?blink(left|right|l|r)?$/.test(canonical(name)))blinks.push([o,i]);
+      if(name==='stride')folds.push([o,i]);
+    }
   });
   const bone=name=>bones.get(canonical(name));
   const arms=boneMap.arms.map(({chain,rotation})=>{
@@ -82,6 +85,23 @@ export function makeRig(actor,root,clips,ponytail){
   // Other compatible GLBs retain their own rest pose and general IK solver.
   const hips=bone('Hips'),spine=bone(boneMap.spine);
   const fitted=hips?.userData.marketRig===1;
+  // SkeletonUtils clones per mesh. Inside a single fitted actor the
+  // clothing, body and hair can share one uploaded matrix palette.
+  const palettes=new Set();
+  root.traverse(o=>{
+    if(!o.isSkinnedMesh)return;
+    const sk=o.skeleton;
+    if(fitted)for(const candidate of palettes){
+      if(sk===candidate)return;
+      if(sk.bones.length===candidate.bones.length&&sk.bones.every((b,i)=>
+        b===candidate.bones[i]&&sk.boneInverses[i].equals(candidate.boneInverses[i]))){
+        o.skeleton=candidate;
+        sk.dispose();
+        return;
+      }
+    }
+    palettes.add(sk);
+  });
   const legs=fitted?['Right','Left'].map(side=>
     ['UpLeg','Leg','Foot','Toe'].map(key=>bone(side+key))):null;
   const frame=new Group();
@@ -92,25 +112,6 @@ export function makeRig(actor,root,clips,ponytail){
     if(clip.duration>0&&clip.tracks.length&&clip.validate())actions.set(name,mixer.clipAction(clip));
   }
   if(!actions.has('idle')||(!actor.employee&&!actions.has('walk')))throw Error('Thiếu idle/walk');
-  const variants=[];
-  if(fitted&&!actor.employee)root.traverse(o=>{
-    if(!o.isMesh)return;
-    if(o.name==='Glasses')o.visible=actor.glasses;
-    // Both female characters use the same skeleton and hair bind position.
-    // Borrow the tied hairstyle when available without a fourth download.
-    if(ponytail&&actor.woman&&actor.style!=='long'&&o.name==='HairCards'){
-      o.geometry=ponytail.geometry;o.material=ponytail.material;
-    }
-    const slot=o.material.name;
-    if(!['Fabric_shirt','Fabric_denim','Hair','Skin'].includes(slot))return;
-    // Clone only the tint. All actors continue to share geometry and PBR maps.
-    const material=o.material.clone();
-    if(slot==='Fabric_shirt')material.color.set(actor.shirt);
-    if(slot==='Fabric_denim')material.color.set(actor.pants).lerp(new Color(0xffffff),.42);
-    if(slot==='Hair')material.color.set(actor.locks).multiplyScalar(8).addScalar(.36);
-    if(slot==='Skin')material.color.multiply(new Color(actor.tone));
-    variants.push(material);o.material=material;
-  });
   // Restore the last animated pose before the next mixer sample so additive
   // eye, head, garment and IK corrections can never accumulate on idle bones.
   const corrected=[head,hem,...eyes,...arms.flatMap(a=>[a.upper,a.lower,a.hand])].filter(Boolean);
@@ -125,7 +126,8 @@ export function makeRig(actor,root,clips,ponytail){
     if(!fitted)frame.position.y+=ground(frame.position.x,frame.position.z);
     frame.quaternion.copy(actor.body.quaternion);frame.scale.copy(actor.body.scale);
     corrected.forEach((o,i)=>o.quaternion.copy(saved[i]));
-    const state=motionState(c,actor.employee),moving=c?.anim>.065&&!actor.employee;
+    const state=motionState(c,actor.employee,active===actions.get('walk'));
+    const moving=state==='walk'||state==='carry_bag'&&c.anim>.065;
     const action=actions.get(state)||actions.get(moving?'walk':'idle');
     const pay=c?.stage==='pay'?registerState(c):null;
     const key=pay?c.id+'-'+c.visit+'-'+pay.index:c?.visit;
@@ -167,12 +169,28 @@ export function makeRig(actor,root,clips,ponytail){
     }else{
       head.rotateY(actor.head.rotation.y*.64);head.rotateX(actor.head.rotation.x*.6);
     }
+    if(folds.length){
+      const [right,left]=actor.legs;
+      const spread=Math.abs(Math.sin(left.hip.rotation.x)-Math.sin(right.hip.rotation.x));
+      for(const [o,i] of folds)o.morphTargetInfluences[i]=Math.min(1,spread*1.3);
+    }
     if(hem)hem.rotateZ(.045*(c?.anim||0)*Math.sin((c?.phase||0)-.6));
     eyes.forEach((eye,i)=>{if(eye)eye.quaternion.multiply(actor.eyes[i].quaternion)});
     for(const [o,i] of blinks)o.morphTargetInfluences[i]=actor.eyes[0].lid.rotation.x/.526;
     for(const [i,chain] of arms.entries()){
-      if(actor.employee?!pay:i===1&&state!=='reach_pick'&&!pay)continue;
       const guide=actor.arms[i];
+      if(actor.employee&&!pay)continue;
+      if(!actor.employee&&i===1&&state!=='reach_pick'&&!pay){
+        // The baked walk uses full strides. Blend the free arm into its
+        // live resting pose as we brake, leaving constrained wrists exact.
+        if(fitted){
+          const u=Math.min(1,(c?.anim||0)/.84),rest=1-u*u*(3-2*u);
+          chain.upper.quaternion.slerp(guide.arm.quaternion,rest);
+          chain.lower.quaternion.slerp(guide.elbow.quaternion,rest);
+          chain.hand.quaternion.slerp(guide.wrist.quaternion,rest);
+        }
+        continue;
+      }
       if(fitted){
         // The live IK has already solved the exact SKU and bag grip in
         // shopping3.js. Transfer it in the identical local joint space.
@@ -182,8 +200,9 @@ export function makeRig(actor,root,clips,ponytail){
       }else solveArm(chain,guide);
     }
   },dispose(){
-    actor.body.rigged=false;variants.forEach(m=>m.dispose());mixer.stopAllAction();mixer.uncacheRoot(root);
-    root.traverse(o=>o.skeleton?.dispose());frame.removeFromParent();
+    actor.body.rigged=false;mixer.stopAllAction();mixer.uncacheRoot(root);
+    for(const skeleton of palettes)skeleton.dispose();
+    frame.removeFromParent();
   }};
 }
 
@@ -193,25 +212,32 @@ export function characterSystem(canvas,gl,actors,maxAniso){
   const frustum=new Frustum(),projection=new Matrix4(),bounds=new Sphere();
   let stopped=false,init,lights,failed=false;
   async function load(){
-    const roster=await Promise.all(actors.map(async actor=>{
-      const role=actor.employee?'cashier':actor.woman?'female':'male';
-      return [actor,await assets.load(role)];
-    }));
-    if(stopped||!roster.some(([,asset])=>asset))return;
     const [{clone},factory]=await Promise.all([import('./lib/SkeletonUtils.js'),createLighting(canvas,gl)]);
     if(stopped)return;
-    const clerk=roster.find(([actor])=>actor.employee)?.[1]?.scene;
-    const ponytail=clerk?.getObjectByName('Hips')?.userData.marketRig===1?
-      clerk.getObjectByName('HairCards'):null;
-    for(const [actor,asset] of roster)if(asset){
-      const root=clone(asset.scene);
-      try{rigs.push(makeRig(actor,root,asset.animations,ponytail))}
-      catch(e){
-        root.traverse(o=>o.skeleton?.dispose());
-        console.warn('Giữ nhân vật dự phòng:',e.message);
+    const roster=actors.map((actor,i)=>({actor,role:actor.employee?'cashier':shopperRoles[i]}));
+    // Start with the foreground shoppers and clerk. A slow or missing role
+    // keeps its own articulated fallback, without delaying the rest.
+    roster.sort((a,b)=>Number(b.actor.employee)-Number(a.actor.employee));
+    async function worker(){
+      while(!stopped&&roster.length){
+        const {actor,role}=roster.shift();
+        const asset=await assets.load(role);
+        if(stopped)return;
+        if(!asset)continue;
+        let root;
+        try{
+          root=clone(asset.scene);
+          const rig=makeRig(actor,root,asset.animations);
+          rigs.push(rig);
+          lights?.scene.add(rig.frame);
+          init=factory;
+        }catch(e){
+          root?.traverse(o=>o.skeleton?.dispose());
+          console.warn('Giữ nhân vật dự phòng:',role,e.message);
+        }
       }
     }
-    if(rigs.length)init=factory;
+    await Promise.all([worker(),worker(),worker()]);
   }
   load().catch(e=>{if(!stopped)console.warn('Không thể bật GLB:',e.message)});
   function dispose(){

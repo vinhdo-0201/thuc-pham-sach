@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {models} from '../public/ui/models3.js';
-import {roles,inspectGLB,disposeModels} from '../public/ui/assetLoader3.js';
+import {roles,shopperRoles,inspectGLB,disposeModels} from '../public/ui/assetLoader3.js';
 import {GLTFLoader} from '../public/ui/lib/GLTFLoader.js';
 import {Vector3} from '../public/ui/lib/three.core.min.js';
 import {clone} from '../public/ui/lib/SkeletonUtils.js';
@@ -11,10 +11,12 @@ import {makeRig,sockets} from '../public/ui/characterSystem3.js';
 import {person} from '../public/ui/people3.js';
 import {createCrowd} from '../public/ui/crowd3.js';
 import {createPractice} from '../public/ui/store3.js';
+import {queuePoint,clearance,playerSpace} from '../public/ui/navigation3.js';
+import {angleDelta} from '../public/ui/motion3.js';
 import {visitors,open,street} from '../public/ui/plan3.js';
 import {till,take,paymentStart} from '../public/ui/timing3.js';
 
-test('Ba GLB phát hành có khớp riêng, khớp tay đúng tọa độ và thời lượng giao dịch',async t=>{
+test('Chín khách và thu ngân có khớp riêng, khớp tay đúng tọa độ và thời lượng giao dịch',async t=>{
   // Node has no image decoder. Only replace that browser primitive. Use the
   // deployed GLTFLoader, actual buffers, skeleton, mixer and socket math.
   globalThis.self=globalThis;
@@ -23,8 +25,14 @@ test('Ba GLB phát hành có khớp riêng, khớp tay đúng tọa độ và th
     return {width:1,height:1,close(){}};
   };
   t.after(()=>{delete globalThis.self;delete globalThis.createImageBitmap});
+  const fingerprints={faces:new Set(),hair:new Set(),clothes:new Set()};
+  const hairstyles=new Set(),outfits=new Set();
+  let total=0;
   for(const [role,file] of Object.entries(roles)){
     const bytes=await readFile(new URL('../public/ui/models/'+file,import.meta.url));
+    total+=bytes.length;
+    const published=await readFile(new URL('../docs/ui/models/'+file,import.meta.url));
+    assert.ok(bytes.equals(published),file);
     const hash=createHash('sha256').update(bytes).digest('hex').slice(0,16);
     assert.equal(hash,models[role]);
     const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length);
@@ -32,7 +40,33 @@ test('Ba GLB phát hành có khớp riêng, khớp tay đúng tọa độ và th
     assert.ok(json.images.length&&json.images.every(i=>i.bufferView!=null&&!i.uri));
     assert.ok(json.meshes.every(m=>m.primitives.every(p=>p.attributes.WEIGHTS_0!=null&&p.attributes.JOINTS_0!=null)));
     const gltf=await new GLTFLoader().parseAsync(buffer,'');
-    const employee=role==='cashier',woman=role!=='male';
+    const employee=role==='cashier',woman=employee||shopperRoles.indexOf(role)%2===0;
+    const profile=json.asset.extras;
+    assert.equal(profile.profile,role);
+    assert.equal(profile.role,employee?'cashier':woman?'female':'male');
+    if(!employee){
+      hairstyles.add(profile.hair);outfits.add(profile.outfit);
+      // Hash the actual positions, excluding everything below the jaw
+      // for the face check. A recolour or accessory alone must fail.
+      for(const [key,part] of [['faces','Body'],['hair','HairCards'],['clothes','Outfit']]){
+        const mesh=gltf.scene.getObjectByName(part);
+        assert.ok(mesh.isSkinnedMesh);
+        const attr=mesh.geometry.attributes.position;
+        const xyz=[];
+        for(let i=0;i<attr.count;i++){
+          const x=attr.getX(i),y=attr.getY(i),z=attr.getZ(i);
+          if(part==='Body'&&(y<1.47||y>1.62||z<.07||Math.abs(x)>.069))continue;
+          xyz.push(x,y,z);
+        }
+        assert.ok(xyz.length>300,role+' '+key);
+        fingerprints[key].add(createHash('sha256').update(new Float32Array(xyz)).digest('hex'));
+        if(part==='Body'){
+          assert.ok(mesh.material.map&&mesh.material.roughnessMap&&mesh.material.normalMap);
+          assert.ok(mesh.material.specularIntensity<.5);
+          assert.ok(mesh.morphTargetDictionary.blink!==undefined);
+        }
+      }
+    }
     const durations=Object.fromEntries(gltf.animations.map(a=>[a.name,a.duration]));
     assert.ok(durations.idle>0);
     if(!employee)assert.ok(durations.walk>0&&durations.hold_basket>0&&durations.carry_bag>0);
@@ -42,6 +76,19 @@ test('Ba GLB phát hành có khớp riêng, khớp tay đúng tọa độ và th
     const copy=clone(gltf.scene),hand=copy.getObjectByName('RightHand');
     assert.notEqual(hand,gltf.scene.getObjectByName('RightHand'));
     const rig=makeRig(a,copy,gltf.animations);
+    const palette=new Set();
+    copy.traverse(o=>{if(o.isSkinnedMesh)palette.add(o.skeleton)});
+    assert.equal(palette.size,1);
+    if(role==='mai'){
+      const skirt=copy.getObjectByName('Outfit');
+      const sample=angle=>{
+        a.legs[0].hip.rotation.x=angle;
+        rig.update(.1,{stage:'shop',phase:.4,anim:.9,items:[]});
+        return skirt.morphTargetInfluences[skirt.morphTargetDictionary.stride];
+      };
+      assert.ok(sample(.9)>.8);
+      assert.equal(sample(0),0);
+    }
     const c={id:3,visit:0,stage:'pay',clock:0,anim:0,phase:1.1,items:[{}]};
     for(const [i,time] of [till.start+till.scan,paymentStart(1)+till.tap,paymentStart(1)+till.pickup].entries()){
       c.clock=time;
@@ -57,6 +104,8 @@ test('Ba GLB phát hành có khớp riêng, khớp tay đúng tọa độ và th
     rig.dispose();assert.equal(a.body.rigged,false);
     disposeModels(gltf.scenes);
   }
+  for(const k of [...Object.values(fingerprints),hairstyles,outfits])assert.equal(k.size,9);
+  assert.ok(total<18*1024*1024,'Tổng dung lượng của cả 10 GLB');
 });
 
 test('Chín khách có điểm xuất phát riêng và đi vòng nếu người chơi đứng sát lối ra',()=>{
@@ -75,6 +124,46 @@ test('Chín khách có điểm xuất phát riêng và đi vòng nếu người 
   assert.ok(crowd.customers.every(c=>c.visit>0));
   crowd.dispose();
   assert.ok(s.products.every(p=>p.picked===0));
+});
+
+test('Không quay ngoắt, đảo vận tốc giữa hai bước hay chồng khách khi đi qua lối hẹp',()=>{
+  const crowd=createCrowd(createPractice()),dt=1/30;
+  const previous=new Map();
+  for(let i=0;i<300/dt;i++){
+    crowd.step(dt,street);
+    for(const c of crowd.customers){
+      if(!c.visible){previous.delete(c);continue}
+      const before=previous.get(c);
+      const sample={x:c.x,z:c.z,face:c.face,dx:0,dz:0};
+      if(before){
+        sample.dx=(c.x-before.x)/dt;sample.dz=(c.z-before.z)/dt;
+        assert.ok(Math.abs(angleDelta(before.face,c.face))<=4.8*dt+1e-7);
+        if(Math.hypot(before.dx,before.dz)>.25&&Math.hypot(sample.dx,sample.dz)>.25)
+          assert.ok(sample.dx*before.dx+sample.dz*before.dz>=0,'Đổi hướng quá 90° trong một bước');
+      }
+      previous.set(c,sample);
+      for(const other of crowd.customers)if(other.visible&&other.id<c.id)
+        assert.ok(Math.hypot(c.x-other.x,c.z-other.z)>=clearance-1e-6);
+    }
+  }
+  assert.ok(crowd.customers.every(c=>c.visit>=2));
+  crowd.dispose();
+});
+
+test('Người chơi chiếm chỗ thanh toán thì khách chờ, sau đó tiếp tục theo đúng thứ tự',()=>{
+  const store=createPractice(),crowd=createCrowd(store),spot=queuePoint(0);
+  for(let i=0;i<30*40;i++){
+    crowd.step(1/30,spot);
+    for(const c of crowd.customers)if(c.visible)
+      assert.ok(Math.hypot(c.x-spot.x,c.z-spot.z)>=playerSpace-1e-6);
+  }
+  const first=crowd.queue[0];
+  assert.ok(first&&first.items.length>0);
+  assert.equal(store.sales,0);
+  for(let i=0;i<30*40&&!store.sales;i++)crowd.step(1/30,street);
+  assert.equal(store.sales,1);
+  assert.equal(first.stage,'depart');
+  crowd.dispose();
 });
 
 test('Đóng nhân vật chỉ thu hồi phần bộ nhớ của chúng trong WebGL dùng chung',async()=>{

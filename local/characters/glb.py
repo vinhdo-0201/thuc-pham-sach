@@ -4,6 +4,7 @@ import json
 import struct
 import numpy as np
 from rig import SIDES
+from PIL import Image
 
 
 def tangent_frame(positions, normals, uv, triangles):
@@ -30,11 +31,14 @@ def tangent_frame(positions, normals, uv, triangles):
 class Model:
     def __init__(self, rig):
         self.bin = bytearray()
+        self.track_data = {}
         self.rig = rig
         self.doc = {k: [] for k in ('bufferViews', 'accessors', 'nodes', 'meshes',
                                      'images', 'textures', 'materials', 'animations')}
         self.doc.update(asset={'version': '2.0', 'generator': 'MarketRig / MakeHuman hm08',
                                'copyright': 'MakeHuman Community CC0 1.0. See public/ui/models/README.md'},
+                        extensionsUsed=['KHR_mesh_quantization', 'KHR_materials_specular'],
+                        extensionsRequired=['KHR_mesh_quantization'],
                         scene=0, scenes=[{'nodes': [0]}])
         inverse = []
         for name, pos in rig.positions.items():
@@ -67,19 +71,35 @@ class Model:
     def access(self, data, kind, dtype='<f4', bounds=False, normalized=False):
         a = np.asarray(data, dtype=dtype)
         assert np.isfinite(a).all()
-        info = dict(bufferView=self.view(a.tobytes()), count=len(a), type=kind,
-                    componentType={'<f4': 5126, 'u1': 5121, '<u2': 5123}[dtype])
+        # glTF attributes must begin on four-byte boundaries, including VEC3 normals.
+        padded = dtype == '<i2' and kind == 'VEC3'
+        stream = np.pad(a, ((0, 0), (0, 1))) if padded else a
+        info = dict(bufferView=self.view(stream.tobytes()), count=len(a), type=kind,
+                    componentType={'<f4': 5126, 'u1': 5121, '<i2': 5122, '<u2': 5123}[dtype])
+        if padded:
+            self.doc['bufferViews'][info['bufferView']]['byteStride'] = 8
         if bounds:
             info.update(min=np.atleast_1d(a.min(axis=0)).tolist(), max=np.atleast_1d(a.max(axis=0)).tolist())
         if normalized:
             info['normalized'] = True
         return self.add('accessors', info)
 
-    def tex(self, img, alpha=False, quality=88):
+    def morph(self, offsets):
+        # Eyelids, lashes and cloth corrections leave most deltas implicit.
+        data = np.asarray(offsets, '<f4')
+        idx = np.flatnonzero(data.any(axis=1)).astype('<u2')
+        if not len(idx) or len(idx)*1.2 >= len(data):
+            return self.access(data, 'VEC3', bounds=True)
+        sparse = dict(count=len(idx), indices=dict(bufferView=self.view(idx.tobytes()), componentType=5123),
+                      values=dict(bufferView=self.view(data[idx].tobytes())))
+        return self.add('accessors', dict(componentType=5126, count=len(data), type='VEC3',
+                    min=data.min(axis=0).tolist(), max=data.max(axis=0).tolist(), sparse=sparse))
+
+    def tex(self, img, alpha=False, quality=85):
         data = io.BytesIO()
         img.info.clear()
         if alpha:
-            img.save(data, 'PNG', optimize=True)
+            img.quantize(colors=256, method=Image.Quantize.FASTOCTREE).save(data, 'PNG', optimize=True)
         else:
             img.convert('RGB').save(data, 'JPEG', quality=quality, optimize=True, subsampling=0)
         source = self.add('images', dict(mimeType='image/png' if alpha else 'image/jpeg',
@@ -100,7 +120,7 @@ class Model:
             m['occlusionTexture'] = dict(**pbr['metallicRoughnessTexture'], strength=.73)
         return self.add('materials', m)
 
-    def mesh(self, name, points, uv, faces, weights, material, blink=None, colors=None):
+    def mesh(self, name, points, uv, faces, weights, material, blink=None, colors=None, stride=None):
         # Smooth across UV islands before duplicating their seam vertices.
         ids = faces[:, :, 0]
         a, b, c = points[ids].transpose(1, 0, 2)
@@ -122,21 +142,25 @@ class Model:
         packed[:, 0] += 255-packed.sum(axis=1)
         joints[packed == 0] = 0
         attrs = dict(POSITION=self.access(points[vertex], 'VEC3', bounds=True),
-                     NORMAL=self.access(n[vertex], 'VEC3'),
+                     NORMAL=self.access(np.rint(32767*n[vertex]), 'VEC3', '<i2', normalized=True),
                      JOINTS_0=self.access(joints, 'VEC4', 'u1'),
                      WEIGHTS_0=self.access(packed, 'VEC4', 'u1', normalized=True))
         if uv is not None:
-            attrs['TEXCOORD_0'] = self.access(uv[tex], 'VEC2')
+            coords = uv[tex]
+            attrs['TEXCOORD_0'] = (self.access(np.rint(65535*coords), 'VEC2', '<u2', normalized=True)
+                                  if coords.min() >= 0 and coords.max() <= 1 else self.access(coords, 'VEC2'))
         if 'normalTexture' in self.doc['materials'][material]:
             tangent = tangent_frame(points[vertex], n[vertex], uv[tex], indices.reshape(-1, 3))
-            attrs['TANGENT'] = self.access(tangent, 'VEC4')
+            attrs['TANGENT'] = self.access(np.rint(32767*tangent), 'VEC4', '<i2', normalized=True)
         if colors is not None:
-            attrs['COLOR_0'] = self.access(colors[vertex], 'VEC3')
+            rgba = np.column_stack((colors[vertex], np.ones(len(vertex))))
+            attrs['COLOR_0'] = self.access(np.rint(255*rgba.clip(0, 1)), 'VEC4', 'u1', normalized=True)
         prim = dict(attributes=attrs, indices=self.access(indices.flatten(), 'SCALAR', '<u2'), material=material)
         mesh = dict(name=name, primitives=[prim])
-        if blink is not None:
-            prim['targets'] = [dict(POSITION=self.access(blink[vertex], 'VEC3', bounds=True))]
-            mesh.update(weights=[0], extras=dict(targetNames=['blink']))
+        targets = {key: offsets for key, offsets in [('blink', blink), ('stride', stride)] if offsets is not None}
+        if targets:
+            prim['targets'] = [dict(POSITION=self.morph(offsets[vertex])) for offsets in targets.values()]
+            mesh.update(weights=[0]*len(targets), extras=dict(targetNames=list(targets)))
         node = self.add('nodes', dict(name=name, mesh=self.add('meshes', mesh), skin=0))
         self.doc['scenes'][0]['nodes'].append(node)
 
@@ -156,7 +180,11 @@ class Model:
             target = dict(node=node, path='translation' if move else 'rotation')
             anim['channels'].append(dict(sampler=len(anim['samplers']), target=target))
             constant = np.all(arr == arr[0])
-            data = self.access(arr[:2] if constant else arr, 'VEC3' if move else 'VEC4')
+            samples = np.asarray(arr[:2] if constant else arr, dtype='<f4')
+            key = (move, samples.tobytes())
+            if key not in self.track_data:
+                self.track_data[key] = self.access(samples, 'VEC3' if move else 'VEC4')
+            data = self.track_data[key]
             anim['samplers'].append(dict(input=endpoints if constant else keys, output=data))
 
         for key in frames[0]:

@@ -77,7 +77,8 @@ def bind_name(name):
 
 
 class Rig:
-    def __init__(self, data, role):
+    def __init__(self, data, profile):
+        role = profile.role
         male = role == 'male'
         sex = 'male' if male else 'female'
         rest, self.uv, self.faces = obj(data/'3dobjs/base.obj', True)
@@ -89,8 +90,17 @@ class Rig:
             return result
 
         face = 'expression/units/asian/'
-        self.base = rest + target('macrodetails/asian-'+sex+'-young')
-        self.base += (.52 if role == 'cashier' else .31) * target(face+'mouth-corner-puller')
+        macro = 'macrodetails/asian-'+sex+'-'
+        self.base = rest + (1-profile.maturity)*target(macro+'young') + profile.maturity*target(macro+'old')
+        for name, weight in profile.face.items():
+            group = name.split('-')[0]
+            if group in ('eye', 'cheek'):
+                folder = 'eyes' if group == 'eye' else group
+                for side in ('l', 'r'):
+                    self.base += weight*target(f'{folder}/{side}-{name}')
+            else:
+                self.base += weight*target(group+'/'+name)
+        self.base += profile.smile * target(face+'mouth-corner-puller')
         self.blink = sum(target(face+'eye-'+s+'-closure') for s in ('left', 'right'))
         skel = json.loads((data/'rigs/default.mhskel').read_text())
         skin = json.loads((data/'rigs/default_weights.mhw').read_text())
@@ -109,7 +119,7 @@ class Rig:
         bone('Spine', 'Hips', pelvis)
         bone('Head', 'Spine', [0, 1.58, .029])
         shoulder = .199 if male else .175
-        self.torso_scale = .101 if male else .112
+        self.torso_scale = (.101 if male else .112)*profile.build
         self.head_scale = .111 if male else .122
         self.head_y = 1.535 if male else 1.532
         self.head_origin = np.array([0, self.head_y, .026])

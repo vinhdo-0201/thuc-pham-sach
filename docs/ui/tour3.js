@@ -760,7 +760,10 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
         perfCount=0;perfTotal=0;
       }
     }
-    nextDraw=stamp+(active?0:ren.gpu?33:130);
+    // Watching the aisle with a stationary camera is still an animated
+    // view. Keep the still resolution and allow 60 Hz during foot traffic.
+    const traffic=ren.gpu&&crowd.customers.some(c=>c.visible&&c.anim>.06);
+    nextDraw=stamp+(active?0:traffic?16:ren.gpu?33:130);
     dirty=false;
   }
   listen(area,'click',e=>{
