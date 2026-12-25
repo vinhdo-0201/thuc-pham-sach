@@ -1,18 +1,19 @@
-import {createMedia,mediaView,tvDistance} from './media3.js?v=20261225-pho1';
-import {views,times,createViews} from './views3.js?v=20261225-pho1';
-import {presets} from './lighting3.js?v=20261225-pho1';
-import {sockets} from './characterSystem3.js?v=20261225-pho1';
-import {watchView,subject,createWatch} from './watch3.js?v=20261225-pho1';
-import {registerState,till} from './timing3.js?v=20261225-pho1';
-import {createCrowd} from './crowd3.js?v=20261225-pho1';
-import {createDelivery} from './delivery3.js?v=20261225-pho1';
-import {articulate,cratePose} from './people3.js?v=20261225-pho1';
+import {createMedia,mediaView,tvDistance} from './media3.js?v=20261225-pho2';
+import {productPhoto} from './assortment3.js?v=20261225-pho2';
+import {views,times,createViews} from './views3.js?v=20261225-pho2';
+import {presets} from './lighting3.js?v=20261225-pho2';
+import {sockets} from './characterSystem3.js?v=20261225-pho2';
+import {watchView,subject,createWatch} from './watch3.js?v=20261225-pho2';
+import {registerState,till} from './timing3.js?v=20261225-pho2';
+import {createCrowd} from './crowd3.js?v=20261225-pho2';
+import {createDelivery} from './delivery3.js?v=20261225-pho2';
+import {articulate,cratePose} from './people3.js?v=20261225-pho2';
 import {PerspectiveCamera,Vector3} from './lib/three.core.min.js';
-import {shelfProducts} from './shelf3.js?v=20261225-pho1';
-import {buildMarket} from './market3.js?v=20261225-pho1';
-import {renderer} from './render3.js?v=20261225-pho1';
-import {booths,visitors,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261225-pho1';
-import {angleDelta,createWalker,ease} from './motion3.js?v=20261225-pho1';
+import {shelfProducts} from './shelf3.js?v=20261225-pho2';
+import {buildMarket} from './market3.js?v=20261225-pho2';
+import {renderer} from './render3.js?v=20261225-pho2';
+import {booths,visitors,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261225-pho2';
+import {angleDelta,createWalker,ease} from './motion3.js?v=20261225-pho2';
 import {ico} from './kit.js?v=20261212-2';
 
 const pi=Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -62,7 +63,7 @@ export function tourView(standalone){
         <path d="M2 11h92v77H2z" fill="#fafbf4" stroke="#b3cebd" stroke-width="1.3"/>
         <path d="M48 8v91M6 60h84" stroke="#e7eee2" stroke-width="7"/>
         ${booths.map(b=>`<rect x="-8" y="-4" width="16" height="8" rx="2" fill="${b.color}" opacity=".83"
-          transform="translate(${48+4.34*b.x} ${39+3.29*b.z}) rotate(${-b.angle*180/pi})"/>`).join('')}
+          transform="translate(${48+3.01*b.x} ${39+3.29*b.z}) rotate(${-b.angle*180/pi})"/>`).join('')}
         <path d="M42 8h12m-12 81h12" stroke="#36a26d" stroke-width="3.5"/>
         <g class="locator-people" fill="#d47b39" stroke="white" stroke-width=".75">${'<circle r="2.4"/>'.repeat(visitors.length)}</g>
         <path class="locator-me" fill="#0e5a48" stroke="white" stroke-width="1.2" d="M0 6 -5 -5 0 -3 5 -5Z"/>
@@ -135,7 +136,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   const dots=[...locator.querySelectorAll('circle')];
   let nextPin=0;
   function positionPin(el,p,heading=0){
-    el.setAttribute('transform','translate('+(48+4.34*p.x)+' '+Math.min(100,Math.max(4,39+3.29*p.z))+') rotate('+(-heading*180/pi)+')');
+    el.setAttribute('transform','translate('+(48+3.01*p.x)+' '+Math.min(100,Math.max(4,39+3.29*p.z))+') rotate('+(-heading*180/pi)+')');
   }
   function locate(){
     if(time<nextPin||aerial||watch.current)return;
@@ -512,6 +513,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   function pose(atCounter=false){
     const {shadow,people,stands,panes}=scene;
     const t=time;
+    scene.aisles.pose(t);
     const a=role()==='seller'?scene.seller:scene.player;
     scene.player.body.visible=false;scene.seller.body.visible=false;
     a.body.position.set(player.x,0,player.z);a.body.rotation.y=player.face;
@@ -601,7 +603,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       camera.setViewOffset(surface.clientWidth,surface.clientHeight,surface.clientWidth*.192,0,surface.clientWidth,surface.clientHeight);
     }else if(camera.view?.enabled)camera.clearViewOffset();
     if(aerial){
-      const height=Math.max(37,25/Math.max(camera.aspect,.48));
+      const height=Math.max(37,31/Math.max(camera.aspect,.48));
       camera.position.set(0,height,2.4+height*.42);
       camera.lookAt(0,0,2.4);
     }
@@ -627,7 +629,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     scene.outside.rear.node.visible=(eye.z-backZ)*(player.z-backZ)>=0&&!aerial;
     scene.outside.van.visible=aerial||eye.z>-12.49||Math.abs(eye.x)>1.42||player.z>backZ;
     scene.outside.spare.visible=scene.outside.spare.visible&&scene.outside.van.visible;
-    panes.forEach((m,i)=>m.visible=i===0?eye.x>-9.8:eye.x<9.8);
+    panes.forEach((m,i)=>m.visible=i===0?eye.x>-14.8:eye.x<14.8);
     // Remove ceiling fixtures when the orbit camera would look through them.
     scene.roof.visible=eye.y<5.54;
     for(const m of scene.strings)m.visible=eye.y<5.1&&Math.abs(eye.z-m.position.z)>1.16;
@@ -776,7 +778,13 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     for(let i=0;i<steps;i++){
       time+=part;
       if(dialog)continue;
+      const px=player.x,pz=player.z;
       walk(part);
+      if(!scene.aisles.free(player)){
+        player.x=px;player.z=pz;
+        if(goal||walker.walkingTo){stop();message('Lối đi có xe đẩy. Hãy chọn lối bên cạnh.')}
+      }
+      scene.aisles.step(part,player,crowd.customers);
       if(!goal&&!delivery.current&&area.querySelector('dialog[open]'))break;
       crowd.step(part,player,delivery.current?.locked||(time<receiptUntil?protectedSkus:null));
       scene.outside.update(part,player,crowd.customers,staff());
@@ -900,7 +908,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     listen(joy,event,e=>{if(e.pointerId===joyId)releaseStick()});
   listen(area.querySelector('#tour-dialog'),'close',()=>{dirty=true;scanUntil=0});
   listen(cn,'webglcontextlost',e=>{e.preventDefault();contextLost=true;if(running)message('Đang khôi phục đồ họa…',0)});
-  listen(cn,'webglcontextrestored',()=>{contextLost=false;old=0;if(running&&scene){ren?.dispose();ren=renderer(cn);ren.attach?.(scene.people);dirty=true;notice.hidden=true}});
+  listen(cn,'webglcontextrestored',()=>{contextLost=false;old=0;if(running&&scene){ren?.dispose();ren=renderer(cn);ren.attach?.(scene.roster);dirty=true;notice.hidden=true}});
   const observer=new ResizeObserver(()=>dirty=true);observer.observe(surface);
   function sync(){
     leaveView();if(watch.current)watch.set(null);
@@ -920,7 +928,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   function launch(){
     if(!running)return;
     try{
-      ren=renderer(cn);scene=buildMarket(products,photos);media.attach(scene.tv.pic);ren.attach?.(scene.people);sync();reset(true);
+      ren=renderer(cn);scene=buildMarket(products,photos);media.attach(scene.tv.pic);ren.attach?.(scene.roster);sync();reset(true);
       time=1;resize(true);pose();updateHint();locate();ren.draw(camera,scene.draws,night,quality,!hires,period===1);
       surface.querySelector('.tour-wait').hidden=true;
       request=requestAnimationFrame(loop);
@@ -938,7 +946,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     const photo=new Image();
     photo.onload=()=>{photos.set(id,photo);done()};
     photo.onerror=()=>done();
-    photo.src=new URL('../food/'+id+'.webp',import.meta.url).href;
+    photo.src=productPhoto(id.toUpperCase());
   }));
   Promise.all([
     Promise.race([Promise.all(posters),new Promise(done=>setTimeout(done,1000))]),

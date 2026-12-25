@@ -49,44 +49,21 @@ function lightbox(node,side,photo){
   }
   emissive(plane(sign,0,0,.054,1.427,1.91,pic));
 }
-function carts(g){
-  const chrome='#9aabae';
-  for(let j=0;j<4;j++){
-    const cart=group(g,7.68,0,5.13-.39*j);
-    for(const d of [-1,1]){
-      const x=d*.312;
-      box(cart,x,.193,0,.032,.037,.907,chrome);
-      box(cart,x,.561,.358,.038,.872,.039,chrome,0,.239);
-      for(const z of [-.351,.339]){
-        tube(cart,x,.083,z,.083,.083,.059,iron,12,0,0,half);
-        box(cart,x,.146,z,.079,.104,.034,chrome);
-      }
-      for(let k=-4;k<=4;k++)box(cart,x,.638,k*.099-.066,.012,.417,.014,chrome);
-      for(let k=0;k<=4;k++)box(cart,x,.435+k*.102,-.065,.014,.014,.849,chrome);
-    }
-    for(const z of [-.482,.345]){
-      for(let k=-4;k<=4;k++)box(cart,k*.077,.64,z,.016,.432,.012,chrome);
-      for(const y of [.433,.648,.848])box(cart,0,y,z,.656,.023,.025,chrome);
-    }
-    tube(cart,0,.973,.454,.031,.031,.704,teal,9,0,0,half);
-    box(cart,0,.431,-.064,.635,.014,.846,'#708584');
-  }
-}
 function portal(world,staff,wood,plant,photos){
   const z=staff?backZ:frontZ,span=staff?1.67:1.84;
   const node=group(world,0,0,z,staff?Math.PI:0,true);
   node.gate=true;node.noShadow=true;
   const leaves=[];
   for(const side of [-1,1]){
-    const w=10.11-span;
+    const w=15.11-span;
     const bay=group(node,side*(span+w/2),0,0);
     box(bay,0,.36,0,w,.72,.24,teal);
     box(bay,0,.732,0,w,.068,.38,brass);
     const glass=group(bay,0,0,0,0,true);glass.transparent=glass.pane=true;
     box(glass,0,3.21,0,w,4.93,.02,'#87b5c8').finish='glass';
-    for(let i=-2;i<=2;i++){
-      box(bay,i*w/4,3.27,0,.092,5.91,.145,iron);
-      box(bay,i*w/4,1.68,.095,.022,1.9,.039,brass);
+    for(let i=-3;i<=3;i++){
+      box(bay,i*w/6,3.27,0,.092,5.91,.145,iron);
+      box(bay,i*w/6,1.68,.095,.022,1.9,.039,brass);
     }
     for(const y of [3.02,4.95,5.87])box(bay,0,y,0,w,.111,.168,iron);
     box(node,side*(span+.079),1.57,0,.172,3.14,.33,iron);
@@ -113,7 +90,7 @@ function portal(world,staff,wood,plant,photos){
     }else panes(leaf,span);
     leaves.push({leaf,side});
   }
-  box(node,0,5.97,0,20.35,.36,.5,iron);
+  box(node,0,5.97,0,30.35,.36,.5,iron);
   box(node,0,4.47,0,span*2,3.03,.17,green);
   box(node,0,3.06,0,span*2+.71,.192,.585,iron);
   for(const d of [1,-1]){
@@ -123,12 +100,16 @@ function portal(world,staff,wood,plant,photos){
     emissive(box(sign,0,3.011,.281,.52,.052,.041,staff?'#ffae39':'#9bffc4'));
   }
   if(!staff){
-    box(node,0,4.79,.325,19.91,1.98,.46,green,.051);
-    for(const y of [3.88,5.72])box(node,0,y,.569,19.91,.047,.068,brass);
+    box(node,0,4.79,.325,29.91,1.98,.46,green,.051);
+    for(const y of [3.88,5.72])box(node,0,y,.569,29.91,.047,.068,brass);
     type(node,.679,4.78,.565,8.84,1.47,'Thực phẩm sạch',ivory,green,true);
     emblem(node,-4.39,4.78,.645,.693);
     for(const s of [-1,1]){
       for(let j=0;j<9;j++)box(node,s*(5.66+j*.451),4.79,.624,.024,1.026,.061,brass,0,0,0,-.337);
+    }
+    for(const s of [-1,1]){
+      type(node,s*12.12,4.75,.565,4.12,.76,s<0?'NÔNG SẢN':'SỮA & NƯỚC ÉP',ivory,green);
+      for(const x of [10.035,14.26])box(node,s*x,2.26,.138,.134,3.66,.278,copper).pic=wood;
     }
     awning(node);
     box(node,0,3.755,1.08,13.67,.137,2.28,iron);
@@ -165,12 +146,7 @@ function pavement(world,staff,plant){
       }
       for(let i=0;i<3;i++)for(let k=0;k<=i%2;k++)carton(g,s*(4.41+i*.62),.217+k*.422,1.42,1.25);
     }else if(s===1){
-      carts(g);
-      for(const x of [7.07,8.31]){
-        box(g,x,.499,4.428,.07,.071,3.061,iron);
-        for(const z of [2.93,5.942])box(g,x,.261,z,.07,.52,.07,iron);
-      }
-      plant(g,7.73,0,2.14,1.62);
+      plant(g,6.94,0,1.23,1.85);
     }else{
       box(g,s*8,.21,3.16,2.07,.42,5.27,copper,.084);
       box(g,s*8,.46,3.16,2.106,.08,5.3,brass,.047);

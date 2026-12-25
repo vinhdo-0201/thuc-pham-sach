@@ -7,7 +7,8 @@ import { esc, ico, money } from './kit.js';
 const labels = {pending:'Chờ xác nhận', confirmed:'Đang chuẩn bị', completed:'Đã giao', cancelled:'Đã hủy'};
 const paymentName = {cash:'Tiền mặt',card:'Thẻ mô phỏng'};
 const code = order => 'M' + String(order.id).padStart(3,'0');
-const photo = p => `<img src="${new URL('../food/'+p.sku.toLowerCase()+'.webp',import.meta.url).href}" alt="${esc(p.name)}">`;
+import {productPhoto} from './assortment3.js';
+const photo = p => `<img src="${productPhoto(p.sku)}" alt="${esc(p.name)}">`;
 const action = (id,text,style='shop-primary') => `<button class="${style}" data-demo="${id}">${text}</button>`;
 const demoNote = '<p class="demo-note">Đây là đơn thử. Không thu tiền hoặc giao hàng thật.</p>';
 

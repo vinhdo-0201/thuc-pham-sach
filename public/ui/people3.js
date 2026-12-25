@@ -504,12 +504,16 @@ export function cratePose(job,phase,brake,lean){
     y:1.121+(walk?.018*Math.cos(phase*2):0)-(put?.009:.11)*job.lower,
     pitch:walk?.022*brake:0,roll:walk?-.043*lean:0};
 }
-function grasp(a,j,phase,brake,lean){
+export function pushHandle(a){
+  grasp(a,{weight:1,extend:0,lower:0},0,0,0,true);
+}
+function grasp(a,j,phase,brake,lean,pushing=false){
   const box=cratePose(j,phase,brake,lean);
   const {core,pivot}=a;
   inverseParent.copy(pivot.quaternion).multiply(core.quaternion).invert();
   for(const {arm,elbow,wrist,s} of a.arms){
-    gripTarget.set(s*.258,box.y+.032+s*box.roll*.242,box.z-.073);
+    if(pushing)gripTarget.set(s*.194,.989,.321);
+    else gripTarget.set(s*.258,box.y+.032+s*box.roll*.242,box.z-.073);
     gripTarget.sub(pivot.position).applyQuaternion(inverseParent).divide(core.scale);
     reachDir.copy(gripTarget).sub(arm.position);
     const d=Math.max(.025,Math.min(.5449,reachDir.length()));

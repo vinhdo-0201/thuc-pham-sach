@@ -93,7 +93,7 @@ export const interiorGLSL=`
     vec2 warm=p.xz-vec2(-3.92,2.6),cold=p.xz-vec2(5.75,-3.14);
     float shelves=exp(-.41*dot(warm,warm));
     float seafood=exp(-.42*dot(cold,cold));
-    float caseLed=smoothstep(9.,9.7,abs(p.x))*(1.-smoothstep(2.12,2.6,p.y));
+    float caseLed=smoothstep(14.,14.7,abs(p.x))*(1.-smoothstep(2.12,2.6,p.y));
     float up=.55+.45*n.y;
     return up*(vec3(.25,.13,.046)*shelves+vec3(.059,.184,.253)*(seafood+.62*caseLed));
   }

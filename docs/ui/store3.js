@@ -1,5 +1,7 @@
-import {createChecks,restoreLog,valid} from './checks3.js?v=20261225-pho1';
-import { samples } from './sample3.js?v=20261225-pho1';
+import {createChecks,restoreLog,valid} from './checks3.js?v=20261225-pho2';
+import { samples as basics } from './sample3.js?v=20261225-pho2';
+import {range} from './assortment3.js?v=20261225-pho2';
+const samples=[...basics,...range];
 
 // This session has no connection to shop accounts, payment, or the order API.
 const key = 'thuc-pham-sach:practice:v1';

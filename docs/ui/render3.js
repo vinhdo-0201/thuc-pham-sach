@@ -1,7 +1,7 @@
 // One batched mesh format for WebGL and the CPU path. Each vertex has xyz, sRGB and uv.
-import {characterSystem} from './characterSystem3.js?v=20261225-pho1';
-import {presets,interiorGLSL} from './lighting3.js?v=20261225-pho1';
-import {floorRelief} from './storeEnvironment3.js?v=20261225-pho1';
+import {characterSystem} from './characterSystem3.js?v=20261225-pho2';
+import {presets,interiorGLSL} from './lighting3.js?v=20261225-pho2';
+import {floorRelief} from './storeEnvironment3.js?v=20261225-pho2';
 import {Matrix4, Vector3, Frustum, OrthographicCamera} from './lib/three.core.min.js';
 const mvp=new Matrix4(),clip=new Matrix4(),frustum=new Frustum(),center=new Vector3();
 function prepare(cam,draws,lightweight=false,balanced=false) {
@@ -141,7 +141,7 @@ function hardware(canvas,gl) {
       vec2 ribs=1.-smoothstep(vec2(.0),vec2(.045),abs(fract(uv*vec2(6.,5.))-.5));
       float glazing=(1.-max(ribs.x,ribs.y)*.38)*smoothstep(-.46,.4,r.y);
       float strip=ceiling(world,r,.13);
-      float cabinet=step(9.45,abs(world.x))*(1.-step(2.5,world.y));
+      float cabinet=step(14.45,abs(world.x))*(1.-step(2.5,world.y));
       float shine=.055+edge*.35+.043*glazing+glint*.14;
       pixel=vec4(tint+vec3(.33,.31,.27)*glazing+glint+.42*strip,
         shine*(1.-.36*cabinet)+.09*strip);
@@ -236,7 +236,7 @@ function hardware(canvas,gl) {
       bounce+=vec3(.168,.108,.062)*(canopy+pool);
     }
     // Diffuse daylight through the timber rafters, warm spill from shelf strips.
-    float inside=(1.-smoothstep(9.4,10.2,abs(world.x)))*
+    float inside=(1.-smoothstep(14.4,15.2,abs(world.x)))*
       (1.-smoothstep(11.15,11.75,abs(world.z-3.285)));
     if(detail&&inside>.001){
       vec2 roofHit=world.xz+sunDir.xz*((6.19-world.y)/sunDir.y);
@@ -314,7 +314,7 @@ function hardware(canvas,gl) {
       vec2 tracks=world.xz+r.xz*(6./max(.12,r.y));
       float strip=1.-smoothstep(.04,.34,abs(mod(abs(tracks.x)+1.,4.)-2.));
       strip*=(1.-smoothstep(2.,2.42,abs(mod(tracks.y-.85,4.9)-2.45)))*
-        (1.-smoothstep(9.1,10.,abs(tracks.x)))*(1.-smoothstep(10.9,11.7,abs(tracks.y-3.3)));
+        (1.-smoothstep(14.1,15.,abs(tracks.x)))*(1.-smoothstep(10.9,11.7,abs(tracks.y-3.3)));
       reflection+=vec3(1.,.89,.68)*strip*soft*inside*(night?.21:.057);
       reflection+=vec3(1.,.66,.29)*pool*soft*(night?.49:.127)*inside;
     }
@@ -342,7 +342,7 @@ function hardware(canvas,gl) {
   void main(){gl_Position=toSun*vec4(pos+rackOffset,1.0);}`,`#version 300 es
   precision highp float;
   void main(){}`);
-  const sun=new OrthographicCamera(-20,20,19,-19,2,67);
+  const sun=new OrthographicCamera(-22,22,21,-21,2,67);
   const sunClip=new Matrix4();
   let shadowPeriod;
   function positionSun(golden){

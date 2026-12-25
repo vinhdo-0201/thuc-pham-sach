@@ -146,7 +146,7 @@ export function buildStreet(root){
   for(const s of [-1,1]){
     const row=group(root,0,0,0,0,true);
     row.tone=[.48,.529,.692];
-    for(let j=0;j<4;j++)house(row,s*(13.09+j*5.76),0,14.42,(s+1)*2+j,random);
+    for(let j=0;j<4;j++)house(row,s*(18.09+j*5.76),0,14.42,(s+1)*2+j,random);
   }
   const facing=group(root,0,0,0,0,true);
   facing.tone=[.49,.534,.697];
@@ -154,7 +154,7 @@ export function buildStreet(root){
   const verge=group(root,0,0,0,0,true);
   verge.gate=true;
   for(const s of [-1,1]){
-    tree(verge,s*9.92,18.2,random);lamp(verge,s*6.973,19.943);
+    tree(verge,s*9.92,18.2,random);lamp(verge,s<0?-6.973:9.54,19.943);
     tree(verge,s*10.8,30.02,random);lamp(verge,s*4.4,30.04);
     scooter(verge,s*11.9,17.79,.77*s,s>0?'#a93132':'#f9d7af');
     scooter(verge,s*13.04,17.92,.77*s,s>0?'#225c5a':'#33466a');

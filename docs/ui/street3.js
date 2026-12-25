@@ -1,6 +1,6 @@
 // Shopfront at +Z. All street props stand outside the customer corridor.
-import {group,box,ball,tube,hoop,plane,image,seeded,shade,half,tau} from './mesh3.js?v=20261225-pho1';
-import {bounds,frontZ} from './plan3.js?v=20261225-pho1';
+import {group,box,ball,tube,hoop,plane,image,seeded,shade,half,tau} from './mesh3.js?v=20261225-pho2';
+import {bounds,frontZ} from './plan3.js?v=20261225-pho2';
 
 const dark='#203639',cream='#fff3d8',brass='#cfa164',metal='#899fa2',green='#17614e';
 const lit=o=>{o.unlit=true;o.tone=[1,.93,.77];return o};
@@ -146,7 +146,7 @@ export function buildStreet(root){
   for(const s of [-1,1]){
     const row=group(root,0,0,0,0,true);
     row.tone=[.48,.529,.692];
-    for(let j=0;j<4;j++)house(row,s*(13.09+j*5.76),0,14.42,(s+1)*2+j,random);
+    for(let j=0;j<4;j++)house(row,s*(18.09+j*5.76),0,14.42,(s+1)*2+j,random);
   }
   const facing=group(root,0,0,0,0,true);
   facing.tone=[.49,.534,.697];
@@ -154,7 +154,7 @@ export function buildStreet(root){
   const verge=group(root,0,0,0,0,true);
   verge.gate=true;
   for(const s of [-1,1]){
-    tree(verge,s*9.92,18.2,random);lamp(verge,s*6.973,19.943);
+    tree(verge,s*9.92,18.2,random);lamp(verge,s<0?-6.973:9.54,19.943);
     tree(verge,s*10.8,30.02,random);lamp(verge,s*4.4,30.04);
     scooter(verge,s*11.9,17.79,.77*s,s>0?'#a93132':'#f9d7af');
     scooter(verge,s*13.04,17.92,.77*s,s>0?'#225c5a':'#33466a');

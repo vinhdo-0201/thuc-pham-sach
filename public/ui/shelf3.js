@@ -1,5 +1,6 @@
 // An item here represents one sale unit (one tray, bag, carton, bunch, etc.).
 // Index the model by SKU, never by the order of rows in the catalogue.
+import {range,extraItem,packExtra} from './assortment3.js';
 import {labelPack} from './storeEnvironment3.js';
 import {Box3,Vector3} from './lib/three.core.min.js';
 import {ball,box,group,hoop,tube,half,shade,tau} from './mesh3.js';
@@ -17,10 +18,11 @@ const layout={
   tin:[['HEO-HOP','tin'],['BO-HOP','tin'],['PATE-HEO','tin'],['BO-HAM-DAU','tin'],['THIT-NGUOI-HOP','tin']],
   meal:[['GA-LUOC-NGUYEN-CON','meal']]
 };
+for(const p of range)layout[p.id].push([p.sku,p.kind]);
 const sizes={
   tomato:[6,2],carrot:[7,2],greens:[5,2],broccoli:[4,2],pepper:[5,2],pumpkin:[3,2],
-  cuke:[6,1],enoki:[6,2],potato:[4,2],orange:[5,1],avocado:[6,1],guava:[4,1],banana:[4,1],
-  rice:[3,1],egg:[2,1],meal:[1,1],tofu:[1,1],tin:[3,2],prawn:[3,1],squid:[3,1],salmon:[3,1]
+  cuke:[6,1],enoki:[6,2],potato:[4,2],orange:[6,2],avocado:[6,2],guava:[4,2],banana:[4,2],
+  rice:[3,2],egg:[5,2],meal:[5,1],tofu:[5,1],tin:[3,2],prawn:[3,2],squid:[3,2],salmon:[3,2]
 };
 const meats={salmon:'#ff8c5d',steak:'#af2c33',belly:'#e47b68',pork:'#dc6460',chicken:'#fcbd86',
   ground:'#ce5c4f',ribs:'#da7165',drumstick:'#f6b77f',wings:'#ffc48a'};
@@ -80,8 +82,9 @@ export function stockBin(parent,id,index,width,products,slots,harvest,random){
     const min=1+Math.floor(index/list.length)+copies*n;
     const {x,z,step,depth}=coordinates(kind,n,width);
     const model=group(null);
-    unit(model,kind,step,k,harvest,random);
-    labelPack(model,kind,step);
+    const extra=extraItem(sku);
+    if(extra)packExtra(model,extra);
+    else{unit(model,kind,step,k,harvest,random);labelPack(model,kind,step)}
     const size=pack(model,step,depth,kind);
     const bin=group(parent,x,.03+size.y/2,z,0,true);
     bin.add(model);bin.packLabel=model.packLabel;

@@ -1,10 +1,10 @@
 // Stamps, trim and foliage are shared and merged by mesh3.bake. No runtime
 // material or draw per bottle, leaf or individual contact shadow.
-import {plane,image,box,ball,tube,half,group,shade,seeded} from './mesh3.js?v=20261225-pho1';
+import {plane,image,box,ball,tube,half,group,shade,seeded} from './mesh3.js?v=20261225-pho2';
 
 const labels=new Map();
 const font='px Inter,"Segoe UI","DejaVu Sans",sans-serif';
-function label(title,tint,caption){
+export function label(title,tint,caption){
   const key=title+tint+caption;
   if(!labels.has(key))labels.set(key,image(256,152,(c,w,h)=>{
     c.fillStyle='#fff4d7';c.fillRect(0,0,w,h);
@@ -179,8 +179,6 @@ export function garnish(g,b,wood){
     c.fillText(cold?'BẢO QUẢN LẠNH  •  2 – 4°C':fresh?'VietGAP   /   NÔNG SẢN VIỆT':'GỢI Ý HÔM NAY',320,56,606);
     for(const x of [14,626]){c.beginPath();c.arc(x,41,4,0,6.29);c.fill()}
   });
-  // Header rests on the upper panel at y=1.404 + .306 + .019.
-  box(g,0,1.766,.758,b.w-.31,.074,.456,cold?'#859da1':'#ae713e',.012);
   box(g,0,1.925,.69,1.785,.244,.082,color,.018);
   plane(g,0,1.925,.733,1.743,.217,card);
   for(const s of [-1,1]){

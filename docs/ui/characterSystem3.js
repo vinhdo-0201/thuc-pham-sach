@@ -1,10 +1,10 @@
 import {AnimationMixer,Group,Vector3,Quaternion,Euler,LoopOnce,Box3,Frustum,Matrix4,Sphere} from './lib/three.core.min.js';
-import {dressSupporter} from './jersey3.js?v=20261225-pho1';
-import {AssetLoader,shopperRoles} from './assetLoader3.js?v=20261225-pho1';
-import {models} from './models3.js?v=20261225-pho1';
-import {createLighting} from './lighting3.js?v=20261225-pho1';
-import {registerState,till,take} from './timing3.js?v=20261225-pho1';
-import {ground} from './life3.js?v=20261225-pho1';
+import {dressSupporter} from './jersey3.js?v=20261225-pho2';
+import {AssetLoader,shopperRoles} from './assetLoader3.js?v=20261225-pho2';
+import {models} from './models3.js?v=20261225-pho2';
+import {createLighting} from './lighting3.js?v=20261225-pho2';
+import {registerState,till,take} from './timing3.js?v=20261225-pho2';
+import {ground} from './life3.js?v=20261225-pho2';
 
 // +Z forward means anatomical right at -X. Hand space is fingers down,
 // thumb towards +Z. Correct different local bind axes here, in XYZ radians.
@@ -119,6 +119,11 @@ export function makeRig(actor,root,clips,anisotropy=4){
   const saved=corrected.map(o=>o.quaternion.clone());
   let active,last,cycle;
   const uniform=dressSupporter(root,actor,anisotropy);
+  const coat=actor.pushing&&root.getObjectByName('Outfit');
+  if(coat){
+    coat.material=coat.material.clone();
+    coat.material.color.set(actor.shirt).lerp({r:1,g:1,b:1},.32);
+  }
   return {frame,actor,uniform,update(time,c){
     frame.visible=actor.body.visible;
     actor.body.rigged=frame.visible;
@@ -182,7 +187,7 @@ export function makeRig(actor,root,clips,anisotropy=4){
     for(const [i,chain] of arms.entries()){
       const guide=actor.arms[i];
       if(actor.employee&&!pay)continue;
-      if(!actor.employee&&i===1&&state!=='reach_pick'&&!pay){
+      if(!actor.employee&&!actor.pushing&&i===1&&state!=='reach_pick'&&!pay){
         // The baked walk uses full strides. Blend the free arm into its
         // live resting pose as we brake, leaving constrained wrists exact.
         if(fitted){
@@ -202,6 +207,7 @@ export function makeRig(actor,root,clips,anisotropy=4){
       }else solveArm(chain,guide);
     }
   },dispose(){
+    if(coat)coat.material.dispose();
     uniform?.dispose();actor.body.rigged=false;mixer.stopAllAction();mixer.uncacheRoot(root);
     for(const skeleton of palettes)skeleton.dispose();
     frame.removeFromParent();
@@ -216,7 +222,7 @@ export function characterSystem(canvas,gl,actors,maxAniso){
   async function load(){
     const [{clone},factory]=await Promise.all([import('./lib/SkeletonUtils.js'),createLighting(canvas,gl)]);
     if(stopped)return;
-    const roster=actors.map((actor,i)=>({actor,role:actor.employee?'cashier':shopperRoles[i]}));
+    const roster=actors.map((actor,i)=>({actor,role:actor.role||(actor.employee?'cashier':shopperRoles[i])}));
     // Start with the foreground shoppers and clerk. A slow or missing role
     // keeps its own articulated fallback, without delaying the rest.
     const priority=({actor})=>actor.employee?3:actor.kit?.accessory==='sling'?2:actor.kit?1:0;

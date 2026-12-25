@@ -10,6 +10,7 @@ import { createWalker, strideMetres } from '../public/ui/motion3.js';
 import { createPractice } from '../public/ui/store3.js';
 import { damp, ground, mats } from '../public/ui/life3.js';
 import { articulate, person } from '../public/ui/people3.js';
+import {range,productPhoto,extraItem} from '../public/ui/assortment3.js';
 import * as catalogue from '../core/seed-catalog.mjs';
 
 const products=Object.values(catalogue).filter(Array.isArray).flat();
@@ -236,7 +237,7 @@ test('Đổi vai, nhập hàng, mua không đăng nhập, lưu đơn và xử l�
   const storage={getItem:k=>session.get(k),setItem:(k,v)=>session.set(k,v)};
   const sku='CA-CHUA';
   let s=createPractice(storage);
-  assert.equal(s.products.length,33);
+  assert.equal(s.products.length,72);
   assert.equal(s.role,'buyer');
   assert.equal(s.receive([{sku,qty:5}]),false);
   assert.equal(s.checkout('cash'),null);
@@ -294,7 +295,14 @@ test('Hủy đơn trả hàng đúng một lần, ngay cả khi trình duyệt c
 
 test('Mô phỏng dùng đủ ảnh sản phẩm và không gọi mô-đun đăng nhập hoặc đặt hàng thật',async()=>{
   const s=createPractice();
+  assert.equal(range.length,39);
   for(const p of s.products){
+    if(extraItem(p.sku)){
+      assert.equal(p.price,extraItem(p.sku).price);
+      assert.ok(p.available>0);
+      assert.match(productPhoto(p.sku),/^data:image\/svg\+xml/);
+      continue;
+    }
     const row=products.find(([sku])=>sku===p.sku);
     assert.equal(p.price,row[5]);
     assert.ok(p.available>0);

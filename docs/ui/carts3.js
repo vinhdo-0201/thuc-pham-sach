@@ -1,0 +1,147 @@
+import {group,box,ball,tube,plane,half,image,hoop,tau} from './mesh3.js?v=20261225-pho2';
+import {person,articulate,pushHandle} from './people3.js?v=20261225-pho2';
+import {strideMetres} from './motion3.js?v=20261225-pho2';
+const chrome='#a9babb',dark='#23393e',pine='#155948',gold='#ffd180',cream='#fffbdf';
+function panel(g,x,y,z,w,h,text){
+  const pic=image(640,120,c=>{
+    c.fillStyle=pine;c.fillRect(0,0,640,120);c.fillStyle=cream;c.textAlign='center';
+    c.font='bold 71px Inter,Arial,sans-serif';c.fillText(text,320,86,599);
+  });
+  box(g,x,y,z,w+.046,h+.038,.04,chrome,.012);
+  plane(g,x,y,z+.023,w,h,pic);
+}
+function trolley(g,loaded=0){
+  const color=loaded%2?'#b6412c':pine;
+  for(const s of [-1,1]){
+    const x=s*.279;
+    box(g,x,.194,.845,.033,.041,.829,chrome);
+    box(g,x,.588,.518,.033,.819,.041,chrome,0,-.278);
+    box(g,x,.326,1.181,.033,.286,.041,chrome,0,.15);
+    for(const z of [.527,1.18]){
+      tube(g,x,.079,z,.079,.079,.047,dark,12,0,0,half);
+      tube(g,x,.079,z,.039,.039,.055,chrome,10,0,0,half);
+      box(g,x,.152,z,.028,.126,.028,chrome);
+    }
+    for(let i=0;i<9;i++)box(g,x,.634,.536+i*.087,.012,.383,.013,chrome);
+    for(const y of [.445,.532,.624,.716,.822])box(g,x,y,.878,.018,.016,.739,y>.8?color:chrome);
+  }
+  for(const z of [.512,1.247]){
+    for(let j=-4;j<=4;j++)box(g,j*.062,.63,z,.009,.382,.012,chrome);
+    for(const y of [.445,.624,.822])box(g,0,y,z,.577,.021,.019,y>.8?color:chrome);
+    box(g,0,.651,z,.314,.121,.022,color,.009);
+    for(const d of [-1,1])ball(g,.029*d,.645,z,.025,.042,.015,cream,8,0,0,-d*.6);
+  }
+  box(g,0,.438,.878,.556,.017,.722,'#79918c');
+  tube(g,0,.982,.403,.028,.028,.634,color,14,0,0,half);
+  if(!loaded)return;
+  const paper='#d5a767';
+  box(g,-.083,.644,.738,.303,.395,.368,paper,.022);
+  for(const z of [.601,.872])hoop(g,-.083,.831,z,.097,.008,'#835531',Math.PI);
+  for(let k=0;k<5;k++)ball(g,-.187+.047*k,.851,.73,.046,.141,.048,k%2?'#65923d':'#8eb746',8,.25,0,.69-.34*k);
+  for(const z of [.68,.898,1.115]){
+    tube(g,.159,.586,z,.074,.075,.278,loaded%2?'#f4c752':'#f1e9d3',12);
+    tube(g,.159,.731,z,.039,.074,.028,pine,12);
+    tube(g,.159,.768,z,.036,.036,.049,cream,12);
+  }
+  for(let k=0;k<3;k++)ball(g,-.17,.528+k*.133,1.086,.088,.081,.094,k%2?'#ce4133':'#eeb63c',10);
+}
+
+export function entranceStaff(root){
+  const rack=group(root,7.91,0,18.45,0,true);
+  for(const s of [-1,1]){
+    for(const z of [-1.29,1.33])tube(rack,s*1.24,.34,z,.028,.032,.68,dark);
+    box(rack,s*1.24,.671,.02,.056,.052,2.68,pine);
+    tube(rack,s*.791,.752,-1.32,.031,.036,1.504,chrome);
+  }
+  panel(rack,0,1.41,-1.32,1.861,.332,'XE ĐẨY MUA SẮM');
+  for(let j=-1;j<=1;j++)for(const z of [-1.39,-.164])
+    trolley(group(rack,.744*j,0,z));
+  const post=group(root,4.56,0,16.15,-.44,true);
+  const guard=person(post,0,0,0,{woman:false,style:'short',locks:'#25262d',shirt:'#719fbf',pants:'#1f3043'});
+  const {head,core,pivot}=guard;
+  pivot.position.y=.48;
+  for(const leg of guard.legs){
+    leg.hip.rotation.set(-half,leg.s*.13,0);
+    leg.knee.rotation.x=half+.096;leg.foot.rotation.x=-.096;
+  }
+  for(const a of guard.arms){
+    a.arm.rotation.set(-.22,0,.091*a.s);a.elbow.rotation.x=-1.13;
+    a.wrist.rotation.z=-.16*a.s;
+    box(a.arm,0,.01,0,.12,.086,.137,'#273b51',.02);
+    for(const y of [-.012,.006])tube(a.arm,0,y,0,.078,.078,.009,gold,12);
+  }
+  tube(head,0,.101,0,.136,.105,.092,'#233448',24);
+  tube(head,0,.071,0,.119,.121,.012,gold,20);
+  ball(head,0,.064,.093,.129,.013,.096,'#162538',16);
+  ball(head,0,.117,.127,.025,.025,.007,gold,10);
+  box(core,.084,.333,.129,.089,.062,.009,cream,.004);
+  box(core,.08,.349,.135,.08,.016,.005,'#224b75');
+  box(core,0,.284,.127,.042,.244,.018,'#233853',.006);
+  for(const x of [-.189,.189])for(const z of [-.147,.19])tube(post,x,.198,z,.019,.022,.396,dark);
+  box(post,0,.389,.022,.458,.055,.476,'#95502c',.018);
+  box(post,0,.62,-.165,.459,.467,.044,'#8d5032',.019);
+  box(post,.635,.34,.297,.606,.68,.472,'#a16738',.012);
+  box(post,.635,.702,.297,.674,.044,.55,'#f2d5a0',.012);
+  panel(post,.635,.438,.54,.594,.164,'BẢO VỆ');
+  tube(post,.728,.839,.21,.049,.054,.23,chrome,12);
+  tube(post,.728,.961,.21,.05,.05,.026,pine);
+  box(post,.523,.813,.32,.089,.178,.054,dark,.012);
+  tube(post,.55,.955,.32,.007,.007,.134,dark,7);
+  return {guard,rack,pose(t){
+    core.rotation.x=.082+.014*Math.sin(1.83*t);
+    head.rotation.y=.59*Math.sin(.684*t)+.12*Math.sin(1.13*t);
+    head.rotation.x=.036+.049*Math.sin(.89*t);
+    for(const eye of guard.eyes)eye.lid.rotation.x=.526*Math.pow(Math.max(0,Math.cos(1.57*t)),160);
+  }};
+}
+
+// Constant arc-length along both straights and semicircles. The tangent
+// sets the heading and the travelled distance drives the foot cycle.
+const r=1.16,len=15.94,arc=Math.PI*r,lap=2*(len+arc);
+export function lane(side,d){
+  d=(d%lap+lap)%lap;
+  let x,z,yaw;
+  if(d<len){x=-r;z=d;yaw=0}
+  else if(d<len+arc){yaw=(d-len)/r;x=-r*Math.cos(yaw);z=len+r*Math.sin(yaw)}
+  else if(d<2*len+arc){yaw=Math.PI;x=r;z=2*len+arc-d}
+  else{yaw=Math.PI+(d-2*len-arc)/r;x=-r*Math.cos(yaw);z=r*Math.sin(yaw)}
+  return {x:side*(11.83+x),z:z-4.96,yaw:side*yaw};
+}
+const point=(p,d)=>({x:p.x+Math.sin(p.yaw)*d,z:p.z+Math.cos(p.yaw)*d});
+const footprint=p=>[p,point(p,.519),point(p,.89),point(p,1.24)];
+const gap=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
+export function createAisles(world){
+  const staff=entranceStaff(world);
+  const walkers=['mai','minh','vy','khoa'].map((role,i)=>{
+    const side=i<2?-1:1,distance=(i%2)*lap/2+(i<2?10:6);
+    const actor=person(world,0,0,0,{style:['bun','short','long','short'][i],woman:!(i%2),walking:true,
+      shirt:['#699680','#366089','#e2af6e','#9482b7'][i],pants:'#263340'});
+    actor.role=role;actor.pushing=true;
+    trolley(actor.body,i+1);
+    return {actor,side,distance,phase:0,speed:0,pos:lane(side,distance)};
+  });
+  function step(dt,player,customers){
+    for(const w of walkers){
+      const path=footprint(lane(w.side,w.distance+.21));
+      const blocked=[player,...customers].some(p=>p?.visible!==false&&p&&path.some(q=>gap(p,q)<.806))
+        ||walkers.some(v=>v!==w&&v.side===w.side&&path.some(p=>footprint(v.pos).some(q=>gap(p,q)<.9)));
+      w.speed=blocked?0:Math.min(w.side===1?.889:.786,w.speed+dt*1.22);
+      const delta=w.speed*dt;
+      w.distance=(w.distance+delta)%lap;
+      w.pos=lane(w.side,w.distance);
+      w.anim=Math.min(1,w.speed/1.42);
+      w.phase=(w.phase+tau*delta/(Math.max(.14,w.anim)*strideMetres(w.anim,0)))%tau;
+    }
+  }
+  function pose(t){
+    staff.pose(t);
+    walkers.forEach(({actor:a,pos,phase,anim=0},i)=>{
+      a.body.position.set(pos.x,0,pos.z);a.body.rotation.y=pos.yaw;
+      articulate(a,t,phase,anim,i+2,0,0,false,0,{target:point(pos,3)});
+      pushHandle(a);
+      a.subject={anim,phase,stage:'push'};
+    });
+  }
+  const free=p=>Math.abs(p.x)<9.1||walkers.every(w=>footprint(w.pos).every(q=>gap(q,p)>.702));
+  return {walkers,staff,pose,step,free,people:walkers.map(w=>w.actor)};
+}

@@ -1,3 +1,4 @@
+import {createAisles} from './carts3.js';
 import {mountTV} from './media3.js';
 import {kitFor} from './manutdKits3.js';
 import {addAccessories} from './jersey3.js';
@@ -79,10 +80,9 @@ function materials(){
 }
 function floorMap(){
   return image(2048,2048,(ctx,W,H)=>{
-    const unit=W/24;
-    ctx.translate(W/2,H/2);ctx.scale(unit,unit);ctx.translate(0,-3.5);
-    ctx.fillStyle='#a5937f';ctx.fillRect(-12,-8.5,24,24);
-    for(let i=-10;i<=10;i++)for(let j=-7;j<=12;j++){
+    ctx.translate(W/2,H/2);ctx.scale(W/30.24,H/(frontZ-backZ));ctx.translate(0,-(frontZ+backZ)/2);
+    ctx.fillStyle='#a5937f';ctx.fillRect(-15.12,backZ,30.24,frontZ-backZ);
+    for(let i=-13;i<=13;i++)for(let j=-7;j<=12;j++){
       const x=(i-.5)*1.2,z=j*1.2;
       ctx.fillStyle=shade('#e1ddcf',Math.round(wiggle(11)));ctx.fillRect(x+.009,z+.009,1.19,1.19);
       ctx.fillStyle='#ffffff49';ctx.fillRect(x+.014,z+.018,1.179,.014);
@@ -97,10 +97,10 @@ function floorMap(){
     for(let j=0;j<47000;j++){
       const r=.009+.035*rand();
       ctx.fillStyle=['#fffaf662','#70554522','#9e724522','#f6efdd66'][j%4];
-      ctx.fillRect(wiggle(24),wiggle(24)+4,r,r*.7);
+      ctx.fillRect(wiggle(30),wiggle(24)+4,r,r*.7);
     }
     for(let j=0;j<440;j++){
-      const x=wiggle(23),z=wiggle(23)+3.5;
+      const x=wiggle(30),z=wiggle(23)+3.5;
       const glow=ctx.createRadialGradient(x,z,.015,x,z,rand()*.87+.33);
       glow.addColorStop(0,j%2?'#fffaee27':'#6a411711');glow.addColorStop(1,'#eedcc500');
       ctx.fillStyle=glow;ctx.fillRect(x-1.2,z-1.2,2.4,2.4);
@@ -124,7 +124,7 @@ function floorMap(){
       ctx.restore();
     }
     for(const i of [-1,1])for(let j=-8;j<15;j++){
-      shadow(i*10.22,j,1.349,1.42,.55);
+      shadow(i*14.93,j,1.15,1.42,.34);
     }
     for(const [x,z] of plants)shadow(x+.15,z-.11,.95,.68,.51);
   });
@@ -228,7 +228,7 @@ function cooler(frame,x,z,cool){
 }
 function room(root,photos){
   const floor=group(root,0,0,0,0,true);floor.floor=true;
-  plane(floor,0,0,(frontZ+backZ)/2,20.24,frontZ-backZ,floorMap(),-half);
+  plane(floor,0,0,(frontZ+backZ)/2,30.24,frontZ-backZ,floorMap(),-half);
   const textile=image(768,512,(c,w,h)=>{
     c.fillStyle='#416c59';c.fillRect(0,0,w,h);
     for(let y=0;y<h;y+=3){
@@ -247,7 +247,7 @@ function room(root,photos){
   const panes=[],strings=[],pendants=[],pots=[];
   for(const k of [1,3]){
     const w=23.25;
-    const z=-10.12;
+    const z=-15.12;
     const frame=group(root,0,0,3.285,k*half,true);
     frame.gate=true;frame.noShadow=true;panes.push(frame);
     const pane=group(frame,0,0,0,0,true);
@@ -255,7 +255,7 @@ function room(root,photos){
     box(pane,0,3.23,z-.09,w,5.03,.012,'#ccedff').finish='glass';
     box(frame,0,.35,z,w,.7,.26,'#608377');
     box(frame,0,.71,z,w,.1,.45,honey).pic=slat;
-    for(const pos of [-6.91,2.5])cooler(frame,pos,z,(pos<0)===(k===1));
+    for(const pos of [-8.3,-2.81,2.81,8.3])cooler(frame,pos,z,(pos<0)===(k===1));
     for(let j=-3;j<=3;j++){
       const x=j*w/8;
       box(frame,x,4.658,z,.035,2.164,.072,'#525957');
@@ -278,21 +278,22 @@ function room(root,photos){
     vine(outside.front.node,side*8.27-1.28,5.78,.734,2.54);
   }
   const roof=group(root,0,0,0,0,true);
-  for(let i=-5;i<5;i++){
+  for(let i=-7;i<7;i++){
     const x=i*2+1;
     box(roof,x,6.399,3.285,1.988,.076,23.22,'#eeeadd');
     for(let j=0;j<5;j++)box(roof,x,6.354,-7.1+j*4.64,1.984,.018,.023,'#9eaba3');
   }
-  for(let i=-9;i<=9;i++)box(roof,i,6.31,3.5,.06,.09,22.86,'#304e4a');
-  for(const x of [-9,-5,-1,1,5,9]){
+  for(const s of [-1,1])box(roof,s*14.55,6.399,3.285,1.1,.076,23.22,'#eeeadd');
+  for(let i=-14;i<=14;i++)box(roof,i,6.31,3.5,.06,.09,22.86,'#304e4a');
+  for(const x of [-13,-9,-5,-1,1,5,9,13]){
     for(let j=-2;j<=2;j++){
       const z=3.3+j*4.9;
       box(roof,x,6.125,z,.242,.192,4.25,'#36504e');
       box(roof,x,6.024,z,.182,.022,4.19,'#fff8df').unlit=true;
     }
   }
-  for(const x of [-8,-4,0,4,8])box(roof,x,6.13,3.5,.27,.28,23.1,wood);
-  for(const z of [-6.5,-1.6,3.3,8.2,13.1])box(roof,0,6.12,z,20,.24,.36,wood);
+  for(const x of [-12,-8,-4,0,4,8,12])box(roof,x,6.13,3.5,.27,.28,23.1,wood);
+  for(const z of [-6.5,-1.6,3.3,8.2,13.1])box(roof,0,6.12,z,30,.24,.36,wood);
   for(const [x,z] of plants){
     const pot=group(root,x,0,z,0,true);pots.push(pot);
     plant(pot,0,0,0,2.35+rand()*.55);
@@ -632,6 +633,7 @@ export function buildMarket(products=[],photos){
   const world=group(null,0,0,0,0,true);
   const roomParts=room(world,photos);
   roomParts.tv=mountTV(world);
+  const aisles=createAisles(world);
   const scanner=group(world,0,.961,booths.find(b=>b.id==='pay').z+.318,0,true);
   scanner.visible=false;scanner.noShadow=true;
   for(const z of [-.04,0,.04])box(scanner,0,.002,z,.426,.005,.009,'#77ffc1').unlit=true;
@@ -678,7 +680,7 @@ export function buildMarket(products=[],photos){
   seller.body.visible=false;
   const player=person(world,0,0,pi,{style:'ponytail',shirt:'#195642',pants:'#242f48',basket:true,player:true,locks:'#3b221c'});
   player.carrying=hold(player);
-  for(const a of [...people,player,seller])for(const leg of a.legs){
+  for(const a of [...people,...aisles.people,player,seller])for(const leg of a.legs){
     const disc=leg.shade=group(world,0,.002,0,0,true);
     disc.noShadow=disc.transparent=true;
     plane(disc,0,0,0,.33,.465,cloth,-half);
@@ -710,5 +712,5 @@ export function buildMarket(products=[],photos){
   }
   const showSale=stands.find(b=>b.id==='pay').node.showSale;
   const draws=bake(world),goods=catalogue(stands,draws);
-  return {world,stands,people,cashier,player,seller,shadow,trail,target,scanner,changeCard,showSale,...roomParts,draws,goods,updatePrices};
+  return {world,stands,people,aisles,roster:[...people,...aisles.people],cashier,player,seller,shadow,trail,target,scanner,changeCard,showSale,...roomParts,draws,goods,updatePrices};
 }

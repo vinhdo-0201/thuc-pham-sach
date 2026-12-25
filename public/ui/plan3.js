@@ -15,7 +15,7 @@ export const booths=[
   const spot=(u,d)=>({x:x+co*u+si*d,z:z+co*d-si*u});
   return {id,name,category,x,z,angle,color,icon,w,co,si,spot,front:spot(0,2.07),anchor:spot(0,1.16)};
 });
-export const bounds={left:-9.25,right:9.25,top:-11.94,bottom:20.42};
+export const bounds={left:-14.12,right:14.12,top:-11.94,bottom:20.42};
 // Positive Z faces the street. Only a staff walker can cross the loading threshold.
 export const frontZ=14.91, backZ=-8.34;
 export const lobby={x:0,z:6.2}, street={x:0,z:18.7}, unloading={x:0,z:-11.81};
@@ -45,10 +45,12 @@ function solid(b,back,front){
 const stalls=booths.filter(b=>b!==checkout).map(b=>solid(b,-1.13,1.025));
 // Thick jambs in the floor plan keep click-to-walk and the analog stick in sync.
 const wall=(x,z,w,depth)=>({x,z,w,depth,si:0,co:1});
-const split=(z,gap)=>[-1,1].map(s=>wall(s*(5+gap/2),z,10-gap,.14));
+const split=(z,gap)=>[-1,1].map(s=>wall(s*(7.56+gap/2),z,15.12-gap,.14));
 const shared=[...stalls,...split(frontZ,1.84),
+  wall(4.84,16.45,1.92,.994),
+  ...[-1,1].flatMap(s=>[wall(s*11.95,18.2,5.6,3.36),wall(s*12.1,-10.36,5.1,2.31)]),
   ...[-1,1].flatMap(s=>[wall(s*8.2,18.1,2.85,3),wall(s*6.8,-10.5,5.7,2.35)])];
-const publicSpace=[...shared,wall(0,backZ-2,20,2.14),solid(checkout,-1.61,1.025)];
+const publicSpace=[...shared,wall(0,backZ-2,30.24,2.14),solid(checkout,-1.61,1.025)];
 const staffSpace=[...shared,...split(backZ,1.67),solid(checkout,-.02,1.025),solid(checkout,-1.61,-1.146)];
 const obstacles=staff=>staff?staffSpace:publicSpace;
 

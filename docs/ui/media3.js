@@ -1,4 +1,4 @@
-import {group,box,plane,image} from './mesh3.js?v=20261225-pho1';
+import {group,box,plane,image} from './mesh3.js?v=20261225-pho2';
 import {Vector3} from './lib/three.core.min.js';
 
 export const television={x:5.75,y:4.57,z:-3.76,yaw:-.32,w:4.64,h:2.61};

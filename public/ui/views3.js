@@ -10,6 +10,8 @@ const atBooth=(id,label,radius,tilt,offset)=>{
 export const views=[
   {id:'street',label:'Toàn cảnh phố',x:0,y:2.86,z:16.8,yaw:-.32,tilt:.31,radius:14.7,span:.88},
   {id:'front',label:'Mặt tiền cửa hàng',x:0,y:2.77,z:15.66,yaw:0,tilt:.065,radius:10.9,span:.75},
+  {id:'gate',label:'Bảo vệ và xe đẩy',x:5.79,y:1.08,z:16.85,yaw:-.34,tilt:.19,radius:5.15,span:.66},
+  {id:'aisle',label:'Dãy xe mua sắm',x:11.84,y:1.30,z:2.61,yaw:.02,tilt:.128,radius:7.9,span:.6},
   atBooth('veg','Khu rau củ',4.83,.17,-.31),
   atBooth('fish','Tủ mát',4.72,.164,.37),
   atBooth('pay','Quầy thu ngân',4.22,.15,-.32),
@@ -33,12 +35,12 @@ export function createViews(){
     az+=(locked.az-az)*u;tilt+=(locked.tilt-tilt)*u;zoom+=(locked.zoom-zoom)*u;
     const exterior=target.z>frontZ,tv=target.id==='tv';
     const portrait=Math.max(1,Math.min(1.84,1.22/cam.aspect));
-    const r=clamp(target.radius*zoom*portrait,tv?2.7:exterior?6.8:2.38,exterior?17.2:9.25);
+    const r=clamp(target.radius*zoom*portrait,tv?2.7:exterior?target.id==='gate'?4.5:6.8:2.38,exterior?17.2:9.25);
     const p=cam.position;
     p.set(focus.x+Math.sin(az)*r,clamp(focus.y+Math.tan(tilt)*r,.85,exterior?11.4:5.39),
       focus.z+Math.cos(az)*r);
     if(exterior)p.z=clamp(p.z,18.4,30.1);
-    else{p.x=clamp(p.x,-9.17,9.17);p.z=clamp(p.z,backZ+.6,frontZ-.5)}
+    else{p.x=clamp(p.x,-14.04,14.04);p.z=clamp(p.z,backZ+.6,frontZ-.5)}
     cam.lookAt(focus);
   }
   function cutaway(scene,cam){
