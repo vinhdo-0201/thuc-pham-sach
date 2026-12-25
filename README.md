@@ -27,6 +27,8 @@ Gian hàng có các nhóm rau củ, trái cây, thịt tươi, hải sản, th�
 
 ### [Dạo chợ 3D](https://vinhdo-0201.github.io/thuc-pham-sach/cho-3d/)
 
+Nếu iPhone bị văng ngay khi mở cảnh 3D, hãy [đặt lại về Mượt](https://vinhdo-0201.github.io/thuc-pham-sach/cho-3d/?quality=low) trong cùng trình duyệt. Liên kết này chỉ đổi chất lượng đồ họa. Trên màn hình cảm ứng, mức Cao chỉ áp dụng cho lần mở hiện tại.
+
 Ở vai **Người mua**, chọn **Lấy xe đẩy** hoặc nhấn **G** để nhân vật đến bãi bên cạnh bảo vệ. Bạn cũng có thể bấm trực tiếp vào dãy xe. Chọn **Trả xe** hoặc nhấn **G** lần nữa để đưa xe về bãi. Nhấn **Esc** để dừng tự đi. Đổi vai hoặc về lối vào sẽ trả xe. Các món đã chọn vẫn còn trong giỏ thử.
 
 **Xem TV** hoặc phím **T** mở TV phía trên quầy Trái cây. Kéo hoặc vuốt lên để nhìn trần, kéo xuống để cúi, nhấn **Home** để về góc dọc mặc định. Chọn **0,5×**, **1×**, **2×** hoặc **3×** ở mép trên để đổi tốc độ mô phỏng. TV và nhạc luôn chạy ở tốc độ thường.
