@@ -11,7 +11,7 @@ import {createDelivery} from './delivery3.js?v=20261226-tv6';
 import {articulate,cratePose} from './people3.js?v=20261226-tv6';
 import {PerspectiveCamera,Vector3} from './lib/three.core.min.js';
 import {shelfProducts} from './shelf3.js?v=20261226-tv6';
-import {buildMarket} from './market3.js?v=20261226-tv6';
+import {buildMarket} from './market3.js?v=20261226-cold7';
 import {renderer} from './render3.js?v=20261226-tv6';
 import {booths,visitors,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261226-tv6';
 import {angleDelta,createWalker,ease} from './motion3.js?v=20261226-tv6';

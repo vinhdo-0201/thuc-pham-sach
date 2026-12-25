@@ -30,11 +30,20 @@ export function labelPack(g,kind,w){
   if(kind==='enoki')plane(g,0,.143,.101,.15,.078,sticker,-.32);
   else plane(g,0,.053,kind==='meal'?.269:.254,Math.min(w*.71,.31),.076,sticker);
 }
-export function drinks(g,cold,x,y,i,j){
+export function drinks(g,cold,x,y,i,j,special=false){
   const k=(Math.floor(i/6)+j)%4;
-  const color=(cold?['#d5ebea','#8ac0ae','#77a9ce','#e0d6bf']:['#ffac39','#cb5340','#f1ce57','#83af45'])[k];
-  const name=(cold?['Sữa tươi','Hạt sen','Ít đường','Yến mạch']:['Cam','Dâu','Dứa','Ổi'])[k];
-  const wrap=label(name,cold?'#225576':'#285844',cold?'SỮA • 4°C':'ÉP LẠNH');
+  if(special&&!cold){
+    const color=['#bc2035','#087c58','#ea6616','#45329e'][k];
+    const title=['Cola','Chanh ga','Soda cam','Soda nho'][k];
+    const can=group(g,x,y+.038,.37);
+    tube(can,0,.133,0,.071,.071,.248,color,10);
+    for(const h of [.006,.26])tube(can,0,h,0,.069,.069,.012,'#ccd9dd',10).finish='metal';
+    plane(can,0,.139,.072,.112,.087,label(title,color,'CÓ GA • 330 ml'));
+    return;
+  }
+  const color=special?['#ff94b1','#97563b','#94c76f','#fad462'][k]:(cold?['#d5ebea','#8ac0ae','#77a9ce','#e0d6bf']:['#ffac39','#cb5340','#f1ce57','#83af45'])[k];
+  const name=special?['Sữa dâu','Sữa cacao','Sữa đậu','Sữa chuối'][k]:(cold?['Sữa tươi','Hạt sen','Ít đường','Yến mạch']:['Cam','Dâu','Dứa','Ổi'])[k];
+  const wrap=label(name,special?['#b82155','#703623','#387540','#945e11'][k]:cold?'#225576':'#285844',cold?'SỮA • 4°C':'ÉP LẠNH');
   const item=group(g,x,y+.038,.355,.042*Math.sin(i*43+j));
   if(cold){
     box(item,0,.144,0,.144,.286,.15,color);

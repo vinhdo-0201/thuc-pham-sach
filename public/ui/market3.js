@@ -189,6 +189,7 @@ function city(root){
 // Shallow display refrigerators stay behind the collision line along each wall.
 function cooler(frame,x,z,cool){
   const g=group(frame,x,0,z),edge='#2a4748',silver='#bccdc5';
+  const special=Math.abs(x)>6;
   cabinetDetails(g);
   box(g,0,1.236,.073,4.818,2.472,.193,edge,.032);
   box(g,0,1.303,.175,4.61,1.92,.046,cool?'#c8e8e8':'#fff3d8');
@@ -200,7 +201,7 @@ function cooler(frame,x,z,cool){
     box(g,0,y,.52,4.688,.042,.017,white).unlit=true;
     for(let i=-13;i<=13;i++){
       const n=i+13,u=i*.168;
-      drinks(g,cool,u,y,n,j);
+      drinks(g,cool,u,y,n,j,special);
       if(n%4===0)box(g,u,y,.535,.18,.049,.01,'#f2cb6b');
     }
   }
@@ -222,7 +223,7 @@ function cooler(frame,x,z,cool){
   const pic=image(640,64,(c,w,h)=>{
     c.fillStyle=edge;c.fillRect(0,0,w,h);
     c.fillStyle=white;c.font='bold 44px Inter,"Segoe UI","DejaVu Sans",Arial,sans-serif';c.textAlign='center';
-    c.fillText(cool?'SỮA TƯƠI | 4°C':'NƯỚC ÉP | 4°C',320,48,602);
+    c.fillText(special?(cool?'SỮA HỘP | 4°C':'NƯỚC NGỌT | 4°C'):cool?'SỮA TƯƠI | 4°C':'NƯỚC ÉP | 4°C',320,48,602);
   });
   plane(g,0,2.36,.594,2.11,.21,pic);
 }
