@@ -42,7 +42,7 @@ body.tour-only{background:#f3f6f2;color:#142f28}
 .cv-sky,#market-canvas,.tour-wait,.market-fallback,#scene-film{position:absolute;inset:0;width:100%;height:100%}
 .cv-sky{background:radial-gradient(ellipse 23% 5% at 19% 12%,#fffcf3d9,transparent),radial-gradient(ellipse 15% 5% at 63% 8%,#fff8eebf,transparent),linear-gradient(#78bada,#fcefd3 53%,#b9d7ae 65%)}
 .by-night .cv-sky{background:linear-gradient(#172842,#465477 43%,#927a73)}
-#market-canvas{display:block;cursor:grab;touch-action:pan-y;outline:none}
+#market-canvas{display:block;cursor:grab;touch-action:none;outline:none}
 #market-canvas:active{cursor:grabbing}
 #market-canvas:focus-visible{outline:3px solid var(--leaf);outline-offset:-4px}
 .market-fallback,#scene-film{pointer-events:none}
@@ -449,20 +449,25 @@ body.tour-expanded{overflow:hidden}
 /* Quick views and independent sound / TV transport, inside the fullscreen root. */
 .golden .cv-sky{background:radial-gradient(ellipse 23% 24% at 24% 27%,#fffbdc,#ffcf8380,transparent),linear-gradient(#889ec9,#facbaa 44%,#e6ad70)}
 .golden #scene-film{box-shadow:inset 0 0 98px #5d240c26;background:linear-gradient(#fab5690a,transparent 64%,#4f1c173a)}
-#tour :is(.view-picker,.media-toggle,.go-back){
+#tour :is(.view-bar,.media-toggle,.go-back){
   display:flex;align-items:center;justify-content:center;gap:7px;position:absolute;z-index:2;
   left:19px;top:159px;height:38px;padding:0 14px;background:var(--glass);color:var(--pine);
   border-radius:12px;box-shadow:var(--lift);font-size:.82rem;font-weight:680;backdrop-filter:blur(12px)
 }
+#tour .view-bar{padding:0;gap:0}
+#tour .view-bar button{height:100%;display:flex;align-items:center;gap:6px;padding:0 12px;color:inherit;font:inherit;border-radius:12px}
+#tour .view-bar .tv-shortcut{color:#fff;background:#10543f}
+#tour .view-bar .tv-shortcut:hover{background:#167153}
+#tour .tv-view .tv-shortcut{display:none}
 #tour .media-toggle{top:205px}
 #tour .go-back{top:19px;color:white;background:#123b33ed}
-#tour :is(.view-picker,.media-toggle,.go-back):hover{background:#e7f4dc;color:#113b30}
-#tour #viewport:is(.watching,.view-mode) .view-picker{top:68px}
+#tour :is(.view-bar,.media-toggle,.go-back):hover{background:#e7f4dc;color:#113b30}
+#tour #viewport:is(.watching,.view-mode) .view-bar{top:68px}
 #tour #viewport:is(.watching,.view-mode) .media-toggle{top:114px}
-#tour #viewport.watching .view-picker{top:19px}
+#tour #viewport.watching .view-bar{top:19px}
 #tour #viewport.watching .media-toggle{top:65px}
 #tour #viewport.view-mode :is(.follow-customer,.locator,#joystick,.tour-actions,#interact),
-#tour #viewport:is(.on-trip,.overhead) :is(.view-picker,.media-toggle){display:none}
+#tour #viewport:is(.on-trip,.overhead) :is(.view-bar,.media-toggle){display:none}
 #tour .panel-views,#tour .panel-time{width:min(430px,94vw)}
 .view-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:15px;gap:9px}
 .view-list button{border:1px solid var(--rule);font-size:.92rem;font-weight:640;padding:15px 9px;border-radius:13px}
@@ -491,18 +496,90 @@ body.tour-expanded{overflow:hidden}
 #media-player :is(p,.av-note){font-size:.72rem;line-height:1.4;color:#d0e1d7;margin-top:10px}
 #media-player .av-note{color:#ffd096}
 #media-player .av-note:empty{display:none}
-@media(max-width:1000px){#tour :is(.media-toggle,.view-picker){left:14px;top:149px}#tour .media-toggle{top:196px}}
+#tour .is-staff .media-toggle{background:#d0f69e;color:#103c2c}
+#media-player .av-add{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 7px}
+#media-player .av-add button{background:#d1f6ac;color:#103c2c;min-height:37px;font-size:.8rem}
+#media-player .av-add button:before{content:"+";margin-right:5px;font-size:1.05rem;vertical-align:-1px}
+#media-player .av-add button:hover{background:#e4ffcc}
+#media-player .av-staff small{display:block;font-size:.72rem;line-height:1.4;color:#cce2d7}
+#media-player .av-status:not(:empty){color:#ffdda6;margin-top:5px}
+#media-player .av-source{display:flex;align-items:center;gap:7px}
+#media-player .av-source select{min-width:0;flex:1}
+#media-player button[data-av=remove]{color:#ffddbc}
+@media(max-width:1000px){#tour :is(.media-toggle,.view-bar){left:14px;top:149px}#tour .media-toggle{top:196px}}
 @media(max-width:760px),(max-height:520px){
-  #tour :is(.media-toggle,.view-picker,.go-back){height:33px;padding:0 10px;font-size:.73rem;left:10px;top:122px}
+  #tour :is(.media-toggle,.view-bar,.go-back){height:33px;padding:0 10px;font-size:.73rem;left:10px;top:122px}
+  #tour .view-bar{padding:0}
+  #tour .view-bar button{padding:0 9px}
   #tour .media-toggle{top:161px}
   #tour .go-back{top:10px}
-  #tour #viewport:is(.watching,.view-mode) .view-picker{top:50px}
+  #tour #viewport:is(.watching,.view-mode) .view-bar{top:50px}
   #tour #viewport:is(.watching,.view-mode) .media-toggle{top:89px}
-  #tour #viewport.watching .view-picker{top:10px}
+  #tour #viewport.watching .view-bar{top:10px}
   #tour #viewport.watching .media-toggle{top:49px}
   #media-player{top:8px;left:8px;padding:10px;width:min(348px,calc(100% - 16px));max-height:calc(100% - 16px)}
   #media-player button{font-size:.69rem;padding:7px}
   #media-player .av-line{flex-wrap:wrap}
   #tour .watch-controls [data-tour=reverse]{max-width:47px;font-size:.65rem;line-height:1.18;white-space:normal}
 }
-@media(max-height:480px){#tour #viewport:not(.watching,.view-mode) .media-toggle{left:123px;top:122px}}
+@media(max-height:480px) and (min-width:555px){
+  #tour #viewport:not(.watching,.view-mode) .media-toggle{left:197px;top:122px}
+}
+
+#tour #trolley[aria-pressed=true]{background:#26624c;color:#edffd5}
+#tour #trolley:hover{background:#ffffff29}
+@media(max-width:670px){
+  #viewport:not(.is-staff) .tour-actions{width:min(470px,calc(100% - 12px));gap:2px;padding:5px}
+  #viewport:not(.is-staff) .tour-actions button{
+    flex:1;flex-direction:column;position:relative;gap:4px;min-width:0;min-height:53px;
+    padding:4px 1px;font-size:clamp(.63rem,2.88vw,.79rem);letter-spacing:-.025em
+  }
+  #viewport:not(.is-staff) .tour-actions button svg{display:block;width:19px;height:19px}
+  #viewport:not(.is-staff) .tour-actions b{position:absolute;top:0;right:0;font-size:.65rem;min-width:16px;padding:1px 3px}
+  #viewport:not(.is-staff) .tour-actions #street{flex:1.16}
+}
+@media(max-width:760px) and (orientation:portrait){
+  #viewport.tv-view .tour-tools{top:auto;bottom:10px;left:50%;right:auto;transform:translateX(-50%);flex-direction:row}
+  #viewport.tv-view .tour-tools button{width:min(38px,10.2vw);height:36px;margin:0}
+  #viewport.tv-view .tour-tools button:before{display:none}
+}
+
+#tour .sim-speed{
+  position:absolute;z-index:2;top:19px;left:262px;display:flex;align-items:center;gap:5px;
+  background:var(--glass);box-shadow:var(--lift);border-radius:12px;padding:4px 4px 4px 11px;
+  font-size:.78rem;font-weight:650;color:var(--pine)
+}
+#tour .sim-speed select{
+  margin:0;width:auto;padding:5px;border:0;border-radius:9px;background:#e2f4dc;
+  color:#104334;min-height:31px;font:inherit;cursor:pointer
+}
+#tour .sim-speed select:focus-visible{outline:2px solid var(--focus)}
+#tour #viewport:is(.view-mode,.watching) .sim-speed{top:19px;left:163px}
+#tour #viewport.watching .sim-speed{left:225px}
+#tour #viewport.overhead .sim-speed{display:none}
+@media(max-width:1000px){
+  #tour .sim-speed{top:14px;left:248px}
+}
+@media(max-width:800px),(max-height:540px){
+  #tour .sim-speed,#tour #viewport:is(.view-mode,.watching) .sim-speed{
+    top:10px;left:auto;right:64px;font-size:.74rem;padding:3px 4px 3px 8px
+  }
+}
+@media(max-width:400px),(max-height:540px){
+  #tour .sim-speed span{display:none}
+  #tour .sim-speed{padding:3px}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #tour .sim-speed,#tour #viewport:is(.view-mode,.watching) .sim-speed{right:94px}
+}
+@media(max-width:760px) and (orientation:portrait){
+  #tour #viewport:not(.watching,.view-mode) .follow-customer{top:37%}
+  #tour #viewport:not(.watching,.view-mode) .view-bar{top:calc(37% + 39px)}
+  #tour #viewport:not(.watching,.view-mode) .media-toggle{top:calc(37% + 78px)}
+}
+@media(max-width:760px) and (max-height:685px) and (orientation:portrait){
+  #tour #viewport:not(.watching,.view-mode) .follow-customer{top:36%;padding-block:5px}
+  #tour #viewport:not(.watching,.view-mode) .view-bar{top:calc(36% + 32px)}
+  #tour #viewport:not(.watching,.view-mode) .media-toggle{top:calc(36% + 69px)}
+  #tour #joystick{bottom:85px;width:73px;height:73px}
+}

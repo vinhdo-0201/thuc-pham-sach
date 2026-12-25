@@ -1,17 +1,17 @@
-import {createAisles} from './carts3.js?v=20261225-pho2';
-import {mountTV} from './media3.js?v=20261225-pho2';
-import {kitFor} from './manutdKits3.js?v=20261225-pho2';
-import {addAccessories} from './jersey3.js?v=20261225-pho2';
-import {scaleAtTill,cabinetDetails,garnish,drinks,divider,foliage,counterShadows} from './storeEnvironment3.js?v=20261225-pho2';
-import {outfitCart,catalogue} from './shopping3.js?v=20261225-pho2';
-import {buildExterior} from './arrival3.js?v=20261225-pho2';
-import {mats} from './life3.js?v=20261225-pho2';
-import {stockBin,shelfProducts,rackOrigin} from './shelf3.js?v=20261225-pho2';
-import {orchard} from './produce3.js?v=20261225-pho2';
-import {fitRegister} from './register3.js?v=20261225-pho2';
-import {person} from './people3.js?v=20261225-pho2';
-import {box,ball,tube,plane,group,half,tau,hoop,image,shade,seeded,bake} from './mesh3.js?v=20261225-pho2';
-import {booths,plants,visitors,register,frontZ,backZ} from './plan3.js?v=20261225-pho2';
+import {createAisles,buyerTrolley} from './carts3.js?v=20261225-xe3';
+import {mountTV} from './media3.js?v=20261225-xe3';
+import {kitFor} from './manutdKits3.js?v=20261225-xe3';
+import {addAccessories} from './jersey3.js?v=20261225-xe3';
+import {scaleAtTill,cabinetDetails,garnish,drinks,divider,foliage,counterShadows} from './storeEnvironment3.js?v=20261225-xe3';
+import {outfitCart,catalogue} from './shopping3.js?v=20261225-xe3';
+import {buildExterior} from './arrival3.js?v=20261225-xe3';
+import {mats} from './life3.js?v=20261225-xe3';
+import {stockBin,shelfProducts,rackOrigin} from './shelf3.js?v=20261225-xe3';
+import {orchard} from './produce3.js?v=20261225-xe3';
+import {fitRegister} from './register3.js?v=20261225-xe3';
+import {person} from './people3.js?v=20261225-xe3';
+import {box,ball,tube,plane,group,half,tau,hoop,image,shade,seeded,bake} from './mesh3.js?v=20261225-xe3';
+import {booths,plants,visitors,register,frontZ,backZ} from './plan3.js?v=20261225-xe3';
 const pi=Math.PI,white='#fff5d9',wood='#ad6639',oak='#ca884d',honey='#e8ad68',trim='#75422b',pine='#175641',gold='#eabb6e';
 const lamp=[1,.96,.76],skyline=[.28,.385,.58],signLight=[.86,.86,.95];
 let rand=seeded(),harvest;
@@ -300,17 +300,18 @@ function room(root,photos){
   }
   for(const z of [-5.5,-.7,6.8,11.3]){
     for(const x of [-7.15,-2.55,2.55,7.15]){
-      const pendant=group(root,x,0,z,0,true);pendants.push(pendant);
+      const px=z===6.8&&x===2.55?5.05:x;
+      const pendant=group(root,px,0,z,0,true);pendants.push(pendant);
       const height=4.42+wiggle(.4);
       tube(pendant,0,(6.16+height)/2,0,.024,.024,6.16-height,trim,6);
       tube(pendant,0,height+.06,0,.09,.1,.21,gold);
       tube(pendant,0,height-.13,0,.115,.432,.295,pine,16);
       tube(pendant,0,height-.29,0,.432,.437,.037,gold,16);
-      pendant.bulbs=[[x,height-.31,z,.50]];
+      pendant.bulbs=[[px,height-.31,z,.50]];
       const bulb=ball(pendant,0,height-.31,0,.18,.14,.18,'#fff1b5');bulb.unlit=true;bulb.tone=lamp;
     }
   }
-  for(const z of [-5.07,4.9,10.2]){
+  for(const z of [-5.07,.25,10.2]){
     const row=group(root,0,0,z,0,true);strings.push(row);
     for(let i=-14;i<14;i++){
       const start=4.25+.0063*i*i,end=4.25+.0063*(i+1)**2;
@@ -680,6 +681,9 @@ export function buildMarket(products=[],photos){
   seller.body.visible=false;
   const player=person(world,0,0,pi,{style:'ponytail',shirt:'#195642',pants:'#242f48',basket:true,player:true,locks:'#3b221c'});
   player.carrying=hold(player);
+  player.handle.accessory=true;
+  player.role='thu';
+  const trolley=buyerTrolley(world);
   for(const a of [...people,...aisles.people,player,seller])for(const leg of a.legs){
     const disc=leg.shade=group(world,0,.002,0,0,true);
     disc.noShadow=disc.transparent=true;
@@ -712,5 +716,5 @@ export function buildMarket(products=[],photos){
   }
   const showSale=stands.find(b=>b.id==='pay').node.showSale;
   const draws=bake(world),goods=catalogue(stands,draws);
-  return {world,stands,people,aisles,roster:[...people,...aisles.people],cashier,player,seller,shadow,trail,target,scanner,changeCard,showSale,...roomParts,draws,goods,updatePrices};
+  return {world,stands,people,aisles,trolley,roster:[...people,...aisles.people,player],cashier,player,seller,shadow,trail,target,scanner,changeCard,showSale,...roomParts,draws,goods,updatePrices};
 }

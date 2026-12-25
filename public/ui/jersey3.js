@@ -74,8 +74,10 @@ export function jerseyCanvas(k,size=1024){
         c.strokeStyle=away?cream:'#660516';c.lineWidth=6;c.lineJoin='round';
         c.fillStyle=ink;c.font='900 49'+face;
         const name=k.name.toUpperCase(),n=String(k.number);
-        c.strokeText(name,0,182,241);c.fillText(name,0,182,241);
-        c.font='900 276'+face;c.lineWidth=12;c.strokeText(n,0,419,218);
+        // The long hair of the first supporter covers the shoulder blades.
+        const baseline=k.role==='female'?235:182;
+        c.strokeText(name,0,baseline,241);c.fillText(name,0,baseline,241);
+        c.font=(k.role==='female'?'900 216':'900 276')+face;c.lineWidth=12;c.strokeText(n,0,419,218);
         c.strokeStyle=away?trim:gold;c.lineWidth=5;c.strokeText(n,0,419,218);c.fillText(n,0,419,218);
         c.font='bold 14'+face;c.fillText('M U F C',0,453);
       }

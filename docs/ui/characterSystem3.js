@@ -1,10 +1,10 @@
 import {AnimationMixer,Group,Vector3,Quaternion,Euler,LoopOnce,Box3,Frustum,Matrix4,Sphere} from './lib/three.core.min.js';
-import {dressSupporter} from './jersey3.js?v=20261225-pho2';
-import {AssetLoader,shopperRoles} from './assetLoader3.js?v=20261225-pho2';
-import {models} from './models3.js?v=20261225-pho2';
-import {createLighting} from './lighting3.js?v=20261225-pho2';
-import {registerState,till,take} from './timing3.js?v=20261225-pho2';
-import {ground} from './life3.js?v=20261225-pho2';
+import {dressSupporter} from './jersey3.js?v=20261225-xe3';
+import {AssetLoader,shopperRoles} from './assetLoader3.js?v=20261225-xe3';
+import {models} from './models3.js?v=20261225-xe3';
+import {createLighting} from './lighting3.js?v=20261225-xe3';
+import {registerState,till,take} from './timing3.js?v=20261225-xe3';
+import {ground} from './life3.js?v=20261225-xe3';
 
 // +Z forward means anatomical right at -X. Hand space is fingers down,
 // thumb towards +Z. Correct different local bind axes here, in XYZ radians.
@@ -119,7 +119,7 @@ export function makeRig(actor,root,clips,anisotropy=4){
   const saved=corrected.map(o=>o.quaternion.clone());
   let active,last,cycle;
   const uniform=dressSupporter(root,actor,anisotropy);
-  const coat=actor.pushing&&root.getObjectByName('Outfit');
+  const coat=(actor.pushing||actor.player)&&root.getObjectByName('Outfit');
   if(coat){
     coat.material=coat.material.clone();
     coat.material.color.set(actor.shirt).lerp({r:1,g:1,b:1},.32);
@@ -225,7 +225,7 @@ export function characterSystem(canvas,gl,actors,maxAniso){
     const roster=actors.map((actor,i)=>({actor,role:actor.role||(actor.employee?'cashier':shopperRoles[i])}));
     // Start with the foreground shoppers and clerk. A slow or missing role
     // keeps its own articulated fallback, without delaying the rest.
-    const priority=({actor})=>actor.employee?3:actor.kit?.accessory==='sling'?2:actor.kit?1:0;
+    const priority=({actor})=>actor.player?4:actor.employee?3:actor.kit?.accessory==='sling'?2:actor.kit?1:0;
     roster.sort((a,b)=>priority(b)-priority(a));
     async function worker(){
       while(!stopped&&roster.length){

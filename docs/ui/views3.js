@@ -1,7 +1,7 @@
 import {Vector3} from './lib/three.core.min.js';
-import {booths,frontZ,backZ,local} from './plan3.js?v=20261225-pho2';
-import {television} from './media3.js?v=20261225-pho2';
-import {ease} from './motion3.js?v=20261225-pho2';
+import {booths,frontZ,backZ,local} from './plan3.js?v=20261225-xe3';
+import {television} from './media3.js?v=20261225-xe3';
+import {ease} from './motion3.js?v=20261225-xe3';
 
 const atBooth=(id,label,radius,tilt,offset)=>{
   const b=booths.find(s=>s.id===id);
@@ -20,6 +20,31 @@ export const views=[
 ];
 export const times=['Ban ngày','Chiều vàng','Buổi tối'];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const smooth=n=>{const a=clamp(n,0,1);return a*a*(3-2*a)};
+// Negative pitch looks up. Separate eye height from pitch above the horizon,
+// so an upward drag never takes the follow camera through the floor.
+export const limitTilt=(tilt,first)=>clamp(tilt,-1.45,first?1.27:.89);
+export function playerView({first,tilt,yaw,zoom,cart,aspect,framing,facade,x,z}){
+  if(first)return {pitch:tilt,orbit:yaw,r:0,height:1.61,fov:Math.min(83,Math.max(63,76/aspect))};
+  const narrow=aspect<1.1;
+  const normal=smooth(tilt/.257);
+  const up=smooth(-tilt/1.32);
+  const lobby=smooth(1-Math.hypot(x,z-6.2)/4.6)*smooth(Math.cos(yaw));
+  const side=cart?-.45*(1-facade):0;
+  const portrait=smooth((1.7-aspect)/1.05);
+  const orbit=yaw+side+(-.71-side)*portrait*lobby;
+  const distance=zoom*(narrow?1.09:1)*(1-framing)+(narrow?1.88:2.04)*framing;
+  const follow=distance*(1-up)+.43*up;
+  const offset=(narrow?.045:0)+(cart?.105:0);
+  const pitch=tilt+((offset*(1-lobby)-.116*lobby)*(1-framing)-.133*framing)*normal;
+  const target=(cart?1.19:1.635)-.347*framing;
+  const aim=target+(2.1-target)*lobby*(1-up);
+  const slope=Math.tan(Math.max(0,pitch));
+  const r=slope>0?Math.min(follow,(5.35-aim)/slope):follow;
+  const height=aim+slope*r;
+  const fov=narrow?68:Math.max(aspect<1.52?57:49,49+lobby*14);
+  return {pitch,orbit,r,height,fov};
+}
 export function createViews(){
   let target=null,az=0,tilt=0,zoom=1,last=0;
   const focus=new Vector3(),locked={az:0,tilt:0,zoom:1};

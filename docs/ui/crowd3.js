@@ -1,11 +1,11 @@
 // Separate shopping lists, baskets and a FIFO queue. Sales use the tab's practice store.
-import {kitFor} from './manutdKits3.js?v=20261225-pho2';
-import {booths,checkout,visitors,slide,open,frontZ,bounds} from './plan3.js?v=20261225-pho2';
-import {steer,queuePoint,clearance,route,playerSpace} from './navigation3.js?v=20261225-pho2';
-import {createWalker,angleDelta} from './motion3.js?v=20261225-pho2';
-import {pickupSpot} from './shelf3.js?v=20261225-pho2';
-import {take,till,paymentStart,registerState} from './timing3.js?v=20261225-pho2';
-import {seeded} from './mesh3.js?v=20261225-pho2';
+import {kitFor} from './manutdKits3.js?v=20261225-xe3';
+import {booths,checkout,visitors,slide,open,frontZ,bounds} from './plan3.js?v=20261225-xe3';
+import {steer,queuePoint,clearance,route,playerSpace} from './navigation3.js?v=20261225-xe3';
+import {createWalker,angleDelta} from './motion3.js?v=20261225-xe3';
+import {pickupSpot} from './shelf3.js?v=20261225-xe3';
+import {take,till,paymentStart,registerState} from './timing3.js?v=20261225-xe3';
+import {seeded} from './mesh3.js?v=20261225-xe3';
 const pi=Math.PI, distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const shelves=booths.filter(b=>b.category);
 const entrance={x:-.79,z:13.13},outward={x:.8,z:13.18};
@@ -25,7 +25,7 @@ export function createCrowd(store,onChange=()=>{}){
     if(!route(c))c.stage='retry';
   }
   const covers=(player,spot)=>player&&player.visible!==false&&
-    Math.min(distance(player,spot.stance),distance(player,spot.point))<playerSpace;
+    Math.min(distance(player,spot.stance),distance(player,spot.point))<playerSpace+(player.extraSpace||0);
   function next(c,locked,visitor){
     while(c.route.length){
       const b=c.route.shift();
@@ -70,7 +70,7 @@ export function createCrowd(store,onChange=()=>{}){
     const offset=Math.floor(rand()*4);
     for(let i=0;i<4;i++){
       const x=-.84-((i+offset)%4)*1.21,z=bounds.bottom;
-      if([...customers,player].some(p=>p&&p.visible!==false&&distance(p,{x,z})<clearance))continue;
+      if([...customers,player].some(p=>p&&p.visible!==false&&distance(p,{x,z})<clearance+(p.extraSpace||0)))continue;
       c.walker.reset();
       Object.assign(c.walker.p,{x,z,face:pi});
       Object.assign(c,{x,z,face:pi,visible:true,visit:c.visit+1,turn:0,anim:0,phase:0,vx:0,vz:0,delay:0,pace:1});

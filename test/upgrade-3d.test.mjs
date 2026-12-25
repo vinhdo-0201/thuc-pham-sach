@@ -66,7 +66,7 @@ test('Hai kênh độc lập, lặp tệp và danh sách, tua qua mốc giờ, b
   globalThis.document={createElement:()=>{const e=elem();els.push(e);return e}};
   globalThis.Option=class{constructor(n){this.text=n}};
   globalThis.fetch=async()=>({ok:true,json:async()=>({tv:['a.mp4','b.webm'],music:['a.mp3','b.mp3']})});
-  const drawer={querySelectorAll:()=>sections};
+  const manager={hidden:true},drawer={querySelectorAll:()=>sections,querySelector:k=>k==='.av-staff'?manager:elem()};
   const media=createMedia({querySelector:()=>drawer},(el,type,fn)=>el[['error','play','pause'].includes(type)?type+'Event':type]=fn,()=>{},new AbortController().signal);
   await new Promise(resolve=>setImmediate(resolve));
   const [tv,music]=els;

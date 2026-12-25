@@ -98,7 +98,7 @@ test('Camera theo đúng khách, bỏ qua người đã rời đi và khôi ph�
   c[4].visible=true;assert.equal(subject(c,c[3]),c[4]);
   const bar={firstElementChild:{children:[{},{},{}]},querySelector:()=>({setAttribute(){}})};
   const view=createWatch({classList:{toggle(){}},querySelector:()=>bar});
-  view.set(c[3]);view.slow();
+  view.set(c[3]);view.setRate(.5);
   assert.equal(view.rate,.5);
   for(const aspect of [.48,1,1.8]){
     const cam=new PerspectiveCamera(53,aspect,.08,60);

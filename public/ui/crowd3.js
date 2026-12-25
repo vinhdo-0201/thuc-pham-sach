@@ -25,7 +25,7 @@ export function createCrowd(store,onChange=()=>{}){
     if(!route(c))c.stage='retry';
   }
   const covers=(player,spot)=>player&&player.visible!==false&&
-    Math.min(distance(player,spot.stance),distance(player,spot.point))<playerSpace;
+    Math.min(distance(player,spot.stance),distance(player,spot.point))<playerSpace+(player.extraSpace||0);
   function next(c,locked,visitor){
     while(c.route.length){
       const b=c.route.shift();
@@ -70,7 +70,7 @@ export function createCrowd(store,onChange=()=>{}){
     const offset=Math.floor(rand()*4);
     for(let i=0;i<4;i++){
       const x=-.84-((i+offset)%4)*1.21,z=bounds.bottom;
-      if([...customers,player].some(p=>p&&p.visible!==false&&distance(p,{x,z})<clearance))continue;
+      if([...customers,player].some(p=>p&&p.visible!==false&&distance(p,{x,z})<clearance+(p.extraSpace||0)))continue;
       c.walker.reset();
       Object.assign(c.walker.p,{x,z,face:pi});
       Object.assign(c,{x,z,face:pi,visible:true,visit:c.visit+1,turn:0,anim:0,phase:0,vx:0,vz:0,delay:0,pace:1});

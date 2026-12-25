@@ -31,7 +31,7 @@ function replan(c,player,customers){
   const avoid=[];
   for(const other of [...customers,player]){
     if(!other||other===c||other.visible===false)continue;
-    const r=Math.min(clearance+.035,Math.hypot(other.x-c.x,other.z-c.z)-.001);
+    const r=Math.min(other===player&&player.extraSpace?playerSpace+player.extraSpace+.035:clearance+.035,Math.hypot(other.x-c.x,other.z-c.z)-.001);
     if(r>0&&Math.hypot(other.x-c.goal.x,other.z-c.goal.z)>r)
       avoid.push({x:other.x,z:other.z,r});
   }
@@ -49,7 +49,8 @@ export function steer(c,dt,player,customers){
   const planted=c.stage==='browse'||c.stage==='pay';
   // If the player is using this exact till spot the head of the FIFO
   // must wait. Replanning every frame cannot free an occupied destination.
-  const occupied=player&&player.visible!==false&&Math.hypot(player.x-c.goal.x,player.z-c.goal.z)<playerSpace;
+  const space=playerSpace+(player?.extraSpace||0);
+  const occupied=player&&player.visible!==false&&Math.hypot(player.x-c.goal.x,player.z-c.goal.z)<space;
   if(c.blocked>.65&&!planted&&!occupied)replan(c,player,customers);
   const dx=p.x-ox,dz=p.z-oz,lag=Math.hypot(dx,dz);
   const distance=Math.hypot(c.goal.x-ox,c.goal.z-oz);
@@ -62,7 +63,7 @@ export function steer(c,dt,player,customers){
     const x=ox-other.x,z=oz-other.z,d=Math.hypot(x,z)||.0001;
     if(d>2.85)continue;
     const line=queued(c)&&queued(other);
-    const gap=other===player?playerSpace:line&&Math.abs(x)<.45?1.23:clearance;
+    const gap=other===player?space:line&&Math.abs(x)<.45?1.23:clearance;
     if(d<gap+.18)near.push({other,gap,d});
     if(planted||distance<.04||lag<.006)continue;
     const u=vx-(other.vx||0),v=vz-(other.vz||0);
@@ -110,7 +111,7 @@ export function steer(c,dt,player,customers){
     const x=c.x-other.x,z=c.z-other.z,length=Math.hypot(x,z),r=Math.min(gap,d);
     if(length<r&&length>0)slide(c,x*(r/length-1),z*(r/length-1));
   }
-  if(near.some(({other,gap,d})=>Math.hypot(c.x-other.x,c.z-other.z)<Math.min(gap,clearance,d)-1e-7)){
+  if(near.some(({other,gap,d})=>Math.hypot(c.x-other.x,c.z-other.z)<Math.min(gap,other===player?space:clearance,d)-1e-7)){
     c.x=ox;c.z=oz;
   }
   // Two simultaneous contact projections may reverse a stride at a corner.

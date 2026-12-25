@@ -73,35 +73,36 @@ export function open(x,z,extra=0,staff=false){
 }
 
 // Use small steps, pushing only along the contact normal so tangential motion survives.
-export function slide(pos,dx,dz,staff=false){
+export function slide(pos,dx,dz,staff=false,extra=0){
+  const r=radius+extra;
   const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.042));
   for(let i=0;i<steps;i++){
     let x=pos.x+dx/steps,z=pos.z+dz/steps;
     for(let pass=0;pass<3;pass++){
-      x=limit(x,bounds.left,bounds.right);
-      z=limit(z,bounds.top,bounds.bottom);
+      x=limit(x,bounds.left+extra,bounds.right-extra);
+      z=limit(z,bounds.top+extra,bounds.bottom-extra);
       let contact=false;
       for(const b of obstacles(staff)){
         const rx=x-b.x,rz=z-b.z;
-        if(Math.max(Math.abs(rx),Math.abs(rz))>b.w/2+b.depth+radius)continue;
+        if(Math.max(Math.abs(rx),Math.abs(rz))>b.w/2+b.depth+r)continue;
         const u=rx*b.co-rz*b.si,d=rx*b.si+rz*b.co;
         const a=u-limit(u,-b.w/2,b.w/2), c=d-limit(d,-b.depth,b.depth);
         const dist=a*a+c*c;
-        if(dist>=radius*radius||!dist)continue;
-        const push=(radius+.00001)/Math.sqrt(dist)-1;
+        if(dist>=r*r||!dist)continue;
+        const push=(r+.00001)/Math.sqrt(dist)-1;
         x+=(a*b.co+c*b.si)*push;
         z+=(c*b.co-a*b.si)*push;
         contact=true;
       }
       for(const t of circles){
         const a=x-t.x,c=z-t.z,dist=a*a+c*c;
-        if(dist>=t.r*t.r||!dist)continue;
-        const push=(t.r+.00001)/Math.sqrt(dist)-1;
+        if(dist>=(t.r+extra)**2||!dist)continue;
+        const push=(t.r+extra+.00001)/Math.sqrt(dist)-1;
         x+=a*push;z+=c*push;contact=true;
       }
       if(!contact)break;
     }
-    if(open(x,z,0,staff)){pos.x=x;pos.z=z}
+    if(open(x,z,extra,staff)){pos.x=x;pos.z=z}
   }
 }
 
@@ -143,11 +144,11 @@ export function line(a,b,pad=0,staff=false){
 }
 
 // Look for a nearby walkable point when the user taps beside a plant or a wall.
-export function floorTarget(target,staff=false){
-  if(open(target.x,target.z,0,staff))return target;
-  for(let r=.09;r<.96;r+=.09)for(let j=0;j<20;j++){
+export function floorTarget(target,staff=false,extra=0){
+  if(open(target.x,target.z,extra,staff))return target;
+  for(let r=.09;r<.96+extra;r+=.09)for(let j=0;j<20;j++){
     const x=target.x+r*Math.cos(j*Math.PI/10),z=target.z+r*Math.sin(j*Math.PI/10);
-    if(open(x,z,.025,staff))return {x,z};
+    if(open(x,z,extra+.025,staff))return {x,z};
   }
   return null;
 }
@@ -177,21 +178,21 @@ function dequeue(heap){
   }
   return best;
 }
-export function pathTo(a,b,staff=false,avoid=[]){
+export function pathTo(a,b,staff=false,avoid=[],extra=0){
   const clear=(p,q,pad=0)=>{
     if(avoid.length){
       const dx=q.x-p.x,dz=q.z-p.z,inv=1/(dx*dx+dz*dz||1);
       for(const t of avoid)if(clipsDisk(p.x-t.x,p.z-t.z,dx,dz,inv,t.r))return false;
     }
-    return line(p,q,pad,staff);
+    return line(p,q,pad+extra,staff);
   };
   if(!b)return [];
-  if(!open(b.x,b.z,0,staff))return [];
+  if(!open(b.x,b.z,extra,staff))return [];
   if(clear(a,b))return [b];
   const s=.28,queue=[{x:a.x,z:a.z,i:0,j:0,key:0,g:0,rank:0,prev:null}],cost=new Map([[0,0]]);
   // Local detours are retried as pedestrians move. Bound only these
   // temporary searches so a blocked aisle can't monopolize a frame.
-  let budget=avoid.length?360:Infinity;
+  let budget=avoid.length?(extra?4300:360):Infinity;
   while(queue.length&&budget-- > 0){
     const p=dequeue(queue);
     if(p.g>cost.get(p.key))continue;

@@ -1,5 +1,6 @@
 import {group,box,ball,tube,plane,half,image,hoop,tau} from './mesh3.js';
 import {person,articulate,pushHandle} from './people3.js';
+import {ground} from './life3.js';
 import {strideMetres} from './motion3.js';
 const chrome='#a9babb',dark='#23393e',pine='#155948',gold='#ffd180',cream='#fffbdf';
 function panel(g,x,y,z,w,h,text){
@@ -46,6 +47,45 @@ function trolley(g,loaded=0){
   for(let k=0;k<3;k++)ball(g,-.17,.528+k*.133,1.086,.088,.081,.094,k%2?'#ce4133':'#eeb63c',10);
 }
 
+// This cart is independent of body visibility so the buyer can see it
+// in first person. Reuse the live shelf packets instead of duplicating stock.
+export function buyerTrolley(world){
+  const body=group(world,0,0,0,0,true);
+  body.gate=body.character=true;
+  body.visible=false;
+  trolley(body);
+  const goods=Array.from({length:24},()=>{
+    const node=group(body,0,0,0,0,true);
+    node.visible=false;
+    return {node,parts:[],source:null};
+  });
+  function pack(lines,catalogue){
+    const heights=new Array(12).fill(.45);
+    let i=0;
+    for(const {sku,qty} of lines){
+      const source=catalogue.find({sku,min:1});
+      if(!source)continue;
+      for(let j=0;j<qty&&i<goods.length;j++,i++){
+        const {node}=catalogue.link({body,goods},i,source);
+        const n=i%12,h=source.size.y*.9;
+        node.visible=true;
+        node.position.set((n%3-1)*.167,heights[n]+h/2,.625+Math.floor(n/3)*.17);
+        node.scale.setScalar(.9);heights[n]+=h;
+      }
+      if(i===goods.length)break;
+    }
+    for(;i<goods.length;i++)goods[i].node.visible=false;
+  }
+  function pose(person,visible){
+    body.visible=visible;
+    if(!visible)return;
+    const {x,z}=person.body.position,yaw=person.body.rotation.y;
+    body.position.set(x,ground(x+.85*Math.sin(yaw),z+.85*Math.cos(yaw)),z);
+    body.rotation.y=yaw;
+    pushHandle(person);
+  }
+  return {body,goods,pack,pose};
+}
 export function entranceStaff(root){
   const rack=group(root,7.91,0,18.45,0,true);
   for(const s of [-1,1]){
@@ -54,8 +94,11 @@ export function entranceStaff(root){
     tube(rack,s*.791,.752,-1.32,.031,.036,1.504,chrome);
   }
   panel(rack,0,1.41,-1.32,1.861,.332,'XE ĐẨY MUA SẮM');
-  for(let j=-1;j<=1;j++)for(const z of [-1.39,-.164])
-    trolley(group(rack,.744*j,0,z));
+  const parked=[];
+  for(let j=-1;j<=1;j++)for(const z of [-1.39,-.164]){
+    const cart=group(rack,.744*j,0,z,0,true);
+    cart.gate=true;parked.push(cart);trolley(cart);
+  }
   const post=group(root,4.56,0,16.15,-.44,true);
   const guard=person(post,0,0,0,{woman:false,style:'short',locks:'#25262d',shirt:'#719fbf',pants:'#1f3043'});
   const {head,core,pivot}=guard;
@@ -87,7 +130,7 @@ export function entranceStaff(root){
   tube(post,.728,.961,.21,.05,.05,.026,pine);
   box(post,.523,.813,.32,.089,.178,.054,dark,.012);
   tube(post,.55,.955,.32,.007,.007,.134,dark,7);
-  return {guard,rack,pose(t){
+  return {guard,rack,parked,pose(t){
     core.rotation.x=.082+.014*Math.sin(1.83*t);
     head.rotation.y=.59*Math.sin(.684*t)+.12*Math.sin(1.13*t);
     head.rotation.x=.036+.049*Math.sin(.89*t);
@@ -123,7 +166,7 @@ export function createAisles(world){
   function step(dt,player,customers){
     for(const w of walkers){
       const path=footprint(lane(w.side,w.distance+.21));
-      const blocked=[player,...customers].some(p=>p?.visible!==false&&p&&path.some(q=>gap(p,q)<.806))
+      const blocked=[player,...customers].some(p=>p?.visible!==false&&p&&path.some(q=>gap(p,q)<.806+(p.extraSpace||0)))
         ||walkers.some(v=>v!==w&&v.side===w.side&&path.some(p=>footprint(v.pos).some(q=>gap(p,q)<.9)));
       w.speed=blocked?0:Math.min(w.side===1?.889:.786,w.speed+dt*1.22);
       const delta=w.speed*dt;
@@ -142,6 +185,6 @@ export function createAisles(world){
       a.subject={anim,phase,stage:'push'};
     });
   }
-  const free=p=>Math.abs(p.x)<9.1||walkers.every(w=>footprint(w.pos).every(q=>gap(q,p)>.702));
+  const free=p=>Math.abs(p.x)<9.1-(p.extraSpace||0)||walkers.every(w=>footprint(w.pos).every(q=>gap(q,p)>.702+(p.extraSpace||0)));
   return {walkers,staff,pose,step,free,people:walkers.map(w=>w.actor)};
 }

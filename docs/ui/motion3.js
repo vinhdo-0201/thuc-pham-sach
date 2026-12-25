@@ -1,4 +1,4 @@
-import { backZ, line, pathTo, slide, open, checkout, register } from './plan3.js?v=20261225-pho2';
+import { backZ, line, pathTo, slide, open, checkout, register } from './plan3.js?v=20261225-xe3';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
@@ -12,7 +12,7 @@ export const ease=(rate,dt)=>1-Math.exp(-rate*dt);
 export const strideMetres=(weight,run)=>.69+.84*weight+1.01*run;
 
 // Quadratic fillets, reduced until the entire polyline fits in the aisle.
-export function roundRoute(start,waypoints,staff=false){
+export function roundRoute(start,waypoints,staff=false,extra=0){
   const nodes=[{x:start.x,z:start.z},...waypoints],points=[nodes[0]];
   for(let i=1;i<nodes.length-1;i++){
     const a=nodes[i-1],b=nodes[i],c=nodes[i+1];
@@ -24,7 +24,7 @@ export function roundRoute(start,waypoints,staff=false){
         const t=j/8;
         arc.push(mix(mix(first,b,t),mix(b,last,t),t));
       }
-      if(arc.every((q,j)=>line(j?arc[j-1]:points.at(-1),q,0,staff))&&line(last,c,0,staff)){
+      if(arc.every((q,j)=>line(j?arc[j-1]:points.at(-1),q,extra,staff))&&line(last,c,extra,staff)){
         points.push(...arc);rounded=true;break;
       }
     }
@@ -38,7 +38,7 @@ export function roundRoute(start,waypoints,staff=false){
 // Integration uses seconds, not the number of times the display repaints.
 export function createWalker(pace=3.15){
   const p={};
-  let staff=false,loaded=false;
+  let staff=false,loaded=false,extra=0;
   let route=[],remaining=0,cruise=0,vx=0,vz=0;
   function cancel(){
     route=[];remaining=0;cruise=0;
@@ -61,11 +61,11 @@ export function createWalker(pace=3.15){
   function go(end,avoid=[],via=[]){
     const raw=[];
     for(const point of [...via,end]){
-      const leg=pathTo(raw.at(-1)||p,point,staff,avoid);
+      const leg=pathTo(raw.at(-1)||p,point,staff,avoid,extra);
       if(!leg.length)return false;
       raw.push(...leg);
     }
-    route=avoid.length?raw:roundRoute(p,raw,staff);
+    route=avoid.length?raw:roundRoute(p,raw,staff,extra);
     remaining=route.reduce((s,q,i)=>s+distance(i?route[i-1]:p,q),0);
     cruise=Math.min(p.speed,2.7);
     return true;
@@ -106,7 +106,7 @@ export function createWalker(pace=3.15){
     const t=delta?Math.min(1,limit/delta):1;
     const px=vx,pz=vz;
     vx+=(tx-vx)*t;vz+=(tz-vz)*t;
-    if(px||pz||vx||vz)slide(p,(px+vx)*dt*.5,(pz+vz)*dt*.5,staff);
+    if(px||pz||vx||vz)slide(p,(px+vx)*dt*.5,(pz+vz)*dt*.5,staff,extra);
   }
   function face(target,dt){
     const delta=angleDelta(p.face,target);
@@ -151,6 +151,7 @@ export function createWalker(pace=3.15){
     }
   }
   return {p,reset,go,cancel,halt,step,setStaff,face,
+    setClearance(value){halt();extra=value},
     setLoaded(value){loaded=!!value},
     get atRegister(){return staff&&!route.length&&distance(p,register)<.01},
     visit(b){return go(staff&&b.id==='pay'?register:b.front)},

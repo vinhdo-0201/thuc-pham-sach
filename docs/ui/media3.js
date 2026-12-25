@@ -1,7 +1,9 @@
-import {group,box,plane,image} from './mesh3.js?v=20261225-pho2';
+import {group,box,plane,image} from './mesh3.js?v=20261225-xe3';
 import {Vector3} from './lib/three.core.min.js';
+import {createDeviceMedia} from './deviceMedia3.js?v=20261225-xe3';
 
-export const television={x:5.75,y:4.57,z:-3.76,yaw:-.32,w:4.64,h:2.61};
+// Suspend the screen over the front-right island, clear of its sign and the ceiling.
+export const television={x:3.6,y:4.59,z:2.42,yaw:-.37,w:4.64,h:2.61};
 const formats={tv:/\.(mp4|m4v|webm)$/i,music:/\.mp3$/i};
 const base=new URL('../media/',import.meta.url);
 export function playlist(kind,names){
@@ -51,20 +53,31 @@ export function tvDistance(eye,ray){
 function row(kind,title){
   return `<section data-channel="${kind}">
     <div class="av-line"><strong>${title}</strong><button data-av="loop" aria-label="Kiểu lặp · ${title}">Lặp danh sách</button></div>
-    <select aria-label="Danh sách ${title}"></select>
+    <div class="av-source"><select aria-label="Danh sách ${title}"></select>
+    <button data-av="remove" aria-label="Gỡ tệp đang chọn · ${title}" hidden>Gỡ</button></div>
     <div class="av-line"><button data-av="prev" aria-label="Bài trước · ${title}">‹</button>
       <button data-av="play">Phát</button><button data-av="next" aria-label="Bài sau · ${title}">›</button>
       <button data-av="mute">Bật tiếng</button><input type="range" min="0" max="100" aria-label="Âm lượng ${title}"></div>
     <div class="av-seek"><input type="range" min="0" max="1000" value="0" aria-label="Tua ${title}"><small>0:00</small></div>
     <small class="av-note" role="status"></small></section>`;
 }
+function staffView(){
+  return `<div class="av-add">
+    <button type="button" data-pick="tv">Thêm video</button>
+    <button type="button" data-pick="music">Thêm nhạc</button>
+    <input type="file" data-file="tv" multiple accept=".mp4,.m4v,.webm,video/mp4,video/webm" hidden>
+    <input type="file" data-file="music" multiple accept=".mp3,audio/mpeg" hidden>
+  </div>
+  <small>MP4, M4V, WebM hoặc MP3. Tệp chỉ lưu trong trình duyệt này. Tệp trùng tên sẽ thay bản đã thêm.</small>`;
+}
 export function mediaView(){
   return `<button class="media-toggle" aria-controls="media-player" aria-expanded="false">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-    <rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8M10 8l5 3-5 3z"/></svg> TV &amp; nhạc</button>
+    <rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8M10 8l5 3-5 3z"/></svg><span>TV &amp; nhạc</span></button>
     <aside id="media-player" hidden aria-label="Điều khiển TV và nhạc">
       <div class="av-line"><button data-av="focus">Xem TV trong cửa hàng</button>
       <button data-av="close" aria-label="Đóng trình phát">×</button></div>
+      <div class="av-staff" hidden><div class="av-tools"></div><small class="av-status" role="status"></small></div>
       ${row('tv','TV cửa hàng')}
       ${row('music','Nhạc nền')}
       <p>TV và nhạc nền phát độc lập. Bật tiếng TV nếu bạn muốn nghe âm thanh của video.</p>
@@ -74,7 +87,7 @@ function timer(t){
   const pad=n=>String(Math.floor(n)).padStart(2,'0');
   return (t>=3600?Math.floor(t/3600)+':'+pad(t/60%60):Math.floor(t/60))+':'+pad(t%60);
 }
-function channel(section,listen,refresh){
+function channel(section,listen,refresh,staff){
   const kind=section.dataset.channel,isTV=kind==='tv';
   const el=document.createElement(isTV?'video':'audio');
   el.preload='metadata';el.playsInline=true;el.muted=isTV;el.volume=isTV?.65:.35;
@@ -82,15 +95,16 @@ function channel(section,listen,refresh){
   const select=find('select'),note=find('.av-note');
   const level=find('.av-line input[type=range]'),seek=find('.av-seek input'),clock=find('.av-seek small');
   const play=find('[data-av=play]'),mute=find('[data-av=mute]');
-  const repeat=find('[data-av=loop]');
+  const repeat=find('[data-av=loop]'),remove=find('[data-av=remove]');
   let single=true;
   let requested=false;
-  let list=[],i=0,version=0,errors=0,disposed=false;
+  let list=[],shared=[],local=[],i=0,version=0,errors=0,disposed=false;
   function controls(){
     play.textContent=el.paused?'Phát':'Tạm dừng';
     mute.textContent=el.muted?'Bật tiếng':'Tắt tiếng';
     level.value=Math.round(el.volume*100);
     for(const b of section.querySelectorAll('button, select, input[type=range]'))b.disabled=!list.length;
+    remove.hidden=!staff()||!list[i]?.local;
     repeat.hidden=list.length<2;
     repeat.textContent=single?'Lặp một tệp':'Lặp danh sách';
     repeat.setAttribute('aria-pressed',String(single));
@@ -120,13 +134,20 @@ function channel(section,listen,refresh){
     el.loop=single||list.length===1;
     note.textContent='';controls();if(run)start();
   }
-  function replace(entries){
-    const resume=isTV||!el.paused;
-    list=entries;errors=0;
-    select.replaceChildren(...list.map(({name})=>new Option(name)));
+  function replace(entries,device=false,added=false){
+    const current=list[i],resume=added||!el.paused||(!current&&isTV);
+    if(device)local=entries;else shared=entries;
+    list=[...local,...shared];errors=0;
+    select.replaceChildren(...list.map(e=>new Option(e.local?'Trên máy · '+e.name:e.name)));
     if(!list.length){
       release();select.add(new Option(isTV?'Chưa có video':'Chưa có nhạc MP3'));
       note.textContent='';controls();refresh();return;
+    }
+    // The published playlist and local files may arrive in either order.
+    // A late response must never restart a file just chosen by the employee.
+    if(!added&&current&&list.includes(current)&&(!device||current.local)){
+      i=list.indexOf(current);select.selectedIndex=i;
+      el.loop=single||list.length===1;controls();return;
     }
     choose(0,resume);
   }
@@ -147,21 +168,40 @@ function channel(section,listen,refresh){
   listen(el,'playing',()=>{errors=0;note.textContent='';controls()});
   listen(el,'error',()=>{
     if(!el.error||!list.length||disposed)return;
+    if(list[i]?.local&&single){
+      note.textContent='Không đọc được tệp trên máy. Kiểm tra định dạng hoặc chọn tệp khác.';
+      refresh();controls();return;
+    }
     if(++errors<list.length)return choose(i+1,requested);
     note.textContent='Không đọc được tệp. Vui lòng thử lại sau.';refresh();controls();
   });
   for(const e of ['pause','play','volumechange','timeupdate','durationchange','loadedmetadata'])listen(el,e,controls);
   controls();
-  return {el,kind,replace,dispose(){disposed=true;list=[];release()}};
+  return {el,kind,replace,controls,get current(){return list[i]},dispose(){disposed=true;list=local=shared=[];release()}};
 }
-export function createMedia(surface,listen,focus,signal){
+export function createMedia(surface,listen,focus,signal,staff=()=>false){
   const drawer=surface.querySelector('#media-player'),button=surface.querySelector('.media-toggle');
+  const manager=drawer.querySelector('.av-staff'),tools=drawer.querySelector('.av-tools');
+  const status=drawer.querySelector('.av-status');
   let screen,stamp=-1,frame=-1;
   function poster(){
     if(!screen)return;
     standby(screen.getContext('2d'),screen.width,screen.height);screen.pending=true;frame=-1;
   }
-  const players=[...drawer.querySelectorAll('section')].map(s=>channel(s,listen,s.dataset.channel==='tv'?poster:()=>{}));
+  const players=[...drawer.querySelectorAll('section')].map(s=>channel(s,listen,s.dataset.channel==='tv'?poster:()=>{},staff));
+  const byKind=kind=>players.find(p=>p.kind===kind);
+  const device=createDeviceMedia(staff,(kind,list,added)=>byKind(kind).replace(list,true,added),
+    message=>{status.textContent=message});
+  function syncRole(){
+    const visible=staff();
+    if(manager.hidden===visible){
+      manager.hidden=!visible;
+      tools.innerHTML=visible?staffView():'';
+      button.querySelector('span').textContent=visible?'Thêm nhạc & video':'TV & nhạc';
+      drawer.scrollTop=0;
+    }
+    for(const p of players)p.controls();
+  }
   const tv=players[0].el;
   listen(tv,'loadeddata',()=>{frame=-1;stamp=-Infinity});
   async function reload(){
@@ -181,14 +221,27 @@ export function createMedia(surface,listen,focus,signal){
     else button.focus({preventScroll:true});
   }
   listen(button,'click',()=>show(drawer.hidden));
+  listen(drawer,'change',e=>{
+    const picker=e.target.closest('[data-file]');
+    if(!picker)return;
+    device.add(picker.dataset.file,[...picker.files]);
+    picker.value='';
+  });
   listen(drawer,'click',e=>{
     const op=e.target.closest('[data-av]')?.dataset.av;
     if(op==='focus'){show(false);focus()}
     if(op==='close')show(false);
+    if(!staff())return;
+    const kind=e.target.closest('[data-pick]')?.dataset.pick;
+    if(byKind(kind))tools.querySelector('[data-file="'+kind+'"]').click();
+    if(op==='remove'){
+      const player=byKind(e.target.closest('section')?.dataset.channel);
+      if(player)device.remove(player.kind,player.current);
+    }
   });
   listen(drawer,'keydown',e=>{e.stopPropagation();if(e.key==='Escape')show(false)});
-  reload();
-  return {show,get open(){return !drawer.hidden},attach(pic){
+  syncRole();reload();device.restore();
+  return {show,syncRole,get open(){return !drawer.hidden},attach(pic){
     screen=pic;
     // Called by either rasterizer only when the panel is in its frustum.
     pic.sample=()=>{
@@ -204,5 +257,6 @@ export function createMedia(surface,listen,focus,signal){
   },dispose(){
     if(screen)delete screen.sample;
     for(const p of players)p.dispose();
+    device.dispose();
   }};
 }

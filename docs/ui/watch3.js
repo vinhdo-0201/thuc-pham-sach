@@ -1,16 +1,26 @@
-import {kitFor} from './manutdKits3.js?v=20261225-pho2';
+import {kitFor} from './manutdKits3.js?v=20261225-xe3';
 import {Vector3} from './lib/three.core.min.js';
-import {activity,registerState,scannedAmount,till} from './timing3.js?v=20261225-pho2';
-import {checkout,local,frontZ,backZ} from './plan3.js?v=20261225-pho2';
-import {ease,angleDelta} from './motion3.js?v=20261225-pho2';
+import {activity,registerState,scannedAmount,till} from './timing3.js?v=20261225-xe3';
+import {checkout,local,frontZ,backZ} from './plan3.js?v=20261225-xe3';
+import {ease,angleDelta} from './motion3.js?v=20261225-xe3';
 import {ico} from './kit.js?v=20261212-2';
 
+const rates=[.5,1,2,3];
+export function simulationTime(elapsed,rate){
+  return elapsed*(rates.includes(rate)?rate:1);
+}
+
 export function watchView(){
-  return `<button class="follow-customer" data-tour="watch" title="Theo dõi khách (K)">${ico('eye',18)} Theo dõi khách</button>
+  return `<label class="sim-speed" title="Tốc độ mô phỏng · TV và nhạc luôn phát bình thường">
+      <span>Tốc độ</span>
+      <select aria-label="Tốc độ mô phỏng" data-sim-speed>
+        ${rates.map(r=>`<option value="${r}" ${r===1?'selected':''}>${r===.5?'0,5':r}×</option>`).join('')}
+      </select>
+    </label>
+    <button class="follow-customer" data-tour="watch" title="Theo dõi khách (K)">${ico('eye',18)} Theo dõi khách</button>
     <div class="watch-controls" hidden>
       <div class="watch-summary"><small></small><b></b><span></span></div>
       <button data-tour="reverse" hidden title="Xem mặt trước hoặc mặt sau áo">Mặt trước</button>
-      <button data-tour="slower" aria-pressed="false" title="Chuyển động chậm" aria-label="Chuyển động chậm">0,5×</button>
       <button data-tour="next" aria-label="Khách tiếp theo" title="Khách tiếp theo">${ico('users',19)}</button>
       <button data-tour="return" aria-label="Trở về nhân vật" title="Trở về nhân vật (Esc)">${ico('close',19)}</button>
     </div>`;
@@ -39,16 +49,21 @@ function describe(c,block){
 }
 export function createWatch(surface){
   const bar=surface.querySelector('.watch-controls'),summary=bar.firstElementChild;
-  const slow=bar.querySelector('[data-tour=slower]');
+  const speed=surface.querySelector('[data-sim-speed]');
   const pos=new Vector3(),center=new Vector3(),target=new Vector3(),cameraGoal=new Vector3();
-  let chosen=null,last=-1,heading=0,slower=false;
+  let chosen=null,last=-1,heading=0,rate=1,beforeWatch=1;
+  function setRate(n){
+    if(rates.includes(n))rate=n;
+    speed.value=String(rate);
+  }
   const flip=bar.querySelector('[data-tour=reverse]');
   let fans=false,front=false;
   function set(c,onlyFans=false){
     fans=!!c&&onlyFans;front=false;flip.hidden=!fans;flip.textContent='Mặt trước';
+    if(c&&!chosen)beforeWatch=rate;
+    if(!c&&chosen)setRate(beforeWatch);
     chosen=c;last=-1;
     bar.hidden=!c;surface.classList.toggle('watching',!!c);
-    if(!c){slower=false;slow.setAttribute('aria-pressed','false')}
   }
   function frame(cam,t){
     const c=chosen;
@@ -101,6 +116,5 @@ export function createWatch(surface){
     if(blocks(player))scene.player.body.visible=scene.seller.body.visible=scene.shadow.visible=false;
   }
   return {get fans(){return fans},reverse(){front=!front;flip.textContent=front?'Mặt sau':'Mặt trước';last=-1},
-    get current(){return chosen},get rate(){return slower?.5:1},set,frame,cutaway,
-    slow(){slower=!slower;slow.setAttribute('aria-pressed',String(slower))}};
+    get current(){return chosen},get rate(){return rate},setRate,set,frame,cutaway};
 }

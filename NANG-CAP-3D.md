@@ -1,10 +1,23 @@
 # Siêu thị 3D · Hướng dẫn và kết quả kiểm thử
 
-Nhánh `upgrade/pho-viet-mu-3d` phát triển từ `525485b` ngày bàn giao 25/12/2026. Mở **Góc nhìn** để xem **Bảo vệ và xe đẩy**, **Dãy xe mua sắm**, **Theo dõi khách áo MU** hoặc **Xem TV**. Dùng **Về nhân vật** hoặc Esc để tiếp tục đi mua hàng.
+Bản ngày 25/12/2026 trên `main` tiếp nối `280668e`. [Mở siêu thị 3D](https://vinhdo-0201.github.io/thuc-pham-sach/cho-3d/) rồi chọn **Vào siêu thị**. TV nằm trên quầy **02 · Trái cây**, phía trên bên phải khi nhìn từ lối vào. Bấm **Xem TV** hoặc phím **T** để xem gần. Nhấn **T**, **Esc** hoặc **Về nhân vật** để quay lại.
 
-![Hình thử từ cảnh 3D và bốn mô hình mặc áo](kiem-thu-3d.jpg)
+![Góc nhìn sau khi đi qua cửa. TV phía trên quầy Trái cây và bộ chọn tốc độ ở mép trên](xem-tv-3d.jpg)
 
-Các hình trên được dựng bằng CPU. Cảnh dùng nhân vật dự phòng, riêng hai ảnh áo dùng trực tiếp các lưới GLB đã gắn xương. Hình trên TV là một khung hình giải mã từ video mẫu.
+Ảnh chụp trong Chrome với chế độ dựng CPU, video đang phát trên màn hình trong cảnh 3D. [Ảnh thử ở bản trước](kiem-thu-3d.jpg) có bốn kiểu áo MU.
+
+## Điều khiển và tốc độ
+
+- Kéo chuột hoặc vuốt **lên** để nhìn trần, **xuống** để cúi, **ngang** để xoay. Trên bàn phím dùng **Page Up**, **Page Down**, **J**, **L**. Nhấn **Home** để đưa góc dọc về mặc định. **C** chuyển giữa góc thứ nhất và thứ ba.
+- Chọn **Tốc độ** ở mép trên của khung 3D. Trên điện thoại, nút hiển thị hệ số. **0,5×** phát chậm, **1×** bình thường, **2×** và **3×** phát nhanh. Hệ số áp dụng cho chuyển động và hoạt động trong siêu thị. TV và MP3 dùng đồng hồ riêng của trình duyệt ở 1×. Khi thoát theo dõi khách, tốc độ trở về mức trước khi theo dõi.
+- Trong **Góc nhìn** có **Bảo vệ và xe đẩy**, **Dãy xe mua sắm** và **Theo dõi khách áo MU**. Nhấn **K** để theo một khách bất kỳ.
+
+## Lấy xe và đi mua sắm
+
+1. Chọn **Người mua** rồi nhấn **G**, bấm **Lấy xe đẩy** hoặc chạm dãy xe cạnh bảo vệ. Nhân vật tự đi tới bãi. Đứng gần bãi cũng có thể bấm **E**.
+2. Chọn **Vào siêu thị**. Điều khiển bằng WASD, cần điều khiển, chạm sàn hoặc nhấn **M** và chọn quầy. Xe giữ khoảng trống để quay đầu và tìm đường tránh hàng chờ. Dùng **C** để đổi góc nhìn.
+3. Chọn món rồi mở **Giỏ thử**. Xe dùng lại mô hình từng mã từ kệ, hiển thị tối đa 24 đơn vị trên hai lớp. Giỏ thử vẫn tính đủ mọi món. Mua hàng, bớt món hoặc đặt đơn sẽ cập nhật hình trong xe.
+4. Nhấn **G** hoặc **Trả xe** để tự đưa xe về bãi. Nhấn **Esc** dừng tự đi. Đổi vai hoặc nhấn **R** tự trả xe, giữ các món trong giỏ. Chỉ đặt đơn mới trừ tồn của người chơi trong kho mô phỏng.
 
 ## 1. Kết quả và mức xác minh
 
@@ -12,11 +25,13 @@ Các hình trên được dựng bằng CPU. Cảnh dùng nhân vật dự phòn
 | --- | --- |
 | [ĐÃ PHÂN TÍCH] | Đã đọc lịch sử gần nhất, mã nguồn, tệp khóa, quy trình Pages và định dạng mô hình. Ứng dụng chính dùng Vinext 1.0.0-beta.5, Vite 8.0.13, React 19.2.6, Next 16.3.4, Workers/D1. Máy chủ Node cục bộ dùng SQLite. Trình 3D dùng Three.js r180 nội bộ, WebGL2 cho cảnh, Three cho nhân vật GLB, có đường dựng CPU. |
 | [ĐÃ CHỈNH SỬA] | Mở rộng lòng nhà từ 20,24 lên 30,24 m giữa hai tường bên, sâu 23,25 m. Diện tích trong mô hình tăng từ khoảng 471 lên 703 m². Có 9 khách mua hàng, 4 khách đẩy xe bổ sung, thu ngân, bảo vệ và nhân vật điều khiển. 8 quầy thực phẩm có 72 mã hàng thử. |
-| [ĐÃ BIÊN DỊCH] | Đã dựng lại bản tĩnh trong `docs` bằng Node 24.24.0. Cả ba cặp shader cảnh, bóng và quầng sáng biên dịch và liên kết được qua OpenGL ES 3.2 Mesa llvmpipe. |
-| [ĐÃ KIỂM THỬ] | 93/93 bài Node đạt. Đã kiểm cú pháp JS/MJS, tra 320 đường dẫn nhập mô-đun tương đối ở hai cây nguồn và bản tĩnh, thử giải nén gói cục bộ. HTTP cục bộ trả 200 cho trang và danh sách, 206 cho đầu/cuối phim, 416 cho vùng vượt tệp, 405 cho POST, PUT, DELETE tới đường dẫn phim. |
-| [ĐÃ MÔ PHỎNG] | Thử chuyển động trong 5 phút ở bước 1/6, 1/24 và 1/60 giây. Kiểm tra góc máy 16:9 và 390 × 690, đường xe hai bên, hai cổ tay, UV áo, kiểm kê 72 mã và sự kiện kết thúc/tua/lỗi trên hai phần tử media giả lập. Box3 tổng hợp 9 cụm quầy có sai lệch chân đế dưới 0,001 m. |
-| [CHƯA KIỂM CHỨNG] | Trang Pages đang chạy mở được trên Chrome và vẫn dùng giao diện cũ. Chưa triển khai nhánh mới lên trang công khai. Chưa đo FPS, bộ nhớ GPU, khôi phục ngữ cảnh trên thiết bị, hoặc phát MP3 và video dài đồng thời trong trình duyệt thật. |
-| [CÒN TỒN TẠI LỖI] | Bản dựng ứng dụng đầy đủ bằng npm bị chặn vì thiếu Vinext. Bộ nhớ đệm cài đặt ngoại tuyến thiếu gói zod. Dự án không khai báo lệnh lint hay typecheck riêng. Chưa xác nhận TypeScript toàn ứng dụng. |
+| [ĐÃ BIÊN DỊCH] | Node 24.24.0 dựng thành công GitHub Pages và ứng dụng Vinext. Kiểm tra TypeScript bằng `tsc --noEmit` đạt. |
+| [ĐÃ KIỂM THỬ] | Đạt 103/103 bài Node. Đã kiểm tra cú pháp JavaScript, 330 tham chiếu nhập mô-đun tương đối ở nguồn và bản tĩnh cùng các liên kết nội bộ trên ba trang. Kho chưa khai báo lệnh lint riêng. |
+| [ĐÃ KIỂM THỬ] | Trong Chrome chạy không giao diện, đã lấy xe, vào cửa, thêm hai món, thanh toán, trả xe, đổi vai, kéo chuột nhìn trần, đổi camera, theo dõi áo MU và xem TV. WebGL2 qua SwiftShader tải 10 tệp GLB và vẽ tiếp sau khi khôi phục ngữ cảnh. |
+| [ĐÃ KIỂM THỬ] | Thêm, thay và gỡ tệp từ vai Nhân viên trên bản Pages chạy cục bộ. Danh sách tồn tại sau tải lại. Đã chạy lặp video mẫu 7,5 giây và MP3 thử im lặng 2,5 giây, tạm dừng độc lập và kiểm tra `playbackRate` của cả hai ở 1 khi đổi đủ bốn tốc độ. Tệp MP3 thử không đi kèm bản phát hành. |
+| [ĐÃ MÔ PHỎNG] | Thử lộ trình có xe đi qua tám quầy, tránh hàng chờ và về bãi với bước 1/12, 1/24 và 1/60 giây. Chiếu bốn góc TV ở tám tỷ lệ màn hình. Thử vuốt cảm ứng bằng mô phỏng trên Chrome. |
+| [CHƯA KIỂM CHỨNG] | Chưa đo FPS và bộ nhớ GPU trên máy thật, chưa chạy video nhiều giờ hoặc kiểm tra mọi bộ giải mã trên điện thoại. |
+| [CÒN TỒN TẠI LỖI] | Chưa ghi nhận bài kiểm thử thất bại trong bộ trên. Giới hạn phạm vi mô phỏng được nêu ở mục 7. |
 
 ## 2. Vấn đề ở bản gốc và phương án chọn
 
@@ -59,6 +74,10 @@ Các mô-đun 3D dưới đây ở `public/ui/`. Bản tương ứng ở `docs/u
 | `app/page.tsx`, `public/index.html`, `public/cho-3d.html`, `shop.js` | Cập nhật phiên bản tải trang và đường dẫn tài nguyên. |
 | `test/tour.test.mjs`, `test/inspection.test.mjs`, `test/upgrade-3d.test.mjs` | Mở rộng kiểm kê và kiểm thử bộ phát, tay lái, camera, trang phục và thư mục. |
 
+Các thay đổi tiếp theo sau `280668e` gồm `pushCart3.js` cho thao tác lấy, đẩy và trả xe, `carts3.js` và `market3.js` để vẽ hàng từ giỏ. `plan3.js`, `motion3.js`, `navigation3.js` và `crowd3.js` tính khoảng trống khi có xe. `characterSystem3.js` dùng rig GLB cho người mua. `tour3.js` và `tour3.css` bổ sung nút, phím tắt và góc nhìn. `jersey3.js` hạ tên áo dưới phần tóc dài. `local/sync-media.mjs` và `package.json` tự đồng bộ danh sách trước khi chạy Vinext. `test/push-cart.test.mjs` kiểm tra đường đi, va chạm, dữ liệu và chuyển vai.
+
+Trong bản hoàn thiện, `media3.js` và `market3.js` chuyển TV từ sau quầy sang phía trên quầy Trái cây, dời dây đèn và đèn thả chắn tầm nhìn. `views3.js` tách độ cao camera khỏi góc ngẩng. `tour3.js` và `tour3.css` nhận thao tác vuốt dọc, phím T và bộ chọn tốc độ. `watch3.js` chỉ nhân bước thời gian mô phỏng. `deviceMedia3.js` quản lý tệp cục bộ bằng IndexedDB và giải phóng địa chỉ tạm. `local/build-pages.mjs` cho phép trình phát 3D đọc tệp cục bộ. `test/camera-media.test.mjs`, `test/upgrade-3d.test.mjs` và `test/shopping.test.mjs` kiểm tra các thay đổi này.
+
 ## 4. Đổi tên áo, video và nhạc
 
 Sửa [manutdKits3.js](public/ui/manutdKits3.js). Thay `name` và `number`, giữ nguyên `id` và `role`. Đây là chữ trên áo của khách mô phỏng. Góc **Theo dõi khách áo MU** cho đổi người và xem cả hai mặt.
@@ -70,13 +89,23 @@ Sửa [manutdKits3.js](public/ui/manutdKits3.js). Thay `name` và `number`, gi�
 | ROONEY 10 | Áo kem, chai nước bên giỏ, lấy một món rồi tới thu ngân |
 | SCHOLES 18 | Áo đỏ viền vàng, đeo túi chéo, đi dọc mặt tiền |
 
+### Thêm và đổi tệp trong trình duyệt
+
+1. Chọn **Nhân viên → Thêm nhạc & video**. Nhấn **Thêm video** hoặc **Thêm nhạc** và chọn một hay nhiều tệp. Tệp đầu tiên sẽ phát nếu trình duyệt cho phép.
+2. Dùng danh sách của từng kênh hoặc nút trước và sau để đổi tệp. Mục **Trên máy** là tệp riêng của trình duyệt. Thêm lại cùng tên sẽ thay bản riêng trước đó. **Gỡ** loại bản riêng khỏi danh sách và bộ nhớ của trang, giữ nguyên tệp gốc trên máy.
+3. Đổi về **Người mua** để tiếp tục đi chợ. Các nút thêm và gỡ sẽ ẩn. Các kênh đang phát vẫn chạy. Nếu tải lại trang, có thể cần nhấn **Phát** để bật nhạc.
+
+Tệp lưu trong IndexedDB của trình duyệt hiện tại. Ai dùng cùng hồ sơ trình duyệt trên máy đó đều có thể xem chúng. Nếu trình duyệt chặn lưu hoặc hết chỗ, tệp vẫn có thể phát tạm trong trang hiện tại. Xóa dữ liệu trang sẽ xóa danh sách riêng. Không có API tải tệp lên máy chủ từ vai mô phỏng.
+
+### Phát hành nội dung chung cho mọi khách
+
 Quản trị viên chép thủ công vào [public/media/tv](public/media/tv) hoặc [public/media/music](public/media/music). Video nhận MP4, M4V, WebM. Nên dùng MP4 H.264/AAC. Nhạc nhận MP3. Có thể đánh số 01, 02 để sắp xếp. Khi có video riêng, hệ thống bỏ qua `Cho-tuoi.mp4` dài 7,5 giây. Chưa kèm bản nhạc nào.
 
-Cục bộ, tải lại trang để nhận tệp mới. Trên Pages, chạy lệnh dựng rồi chuyển cả thư mục `docs/media` đã cập nhật lên nhánh phát hành. Nếu triển khai ứng dụng chính cũng cần cập nhật `public/media/playlist.json`. Không chỉnh thủ công bản trong `docs`.
+Cục bộ, tải lại trang để nhận tệp mới. Trên Pages, chạy lệnh dựng rồi chuyển cả thư mục `docs/media` đã cập nhật lên nhánh phát hành. Với Vinext, `npm run dev` và `npm run build` tự tạo lại `public/media/playlist.json` khi khởi động hoặc dựng ứng dụng. Không chỉnh thủ công bản trong `docs`.
 
 TV tự thử phát tắt tiếng. Mở **TV & nhạc**, nhấn **Phát** ở nhạc nền để nghe song song. Từng kênh mặc định lặp một tệp. Khi có nhiều tệp, nhấn **Lặp một tệp** để chuyển sang **Lặp danh sách**. Trình phát căn trọn khung, có thể có viền đen. Mặt TV dùng texture 960 × 540. Mã không chặn theo thời lượng, nhưng codec, bộ giải mã, dung lượng lưu trữ và giới hạn nơi triển khai vẫn áp dụng.
 
-Không có nút, biểu mẫu hay API tải lên. Quyền thêm phụ thuộc quyền ghi thư mục, kho Git và nhánh phát hành. Chỉ cấp các quyền này cho quản trị viên phụ trách. Vai Nhân viên trong trò mô phỏng không cấp quyền ghi. Khách truy cập có thể đọc các tệp đã phát hành. Chỉ dùng nội dung được phép chia sẻ.
+Quyền phát hành nội dung chung phụ thuộc quyền ghi thư mục, kho Git và nhánh phát hành. Chỉ cấp các quyền này cho quản trị viên phụ trách. Vai Nhân viên trong trò mô phỏng không cấp quyền ghi. Khách truy cập có thể đọc các tệp đã phát hành. Chỉ dùng nội dung được phép chia sẻ.
 
 ## 5. Phần được bảo toàn
 
@@ -84,18 +113,18 @@ Giữ 33 sản phẩm gốc, ảnh và mô hình hiện hữu, quyền người 
 
 ## 6. Nguồn
 
-[So sánh với bản gốc](https://github.com/vinhdo-0201/thuc-pham-sach/compare/525485b25e2ea627f8afbab2d8b716ea9116b90b...upgrade/pho-viet-mu-3d) · [Mã cảnh và giao diện](public/ui/) · [Kiểm thử](test/upgrade-3d.test.mjs). Hai mốc mã chính là `ed71007` và `c60302c`.
+[So sánh với bản gốc](https://github.com/vinhdo-0201/thuc-pham-sach/compare/525485b25e2ea627f8afbab2d8b716ea9116b90b...main) · [Mã cảnh và giao diện](public/ui/) · [Các bộ kiểm thử](test/). Bản nâng cấp kế thừa `ed71007`, `c60302c` và `280668e`.
 
 ## 7. Hạn chế cần kiểm tiếp
 
-Bốn khách xe đẩy đi theo hai đường vòng, có hàng minh họa trong xe. Chín khách cũ thực hiện quy trình chọn hàng và thanh toán. Xe đẩy không tự trừ tồn. Tủ có kính và tay nắm, khách ghé nhìn và với lấy hàng ở kệ lạnh hở. Chưa có hoạt ảnh kéo cánh kính. Ảnh của 39 mặt hàng mới là minh họa. Kiểm thử khớp và đường đi không chứng minh mọi tư thế đều hết xuyên hình. Nên thử phát liên tục bằng tệp thực tế, thay đổi kích thước, đổi nhanh góc máy, mất/khôi phục WebGL trên điện thoại và laptop trước khi phát hành.
+Bốn khách xe đẩy đi theo hai đường vòng, có hàng minh họa trong xe. Chín khách cũ thực hiện quy trình chọn hàng và thanh toán. Xe đẩy không tự trừ tồn. Tủ có kính và tay nắm, khách ghé nhìn và với lấy hàng ở kệ lạnh hở. Chưa có hoạt ảnh kéo cánh kính. Ảnh của 39 mặt hàng mới là minh họa. Kiểm thử khớp và đường đi không chứng minh mọi tư thế đều hết xuyên hình. Nên thử phát liên tục bằng tệp thực tế và kiểm tra giới hạn lưu trữ trên các máy dùng để trình diễn.
 
 ## 8. Chạy, dựng và hoàn tác
 
 Dùng Node 24. Mở hai cửa sổ dòng lệnh nếu cần chạy kiểm thử khi máy chủ còn mở.
 
 ```bash
-git clone --branch upgrade/pho-viet-mu-3d https://github.com/vinhdo-0201/thuc-pham-sach.git
+git clone --branch main https://github.com/vinhdo-0201/thuc-pham-sach.git
 cd thuc-pham-sach
 node local/server.mjs
 ```
@@ -112,22 +141,27 @@ git commit -m "Cập nhật nội dung TV và nhạc"
 git push origin HEAD
 ```
 
-Các lệnh ghi tệp trên chỉ áp dụng khi đã thêm nội dung muốn công khai. Để phát hành Pages theo cấu hình hiện có, xét duyệt và hợp nhất nhánh nâng cấp vào nhánh phát hành dùng thư mục `/docs`. Trang 3D nằm ở `/thuc-pham-sach/cho-3d/`. Nhánh nâng cấp riêng chưa thay đổi bản công khai.
+Các lệnh ghi tệp trên chỉ áp dụng khi đã thêm nội dung muốn công khai. Pages dùng thư mục `/docs` trên nhánh phát hành. Trang 3D nằm ở `/thuc-pham-sach/cho-3d/`. Có thể dùng `npm run build:pages` để dựng thư mục này.
 
 Ứng dụng Vinext đầy đủ cần mạng tải gói và môi trường tương ứng.
 
 ```bash
 npm run install:ci
+node_modules/.bin/tsc --noEmit
 npm run build
 ```
 
-Để kiểm tra bản gốc trên một nhánh riêng, dùng `git switch -c xem-ban-cu 525485b`. Để hoàn tác hai thay đổi mã trên nhánh có lịch sử tương ứng, bắt đầu từ cây làm việc sạch và tạo nhánh mới.
+Để kiểm tra bản trước khi thêm xe cho người chơi, dùng `git switch -c xem-ban-cu 280668e`. Để hoàn tác cả đợt nâng cấp trên một nhánh riêng, kiểm tra cây làm việc sạch, tìm đúng commit bổ sung xe trên `main` rồi chạy các lệnh sau. Kiểm tra danh sách commit trước khi hoàn tác. Không cần ghi đè lịch sử.
 
 ```bash
-git switch -c hoan-tac-3d
-git revert --no-commit c60302c ed71007
+git log --oneline 525485b..main
+git switch -c hoan-tac-3d main
+xe=$(git log -1 --format=%H -- public/ui/pushCart3.js)
+git log --oneline 525485b.."$xe"
+# Chỉ tiếp tục nếu danh sách đúng bốn commit của đợt nâng cấp.
+git revert --no-commit 525485b.."$xe"
 git diff --cached --stat
-git commit -m "Hoàn tác nâng cấp siêu thị 3D"
+git commit -m "Hoàn tác đợt nâng cấp siêu thị 3D"
 ```
 
-Nếu đã gộp bằng squash, hoàn tác commit squash thực tế thay cho hai mã trên. Nếu có xung đột, kiểm tra kỹ hoặc dùng `git revert --abort` khi thao tác đang diễn ra. Không cần ghi đè lịch sử.
+Nếu gặp xung đột, xử lý rồi tiếp tục hoặc dùng `git revert --abort`.

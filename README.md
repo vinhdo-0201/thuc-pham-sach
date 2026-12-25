@@ -27,10 +27,18 @@ Gian hàng có các nhóm rau củ, trái cây, thịt tươi, hải sản, th�
 
 ### [Dạo chợ 3D](https://vinhdo-0201.github.io/thuc-pham-sach/cho-3d/)
 
+Ở vai **Người mua**, chọn **Lấy xe đẩy** hoặc nhấn **G** để nhân vật đến bãi bên cạnh bảo vệ. Bạn cũng có thể bấm trực tiếp vào dãy xe. Chọn **Trả xe** hoặc nhấn **G** lần nữa để đưa xe về bãi. Nhấn **Esc** để dừng tự đi. Đổi vai hoặc về lối vào sẽ trả xe. Các món đã chọn vẫn còn trong giỏ thử.
+
+**Xem TV** hoặc phím **T** mở TV phía trên quầy Trái cây. Kéo hoặc vuốt lên để nhìn trần, kéo xuống để cúi, nhấn **Home** để về góc dọc mặc định. Chọn **0,5×**, **1×**, **2×** hoặc **3×** ở mép trên để đổi tốc độ mô phỏng. TV và nhạc luôn chạy ở tốc độ thường.
+
+Chọn **Nhân viên → Thêm nhạc & video → Thêm nhạc** hoặc **Thêm video**. Danh sách lưu riêng trong trình duyệt này nếu còn dung lượng. Người mua có thể tiếp tục xem và nghe. Quản trị viên vẫn có thể phát hành nội dung chung từ `public/media`.
+
+[Góc máy, bốn mẫu áo MU, TV, MP3 và hướng dẫn cho quản trị viên](NANG-CAP-3D.md)
+
 Chọn **Vào siêu thị** để đi qua cửa kính tự động. Nhấn **V** để nhìn từ trên cao và chọn điểm đến, hoặc nhấn **M** để mở danh sách các quầy. Chín khách tự đi mua sắm, lấy hàng, xếp hàng ở máy tính tiền và mang túi ra cửa trước. Khi chạm dải gạch vàng ở mép đường, khách tự động biến mất. Khách mới đi vào từ làn bên kia. Người chơi dừng tại mép đường ở cả hai vai và có thể đi ngược vào.
 
 - **Theo dõi khách** hoặc phím **K** đưa máy quay đến cạnh một khách đang mua sắm. Xem khách với tay lấy từng món trên kệ, xem hàng và bỏ vào giỏ. Ở quầy tính tiền, khách đặt từng món lên băng chuyền, thu ngân quét mã và đóng túi. Màn hình ghi số món đã quét và tổng tiền. Khách chạm thẻ rồi xách túi đi ra.
-- Bấm **0,5×** để xem chậm, **Khách tiếp theo** để đổi người hoặc **Esc** để về nhân vật của mình. Chế độ xem chậm áp dụng cho cả mô phỏng. Vị trí của người chơi được giữ nguyên.
+- Chọn **0,5×** ở bộ chọn tốc độ để xem chậm, **Khách tiếp theo** để đổi người hoặc **Esc** để về nhân vật của mình. Chế độ xem chậm áp dụng cho cả mô phỏng. Vị trí của người chơi được giữ nguyên.
 - **Người mua** có thể chạm vào quầy để chọn món, xem giỏ và đặt đơn thử.
 - **Nhân viên → Nhập hàng** đưa nhân viên qua cửa sau đến xe tải. Chọn quầy, nhập số lượng theo phiếu rồi bấm **Kiểm hàng tại xe**. Ghi số thực giao gồm cả hàng hỏng, sau đó ghi riêng số hỏng. **Khớp tất cả** chỉ điền những ô thực giao còn trống.
 - **Đối chiếu phiếu** tách hàng thiếu, hỏng và hàng tốt giao dư. Ví dụ, phiếu 8 gói, giao 6, hỏng 1 thì nhận 5. Chọn **Nhận thùng và đưa lên quầy** để tự di chuyển. Dùng phím di chuyển để tự bê hoặc chọn **Tự đi** để tiếp tục. Hàng chỉ cộng một lần khi đặt xuống kệ. Nhấn Esc để hủy trước khi đặt. Nếu cả chuyến không có sản phẩm đạt, có thể lưu phiếu từ chối.
