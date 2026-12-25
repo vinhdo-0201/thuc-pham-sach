@@ -1,5 +1,5 @@
-import {booths,unloading,open,pathTo} from './plan3.js?v=20261225-tv5';
-import {smooth} from './life3.js?v=20261225-tv5';
+import {booths,unloading,open,pathTo} from './plan3.js?v=20261226-tv6';
+import {smooth} from './life3.js?v=20261226-tv6';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const atShelf=b=>[1.55,1.69,1.82,2.07].map(z=>b.spot(0,z)).find(q=>open(q.x,q.z,.04,true));
 export function createDelivery(walker,getStore,finish){

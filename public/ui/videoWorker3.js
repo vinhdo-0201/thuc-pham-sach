@@ -43,7 +43,7 @@ self.onmessage=async({data:{file,ext,webm}})=>{
       ['-c:v','libx264','-crf','23','-preset','ultrafast','-c:a','aac'];
     const result=ff.exec('-hide_banner','-loglevel','error','-protocol_whitelist','file','-threads','1',
       '-i','/source/'+name,'-map','0:V:0','-map','0:a:0?','-map_metadata','-1','-map_chapters','-1',
-      '-vf',"scale='min(960,iw)':'min(540,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+      '-vf',"scale='min(1920,iw)':'min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
       '-pix_fmt','yuv420p',...format,'-ac','2','-ar','48000','-b:a','96k','-threads','1',output);
     if(result!==0)throw Error('video');
     const bytes=ff.FS.readFile(output);

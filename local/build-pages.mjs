@@ -1,3 +1,4 @@
+import {mediaOrigin} from '../public/ui/r2Config3.js';
 // Run from the repository root. Rebuild the static Pages directory without
 // copying the database, local configuration or the development source archive.
 import { mkdir, readFile, writeFile, cp, readdir } from 'node:fs/promises';
@@ -49,8 +50,8 @@ const demoRules = [
 ].join('; ');
 await publishMedia();
 const revision = '20261212-2';
-const shopRevision = '20261225-tv5';
-const marketRevision = '20261225-tv5';
+const shopRevision = '20261226-tv6';
+const marketRevision = '20261226-tv6';
 function urls(s) {
   return s.replace(/(src="[^"]+\.js|from '\.\/[^']+\.js)(["'])/g, (match,src,quote) => {
       // Keep the Three.js module shared with RoundedBoxGeometry's relative import.
@@ -75,7 +76,8 @@ for (const name of await readdir('public/ui')) {
     await save('ui/'+name.replace(/\.mjs$/,'.js'), urls(await read('ui/'+name)));
 }
 for (const [source,dest] of [['index.html','index.html'],['cho-3d.html','cho-3d/index.html'],['quan-tri.html','quan-tri/index.html']]) {
-  const policy=source==='cho-3d.html'?demoRules:rules(source==='index.html');
+  let policy=source==='cho-3d.html'?demoRules:rules(source==='index.html');
+  if(mediaOrigin&&source!=='quan-tri.html')policy=policy.replace(/(media-src|connect-src) [^;]+/g,s=>s+' '+mediaOrigin);
   const html=(await read(source))
     .replace('<link rel="canonical" href="/">','<link rel="canonical" href="'+home+'">')
     .replace('<meta charset="utf-8" />','<meta charset="utf-8" />\n    <meta http-equiv="Content-Security-Policy" content="'+policy+'">\n    <meta name="referrer" content="strict-origin-when-cross-origin">');

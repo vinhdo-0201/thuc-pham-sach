@@ -19,7 +19,7 @@ for(const name of jobs){
   const tmp=join(dir,'.'+sha+'-'+process.pid+'.mp4');
   try{
     const result=spawnSync('ffmpeg',['-nostdin','-v','error','-n','-protocol_whitelist','file','-i',file,
-      '-map','0:V:0','-map','0:a:0?','-vf',"scale='min(960,iw)':'min(768,ih)':flags=lanczos:force_original_aspect_ratio=decrease:force_divisible_by=2",
+      '-map','0:V:0','-map','0:a:0?','-vf',"scale='min(1920,iw)':'min(1080,ih)':flags=lanczos:force_original_aspect_ratio=decrease:force_divisible_by=2",
       '-pix_fmt','yuv420p','-c:v','libx264','-preset','fast','-crf','23','-g','60','-threads','4',
       '-c:a','aac','-b:a','96k','-ac','2','-movflags','+faststart','-map_metadata','-1','-map_chapters','-1',tmp],
       {stdio:['ignore','inherit','inherit']});

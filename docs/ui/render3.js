@@ -1,7 +1,7 @@
 // One batched mesh format for WebGL and the CPU path. Each vertex has xyz, sRGB and uv.
-import {characterSystem} from './characterSystem3.js?v=20261225-tv5';
-import {presets,interiorGLSL} from './lighting3.js?v=20261225-tv5';
-import {floorRelief} from './storeEnvironment3.js?v=20261225-tv5';
+import {characterSystem} from './characterSystem3.js?v=20261226-tv6';
+import {presets,interiorGLSL} from './lighting3.js?v=20261226-tv6';
+import {floorRelief} from './storeEnvironment3.js?v=20261226-tv6';
 import {Matrix4, Vector3, Frustum, OrthographicCamera} from './lib/three.core.min.js';
 const mvp=new Matrix4(),clip=new Matrix4(),frustum=new Frustum(),center=new Vector3();
 function prepare(cam,draws,lightweight=false,balanced=false) {
@@ -790,7 +790,7 @@ function software(canvas){
   }};
 }
 export function renderer(canvas){
-  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});
+  const gl=canvas.getContext('webgl2',{alpha:true,antialias:!globalThis.matchMedia?.('(pointer: coarse)')?.matches});
   try{return gl?hardware(canvas,gl):software(canvas)}
   catch(err){
     if(!gl)throw err;

@@ -790,7 +790,7 @@ function software(canvas){
   }};
 }
 export function renderer(canvas){
-  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});
+  const gl=canvas.getContext('webgl2',{alpha:true,antialias:!globalThis.matchMedia?.('(pointer: coarse)')?.matches});
   try{return gl?hardware(canvas,gl):software(canvas)}
   catch(err){
     if(!gl)throw err;

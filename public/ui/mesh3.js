@@ -1,5 +1,6 @@
 import {Group,Vector3,Matrix4,Matrix3,BoxGeometry,SphereGeometry,CylinderGeometry,TorusGeometry,PlaneGeometry,CapsuleGeometry} from './lib/three.core.min.js';
 import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js';
+const mobile=!!globalThis.matchMedia?.('(pointer: coarse)')?.matches;
 const models=new Map();
 const reuse=(key,fn)=>{if(!models.has(key))models.set(key,fn());return models.get(key)};
 const sunlight=new Matrix3(),localNormal=new Vector3();
@@ -14,34 +15,38 @@ export function shape(p,geo,x,y,z,w,h,d,c,rx=0,ry=0,rz=0){
 }
 const cube=new BoxGeometry(),flat=new PlaneGeometry();
 export function box(p,x,y,z,w,h,d,c,r=0,rx=0,ry=0,rz=0){
-  if(!r)return shape(p,cube,x,y,z,w,h,d,c,rx,ry,rz);
+  if(mobile||!r)return shape(p,cube,x,y,z,w,h,d,c,rx,ry,rz);
   const g=reuse('round'+[w,h,d,r],()=>new RoundedBoxGeometry(w,h,d,1,r));
   return shape(p,g,x,y,z,1,1,1,c,rx,ry,rz);
 }
 export function ball(p,x,y,z,w,h,d,c,n=10,rx=0,ry=0,rz=0){
+  if(mobile)n=Math.min(n,6);
   const g=reuse('ball'+n,()=>new SphereGeometry(1,n,Math.max(4,Math.round(n*.67))));
   return shape(p,g,x,y,z,w,h,d,c,rx,ry,rz);
 }
 export function tube(p,x,y,z,top,base,h,c,n=12,rx=0,ry=0,rz=0){
+  if(mobile)n=Math.min(n,7);
   const ratio=top/base;
   const g=reuse('tube'+[n,ratio],()=>new CylinderGeometry(ratio,1,1,n));
   return shape(p,g,x,y,z,base,h,base,c,rx,ry,rz);
 }
 export function capsule(p,x,y,z,r,h,c,rx=0,rz=0){
-  const g=reuse('capsule'+[r,h],()=>new CapsuleGeometry(r,Math.max(.001,h-r*2),4,12));
+  const g=reuse('capsule'+[r,h],()=>new CapsuleGeometry(r,Math.max(.001,h-r*2),mobile?2:4,mobile?6:12));
   return shape(p,g,x,y,z,1,1,1,c,rx,0,rz);
 }
 export function hoop(p,x,y,z,r,d,c,arc=tau,rx=0,ry=0,rz=0){
-  const g=reuse('ring'+[r,d,arc],()=>new TorusGeometry(r,d,6,24,arc));
+  const g=reuse('ring'+[r,d,arc],()=>new TorusGeometry(r,d,mobile?3:6,mobile?12:24,arc));
   return shape(p,g,x,y,z,1,1,1,c,rx,ry,rz);
 }
 export function plane(p,x,y,z,w,h,texture,rx=0,ry=0,rz=0){
   const o=shape(p,flat,x,y,z,w,h,1,'#ffffff',rx,ry,rz);o.pic=texture;o.unlit=true;return o;
 }
-export function image(w,h,fn){
-  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+export function image(w,h,fn,full=false){
+  const canvas=document.createElement('canvas');const scale=mobile&&!full?Math.min(1,384/Math.max(w,h)):1;
+  canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
   const c=canvas.getContext('2d',{willReadFrequently:true});
   if(!c.roundRect)c.roundRect=(x,y,w,h)=>c.rect(x,y,w,h);
+  if(scale<1)c.scale(canvas.width/w,canvas.height/h);
   fn(c,w,h);return canvas;
 }
 export function shade(color,d){
@@ -176,7 +181,7 @@ export function bake(root){
       b.surface=new Uint8ClampedArray(b.surface);
       b.data=new Float32Array(b.data);b.idx=new Uint32Array(b.idx);
       b.center=b.min.clone().lerp(b.max,.5);b.radius=b.max.distanceTo(b.center);
-      simplify(b);
+      if(!mobile)simplify(b);
       packets.push(b);
     }
 

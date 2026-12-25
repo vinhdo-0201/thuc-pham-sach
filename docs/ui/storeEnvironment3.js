@@ -1,6 +1,6 @@
 // Stamps, trim and foliage are shared and merged by mesh3.bake. No runtime
 // material or draw per bottle, leaf or individual contact shadow.
-import {plane,image,box,ball,tube,half,group,shade,seeded} from './mesh3.js?v=20261225-tv5';
+import {plane,image,box,ball,tube,half,group,shade,seeded} from './mesh3.js?v=20261226-tv6';
 
 const labels=new Map();
 const font='px Inter,"Segoe UI","DejaVu Sans",sans-serif';

@@ -1,11 +1,11 @@
 // Separate shopping lists, baskets and a FIFO queue. Sales use the tab's practice store.
-import {kitFor} from './manutdKits3.js?v=20261225-tv5';
-import {booths,checkout,visitors,slide,open,frontZ,bounds} from './plan3.js?v=20261225-tv5';
-import {steer,queuePoint,clearance,route,playerSpace} from './navigation3.js?v=20261225-tv5';
-import {createWalker,angleDelta} from './motion3.js?v=20261225-tv5';
-import {pickupSpot} from './shelf3.js?v=20261225-tv5';
-import {take,till,paymentStart,registerState} from './timing3.js?v=20261225-tv5';
-import {seeded} from './mesh3.js?v=20261225-tv5';
+import {kitFor} from './manutdKits3.js?v=20261226-tv6';
+import {booths,checkout,visitors,slide,open,frontZ,bounds} from './plan3.js?v=20261226-tv6';
+import {steer,queuePoint,clearance,route,playerSpace} from './navigation3.js?v=20261226-tv6';
+import {createWalker,angleDelta} from './motion3.js?v=20261226-tv6';
+import {pickupSpot} from './shelf3.js?v=20261226-tv6';
+import {take,till,paymentStart,registerState} from './timing3.js?v=20261226-tv6';
+import {seeded} from './mesh3.js?v=20261226-tv6';
 const pi=Math.PI, distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const shelves=booths.filter(b=>b.category);
 const entrance={x:-.79,z:13.13},outward={x:.8,z:13.18};

@@ -11,7 +11,7 @@ export async function compatibleVideo(entry,signal,notify,webm=false){
   if(!file.size)throw Error('video');
   notify('Đang tải bộ chuyển video…');
   return new Promise((resolve,reject)=>{
-    const worker=new Worker(new URL('./videoWorker3.js?v=1',import.meta.url));
+    const worker=new Worker(new URL('./videoWorker3.js?v=2',import.meta.url));
     const stop=()=>{signal.removeEventListener('abort',cancel);worker.terminate()};
     const fail=error=>{stop();reject(error)};
     const cancel=()=>fail(signal.reason);

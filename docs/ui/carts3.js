@@ -1,7 +1,7 @@
-import {group,box,ball,tube,plane,half,image,hoop,tau} from './mesh3.js?v=20261225-tv5';
-import {person,articulate,pushHandle} from './people3.js?v=20261225-tv5';
-import {ground} from './life3.js?v=20261225-tv5';
-import {strideMetres} from './motion3.js?v=20261225-tv5';
+import {group,box,ball,tube,plane,half,image,hoop,tau} from './mesh3.js?v=20261226-tv6';
+import {person,articulate,pushHandle} from './people3.js?v=20261226-tv6';
+import {ground} from './life3.js?v=20261226-tv6';
+import {strideMetres} from './motion3.js?v=20261226-tv6';
 const chrome='#a9babb',dark='#23393e',pine='#155948',gold='#ffd180',cream='#fffbdf';
 function panel(g,x,y,z,w,h,text){
   const pic=image(640,120,c=>{

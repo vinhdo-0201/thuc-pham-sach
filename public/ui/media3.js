@@ -1,11 +1,30 @@
 import {group,box,plane,image} from './mesh3.js';
 import {Vector3} from './lib/three.core.min.js';
 import {speakerGain,soundLevel} from './roomSound3.js';
-import {folder,playlist,readFolder,onPages,withCompat} from './githubMedia3.js';
-import {videoAccept} from './videoFormats3.js';
+import {playlist,readFolder,onPages,withCompat} from './githubMedia3.js';
+import {mediaName} from './videoFormats3.js';
 import {compatibleVideo} from './videoCompat3.js';
 export {playlist};
-import {createDeviceMedia} from './deviceMedia3.js';
+import {mediaOrigin} from './r2Config3.js';
+
+export async function cloudList(origin,signal){
+  if(!origin)return null;
+  const ctl=new AbortController(),stop=()=>ctl.abort();
+  signal.addEventListener('abort',stop,{once:true});
+  const timer=setTimeout(stop,3500);
+  try{
+    const response=await fetch(origin+'/playlist.json',{signal:ctl.signal,credentials:'omit',redirect:'error',cache:'no-store'});
+    if(!response.ok)return null;
+    const data=await response.json(),out={};
+    for(const kind of ['tv','music']){
+      out[kind]=data[kind].filter(f=>mediaName(kind,f?.name)).map(({name,etag})=>({
+        name,cloud:true,url:origin+'/'+kind+'/'+encodeURIComponent(name)+'?v='+encodeURIComponent(etag)
+      }));
+    }
+    return out;
+  }catch{return null}
+  finally{clearTimeout(timer);signal.removeEventListener('abort',stop)}
+}
 
 // Suspend the screen over the front-right island, clear of its sign and the ceiling.
 export const television={x:3.6,y:4.59,z:2.42,yaw:-.37,w:4.64,h:2.61};
@@ -15,13 +34,14 @@ export function fitVideo(w,h,vw,vh){
   return [(w-vw*scale)/2,(h-vh*scale)/2,vw*scale,vh*scale];
 }
 function standby(c,w,h,message){
+  c.save();c.scale(w/960,h/540);w=960;h=540;
   const shade=c.createLinearGradient(0,0,w,h);
   shade.addColorStop(0,'#082c28');shade.addColorStop(1,'#166044');
   c.fillStyle=shade;c.fillRect(0,0,w,h);
   c.textAlign='center';c.fillStyle='#ccef86';c.font='bold 32px Inter,sans-serif';
   c.fillText('GÓC BẾP  /  TV',w/2,144);
   c.fillStyle='#fff4d7';c.font='bold 78px "Playfair Display",serif';c.fillText('Thực phẩm sạch',w/2,268);
-  c.font='32px Inter,sans-serif';c.fillText(message||'Tươi ngon mỗi ngày',w/2,348,w-80);
+  c.font='32px Inter,sans-serif';c.fillText(message||'Tươi ngon mỗi ngày',w/2,348,w-80);c.restore();
 }
 export function mountTV(world){
   const {x,y,z,yaw,w,h}=television;
@@ -34,7 +54,7 @@ export function mountTV(world){
   box(tv,0,0,-.085,w+.147,h+.147,.17,'#10181c',.044);
   box(tv,0,-h/2-.033,.001,w+.042,.024,.014,'#25343a');
   box(tv,w/2-.084,-h/2-.036,.011,.045,.009,.009,'#9dfa76').unlit=true;
-  const pic=image(960,540,standby);
+  const pic=image(1920,1080,standby,true);
   pic.displayOnly=pic.stream=true;
   plane(tv,0,0,.006,w,h,pic).finish='screen';
   return {node:tv,pic};
@@ -53,28 +73,13 @@ function row(kind,title){
   return `<section data-channel="${kind}">
     <div class="av-line"><strong>${title}</strong><button data-av="loop" aria-label="Kiểu lặp · ${title}">Lặp danh sách</button></div>
     <div class="av-source"><select aria-label="Danh sách ${title}"></select>
-    <button data-av="remove" aria-label="Gỡ tệp đang chọn · ${title}" hidden>Gỡ</button></div>
+</div>
     <div class="av-line"><button data-av="prev" aria-label="Bài trước · ${title}">‹</button>
       <button data-av="play">Phát</button><button data-av="next" aria-label="Bài sau · ${title}">›</button>
       <button data-av="mute">Bật tiếng</button><input type="range" min="0" max="100" aria-label="Âm lượng ${title}"></div>
     <div class="av-seek"><input type="range" min="0" max="1000" value="0" aria-label="Tua ${title}"><small>0:00</small></div>
     ${kind==='tv'?'<button data-av="repair" hidden title="Chuyển video trên máy nếu hình ảnh hoặc âm thanh gặp lỗi">Sửa lỗi hình hoặc tiếng</button>':''}
     <small class="av-note" role="status"></small></section>`;
-}
-function staffView(){
-  return `<strong>Phát chung qua GitHub</strong>
-  <div class="av-add">
-    <a href="${folder('tv')}" target="_blank" rel="noopener noreferrer">Đăng video</a>
-    <a href="${folder('music')}" target="_blank" rel="noopener noreferrer">Đăng nhạc</a>
-  </div>
-  <small>Tệp đăng lên GitHub sẽ công khai. Cần quyền ghi vào nhánh main. Sau khi Pages cập nhật, bấm <button data-av="reload">Làm mới</button>.</small>
-  <strong>Chỉ trên máy này</strong><div class="av-add">
-    <button type="button" data-pick="tv">Thêm video</button>
-    <button type="button" data-pick="music">Thêm nhạc</button>
-    <input type="file" data-file="tv" multiple accept="${videoAccept}" hidden>
-    <input type="file" data-file="music" multiple accept=".mp3,audio/mpeg" hidden>
-  </div>
-  <small>Nhận MP4, MOV, MKV, AVI, WebM và nhiều loại video khác. Nhạc dùng MP3. Tệp riêng chỉ lưu trong trình duyệt này. Tệp trùng tên sẽ thay bản đã thêm.</small>`;
 }
 export function mediaView(){
   return `<button class="media-toggle" aria-controls="media-player" aria-expanded="false">
@@ -83,7 +88,6 @@ export function mediaView(){
     <aside id="media-player" hidden aria-label="Điều khiển TV và nhạc">
       <div class="av-line"><button data-av="focus">Xem TV trong cửa hàng</button>
       <button data-av="close" aria-label="Đóng trình phát">×</button></div>
-      <div class="av-staff" hidden><div class="av-tools"></div><small class="av-status" role="status"></small></div>
       ${row('tv','TV cửa hàng')}
       ${row('music','Nhạc nền')}
       <p>Âm thanh chỉ nghe được trong siêu thị. Đến gần TV để nghe to hơn. Thanh âm lượng đặt mức tối đa.</p>
@@ -93,29 +97,29 @@ function timer(t){
   const pad=n=>String(Math.floor(n)).padStart(2,'0');
   return (t>=3600?Math.floor(t/3600)+':'+pad(t/60%60):Math.floor(t/60))+':'+pad(t%60);
 }
-function channel(section,listen,refresh,staff){
+function channel(section,listen,refresh){
   const kind=section.dataset.channel,isTV=kind==='tv';
   const el=document.createElement(isTV?'video':'audio');
   el.preload='metadata';el.playsInline=true;
+  if(isTV){el.defaultMuted=true;el.setAttribute?.('playsinline','');el.setAttribute?.('webkit-playsinline','')}
   const sound=soundLevel(el,.65,isTV);
-  let userPaused=false,unlocked=false,pickedHere=false;
+  let userPaused=false,unlocked=false;
   const find=s=>section.querySelector(s);
   const select=find('select'),note=find('.av-note');
   const level=find('.av-line input[type=range]'),seek=find('.av-seek input'),clock=find('.av-seek small');
   const play=find('[data-av=play]'),mute=find('[data-av=mute]');
-  const repeat=find('[data-av=loop]'),remove=find('[data-av=remove]');
+  const repeat=find('[data-av=loop]');
   const repair=isTV&&find('[data-av=repair]');
   let single=true;
   let requested=false,conversion,source='',failed=false;
   const converted=new Map();
-  let list=[],shared=[],local=[],i=0,version=0,errors=0,disposed=false;
+  let list=[],i=0,version=0,errors=0,disposed=false;
   function controls(){
     play.textContent=conversion?'Hủy chuyển':failed?'Thử lại':el.paused?'Phát':'Tạm dừng';
     mute.textContent=sound.muted?'Bật tiếng':'Tắt tiếng';
     level.value=Math.round(sound.level*100);
     for(const b of section.querySelectorAll('button, select, input[type=range]'))b.disabled=!list.length;
-    if(repair)repair.hidden=source!=='original'||!list.length;
-    remove.hidden=!staff()||!list[i]?.local;
+    if(repair)repair.hidden=source!=='original'||!list.length||!!list[i]?.cloud;
     repeat.hidden=list.length<2;
     repeat.textContent=single?'Lặp một tệp':'Lặp danh sách';
     repeat.setAttribute('aria-pressed',String(single));
@@ -143,7 +147,7 @@ function channel(section,listen,refresh,staff){
   }
   function load(url,mode,run){
     source=mode;
-    el.src=url;el.loop=single||list.length===1;
+    el.crossOrigin='anonymous';el.src=url;el.loop=single||list.length===1;
     note.textContent='';refresh();controls();if(run)start();
   }
   function choose(index,run=true){
@@ -159,7 +163,7 @@ function channel(section,listen,refresh,staff){
     converted.delete(url);
   }
   function failure(message,run){
-    if(!(list[i]?.local&&single)&&++errors<list.length)return choose(i+1,run);
+    if(++errors<list.length)return choose(i+1,run);
     release();failed=true;note.textContent=message;refresh(message);controls();
   }
   async function recover(){
@@ -168,6 +172,7 @@ function channel(section,listen,refresh,staff){
     if(!isTV)return failure('Không đọc được nhạc MP3. Kiểm tra tệp hoặc thử lại sau.',run);
     const previous=source;
     release();
+    if(entry.cloud)return failure('Không phát được video R2. Kiểm tra mạng hoặc dùng MP4 H.264/AAC.',run);
     if(previous==='compat')return load(entry.url,'original',run);
     if(previous==='converted'){
       forget(entry.url);
@@ -197,30 +202,23 @@ function channel(section,listen,refresh,staff){
       failure(messages[err.message]||'Tải video thất bại. Kiểm tra mạng rồi bấm Thử lại.',run);
     }
   }
-  function replace(entries,device=false,added=false){
-    const current=list[i],resume=added||(!userPaused&&(isTV||unlocked||!el.paused));
-    if(added)pickedHere=true;
-    const original=shared[0]?.url;
-    if(device)local=entries;else shared=entries;
-    const official=shared.length&&(!isTV||shared[0].name!=='Cho-tuoi.mp4');
-    list=official?[...shared,...local]:[...local,...shared];errors=0;
+  function replace(entries){
+    const current=list[i],resume=!userPaused&&(isTV||unlocked||!el.paused);
+    list=entries;errors=0;
     for(const url of converted.keys())if(!list.some(e=>e.url===url))forget(url);
-    select.replaceChildren(...list.map(e=>new Option(e.local?'Trên máy · '+e.name:e.name)));
+    select.replaceChildren(...list.map(e=>new Option(e.name)));
     if(!list.length){
       release();select.add(new Option(isTV?'Chưa có video':'Chưa có nhạc MP3'));
       note.textContent='';controls();refresh();return;
     }
-    // The published playlist and local files may arrive in either order.
-    // A late response must never restart a file just chosen by the employee.
     const preserve=list.findIndex(e=>e.url===current?.url);
-    if(!added&&!failed&&!el.error&&current&&preserve>=0&&current.compat===list[preserve].compat&&
-      (device?(current.local||official):original===shared[0]?.url||current.url===list[0].url||(current.local&&pickedHere))){
+    if(!failed&&!el.error&&current&&preserve>=0&&current.compat===list[preserve].compat){
       i=preserve;select.selectedIndex=i;
       el.loop=single||list.length===1;controls();return;
     }
-    choose(added?list.indexOf(local[0]):0,resume);
+    choose(0,resume);
   }
-  listen(select,'change',()=>{errors=0;pickedHere=!!list[select.selectedIndex]?.local;choose(select.selectedIndex)});
+  listen(select,'change',()=>{errors=0;choose(select.selectedIndex)});
   listen(level,'input',()=>{sound.set(Number(level.value)/100);controls()});
   listen(seek,'input',()=>{if(Number.isFinite(el.duration))el.currentTime=el.duration*Number(seek.value)/1000});
   listen(section,'click',e=>{
@@ -255,34 +253,20 @@ function channel(section,listen,refresh,staff){
   controls();
   function unlock(){
     sound.unlock();unlocked=true;
-    if(!isTV&&!userPaused&&list.length&&el.paused&&!requested&&!el.error)start();
+    if(!userPaused&&list.length&&el.paused&&!requested&&!el.error)start();
   }
   return {el,kind,replace,controls,unlock,position:sound.distance,get current(){return list[i]},
-    dispose(){disposed=true;list=local=shared=[];release();for(const url of converted.keys())forget(url);sound.dispose()}};
+    dispose(){disposed=true;list=[];release();for(const url of converted.keys())forget(url);sound.dispose()}};
 }
-export function createMedia(surface,listen,focus,signal,staff=()=>false){
+export function createMedia(surface,listen,focus,signal){
   const drawer=surface.querySelector('#media-player'),button=surface.querySelector('.media-toggle');
-  const manager=drawer.querySelector('.av-staff'),tools=drawer.querySelector('.av-tools');
-  const status=drawer.querySelector('.av-status');
   let screen,stamp=-1,frame=-1;
   function poster(message){
     if(!screen)return;
     standby(screen.getContext('2d'),screen.width,screen.height,message);screen.pending=true;frame=-1;
   }
-  const players=[...drawer.querySelectorAll('section')].map(s=>channel(s,listen,s.dataset.channel==='tv'?poster:()=>{},staff));
-  const byKind=kind=>players.find(p=>p.kind===kind);
-  const device=createDeviceMedia(staff,(kind,list,added)=>byKind(kind).replace(list,true,added),
-    message=>{status.textContent=message});
-  function syncRole(){
-    const visible=staff();
-    if(manager.hidden===visible){
-      manager.hidden=!visible;
-      tools.innerHTML=visible?staffView():'';
-      button.querySelector('span').textContent=visible?'Thêm nhạc & video':'TV & nhạc';
-      drawer.scrollTop=0;
-    }
-    for(const p of players)p.controls();
-  }
+  const players=[...drawer.querySelectorAll('section')].map(s=>channel(s,listen,s.dataset.channel==='tv'?poster:()=>{}));
+  function syncRole(){for(const p of players)p.controls()}
   const tv=players[0].el;
   listen(tv,'loadeddata',()=>{frame=-1;stamp=-Infinity});
   let generation=0,interval,active;
@@ -295,13 +279,16 @@ export function createMedia(surface,listen,focus,signal,staff=()=>false){
     const timeout=setTimeout(stop,8000);
     const backup=fetch(new URL('playlist.json?v=tv5',base),{cache:'no-store',signal:request.signal,mode:'same-origin'})
       .then(res=>res.ok?res.json():null).catch(()=>null);
-    let unavailable=false;
+
     try{
+      const cloud=await cloudList(mediaOrigin,request.signal);
+      if(signal.aborted||generation!==version)return;
       await Promise.all(players.map(async p=>{
+        if(cloud?.[p.kind].length){p.replace(cloud[p.kind]);return}
         const files=await readFolder(p.kind,request.signal,force);
         const data=files&&p.kind!=='tv'?null:await backup;
         if(signal.aborted||generation!==version)return;
-        if(!files&&onPages)unavailable=true;
+
         if(files||data){
           const items=files||playlist(p.kind,data[p.kind]);
           p.replace(p.kind==='tv'?withCompat(items,data?.compat):items);
@@ -311,17 +298,15 @@ export function createMedia(surface,listen,focus,signal,staff=()=>false){
       clearTimeout(timeout);
       signal.removeEventListener('abort',stop);
     }
-    if(force&&!signal.aborted&&generation===version)status.textContent=unavailable?
-      'Chưa đọc được GitHub. Đang dùng danh sách dự phòng.':
-      'Đã đọc lại danh sách. Nếu tệp vừa đăng chưa phát được, hãy chờ GitHub Pages cập nhật.';
   }
   function unlock(){
     for(const p of players)p.unlock();
   }
   listen(surface,'pointerdown',unlock,{capture:true});
+  listen(surface,'touchend',unlock,{capture:true,passive:true});
   if(typeof window!=='undefined'){
     listen(window,'keydown',unlock,{capture:true});
-    if(onPages){
+    if(onPages||mediaOrigin){
       listen(window,'focus',()=>reload());
       interval=setInterval(()=>{if(!document.hidden)reload()},300000);
     }
@@ -336,27 +321,13 @@ export function createMedia(surface,listen,focus,signal,staff=()=>false){
     else button.focus({preventScroll:true});
   }
   listen(button,'click',()=>show(drawer.hidden));
-  listen(drawer,'change',e=>{
-    const picker=e.target.closest('[data-file]');
-    if(!picker)return;
-    device.add(picker.dataset.file,[...picker.files]);
-    picker.value='';
-  });
   listen(drawer,'click',e=>{
     const op=e.target.closest('[data-av]')?.dataset.av;
     if(op==='focus'){show(false);focus()}
     if(op==='close')show(false);
-    if(!staff())return;
-    if(op==='reload'){status.textContent='Đang đọc danh sách…';reload(true);return}
-    const kind=e.target.closest('[data-pick]')?.dataset.pick;
-    if(byKind(kind))tools.querySelector('[data-file="'+kind+'"]').click();
-    if(op==='remove'){
-      const player=byKind(e.target.closest('section')?.dataset.channel);
-      if(player)device.remove(player.kind,player.current);
-    }
   });
   listen(drawer,'keydown',e=>{e.stopPropagation();if(e.key==='Escape')show(false)});
-  syncRole();reload();device.restore();
+  syncRole();reload();
   return {show,syncRole,position,get open(){return !drawer.hidden},attach(pic){
     screen=pic;
     // Called by either rasterizer only when the panel is in its frustum.
@@ -374,6 +345,6 @@ export function createMedia(surface,listen,focus,signal,staff=()=>false){
     generation++;clearInterval(interval);active?.abort();
     if(screen)delete screen.sample;
     for(const p of players)p.dispose();
-    device.dispose();
+
   }};
 }
