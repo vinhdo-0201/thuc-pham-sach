@@ -1,6 +1,6 @@
-import {createChecks,restoreLog,valid} from './checks3.js?v=20261226-tv6';
-import { samples as basics } from './sample3.js?v=20261226-tv6';
-import {range} from './assortment3.js?v=20261226-tv6';
+import {createChecks,restoreLog,valid} from './checks3.js?v=20261226-till8';
+import { samples as basics } from './sample3.js?v=20261226-till8';
+import {range} from './assortment3.js?v=20261226-till8';
 const samples=[...basics,...range];
 
 // This session has no connection to shop accounts, payment, or the order API.

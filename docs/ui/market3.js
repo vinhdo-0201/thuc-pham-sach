@@ -1,17 +1,17 @@
-import {createAisles,buyerTrolley} from './carts3.js?v=20261226-tv6';
-import {mountTV} from './media3.js?v=20261226-tv6';
-import {kitFor} from './manutdKits3.js?v=20261226-tv6';
-import {addAccessories} from './jersey3.js?v=20261226-tv6';
-import {scaleAtTill,cabinetDetails,garnish,drinks,divider,foliage,counterShadows} from './storeEnvironment3.js?v=20261226-cold7';
-import {outfitCart,catalogue} from './shopping3.js?v=20261226-tv6';
-import {buildExterior} from './arrival3.js?v=20261226-tv6';
-import {mats} from './life3.js?v=20261226-tv6';
-import {stockBin,shelfProducts,rackOrigin} from './shelf3.js?v=20261226-tv6';
-import {orchard} from './produce3.js?v=20261226-tv6';
-import {fitRegister} from './register3.js?v=20261226-tv6';
-import {person} from './people3.js?v=20261226-tv6';
-import {box,ball,tube,plane,group,half,tau,hoop,image,shade,seeded,bake} from './mesh3.js?v=20261226-tv6';
-import {booths,plants,visitors,register,frontZ,backZ} from './plan3.js?v=20261226-tv6';
+import {createAisles,buyerTrolley} from './carts3.js?v=20261226-till8';
+import {mountTV} from './media3.js?v=20261226-till8';
+import {kitFor} from './manutdKits3.js?v=20261226-till8';
+import {addAccessories} from './jersey3.js?v=20261226-till8';
+import {scaleAtTill,cabinetDetails,garnish,drinks,divider,foliage,counterShadows} from './storeEnvironment3.js?v=20261226-till8';
+import {outfitCart,catalogue} from './shopping3.js?v=20261226-till8';
+import {buildExterior} from './arrival3.js?v=20261226-till8';
+import {mats} from './life3.js?v=20261226-till8';
+import {stockBin,shelfProducts,rackOrigin} from './shelf3.js?v=20261226-till8';
+import {orchard} from './produce3.js?v=20261226-till8';
+import {fitRegister} from './register3.js?v=20261226-till8';
+import {person} from './people3.js?v=20261226-till8';
+import {mobile,box,ball,tube,plane,group,half,tau,hoop,image,shade,seeded,bake} from './mesh3.js?v=20261226-till8';
+import {booths,plants,visitors,register,frontZ,backZ} from './plan3.js?v=20261226-till8';
 const pi=Math.PI,white='#fff5d9',wood='#ad6639',oak='#ca884d',honey='#e8ad68',trim='#75422b',pine='#175641',gold='#eabb6e';
 const lamp=[1,.96,.76],skyline=[.28,.385,.58],signLight=[.86,.86,.95];
 let rand=seeded(),harvest;
@@ -201,6 +201,8 @@ function cooler(frame,x,z,cool){
     box(g,0,y,.52,4.688,.042,.017,white).unlit=true;
     for(let i=-13;i<=13;i++){
       const n=i+13,u=i*.168;
+      // Door posts hide these facings. Leave a gap there on small screens.
+      if(mobile&&n%7===6)continue;
       drinks(g,cool,u,y,n,j,special);
       if(n%4===0)box(g,u,y,.535,.18,.049,.01,'#f2cb6b');
     }
@@ -369,14 +371,14 @@ function shelfStrip(node,width,items,color){
   const pic=image(1248,116,()=>{});
   const face=plane(node,0,.309,.995,width*.701,.258,pic);
   face.tone=signLight;
-  const c=pic.getContext('2d'),cols=Math.min(3,items.length),cell=pic.width/cols;
-  const rows=Math.ceil(items.length/cols),h=pic.height/rows;
+  const c=pic.getContext('2d'),cols=Math.min(3,items.length),cell=1248/cols;
+  const rows=Math.ceil(items.length/cols),h=116/rows;
   let old=[];
   node.refreshStrip=(catalog,invalidate)=>{
     const counts=items.map(p=>catalog.get(p.sku)?.available??0);
     if(counts.every((n,i)=>n===old[i]))return;
     old=counts;
-    c.fillStyle=shade(color,-23);c.fillRect(0,0,pic.width,pic.height);
+    c.fillStyle=shade(color,-23);c.fillRect(0,0,1248,116);
     c.textBaseline='middle';
     for(let i=0;i<items.length;i++){
       const x=i%cols*cell,y=h*(.5+Math.floor(i/cols));
@@ -432,7 +434,7 @@ function edgeLabel(item,photo,tint){
 // updates only affected liners and the shadow never travels with the item.
 function shelfLiner(q,width,bins,cold){
   const w=width-.05,d=.382;
-  const pic=image(384,112,()=>{});
+  const pic=image(mobile?144:384,mobile?42:112,()=>{});
   const liner=plane(q,0,.03,-.02,w,d,pic,-half);
   liner.tone=cold?[.69,.84,.99]:[.84,.75,.62];
   let previous=-1;
@@ -712,7 +714,7 @@ export function buildMarket(products=[],photos){
       if(value===label.label&&qty===label.qty)continue;
       const art=lettering({price:value,name:label.name,qty},'#213831',.896,.221,'price');
       const c=label.pic.getContext('2d');
-      c.drawImage(art,0,0);label.label=value;label.qty=qty;invalidate(label.pic);
+      c.save();c.resetTransform();c.drawImage(art,0,0);c.restore();label.label=value;label.qty=qty;invalidate(label.pic);
     }
   }
   const showSale=stands.find(b=>b.id==='pay').node.showSale;

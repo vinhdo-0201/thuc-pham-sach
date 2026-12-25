@@ -1,10 +1,10 @@
 // Articulated adults. The local frame of each limb starts at its joint, in metres.
-import {jerseyCanvas,projectKit} from './jersey3.js?v=20261226-tv6';
-import {posture,supportBasket,shopPose,cashierPose} from './shopping3.js?v=20261226-tv6';
-import {behaviour,placeFeet,followLoad,smooth,ground} from './life3.js?v=20261226-tv6';
+import {jerseyCanvas,projectKit} from './jersey3.js?v=20261226-till8';
+import {posture,supportBasket,shopPose,cashierPose} from './shopping3.js?v=20261226-till8';
+import {behaviour,placeFeet,followLoad,smooth,ground} from './life3.js?v=20261226-till8';
 import {Quaternion,BufferGeometry,Float32BufferAttribute,Vector3,CatmullRomCurve3,TubeGeometry} from './lib/three.core.min.js';
 import {parts} from './lib/portrait.js';
-import {group,shape,box,ball,tube,hoop,shade,tau,half} from './mesh3.js?v=20261226-tv6';
+import {mobile,group,shape,box,ball,tube,hoop,shade,tau,half} from './mesh3.js?v=20261226-till8';
 const PI=Math.PI,cream='#fff2d6',seam='#eacb94',brass='#dda759',ink='#2b2221';
 const models=new Map();
 function geometry(p,index,colors){
@@ -68,6 +68,7 @@ function asset(name,side=1,grip=false){
   models.set(id,geo);return geo;
 }
 function stroke(g,pts,r,c,n=12,k=6){
+  if(mobile){n=Math.min(n,6);k=Math.min(k,3)}
   const curve=new CatmullRomCurve3(pts.map(p=>new Vector3(...p)));
   const geo=new TubeGeometry(curve,n,r,k,false);
   return shape(g,geo,0,0,0,1,1,1,c);
@@ -104,15 +105,16 @@ function hair(g,woman,style,c){
     return [Math.sin(a)*.089*Math.cos(phi)*amp,Math.sin(phi)*.125*amp,
       Math.cos(a)*(.128-.006*Math.cos(a))*Math.cos(phi)*amp];
   };
-  surface(scalp,21,68,(i,a)=>point(i/20,a),c);
-  for(let i=0;i<45;i++){
+  const rings=mobile?10:20;
+  surface(scalp,rings+1,mobile?32:68,(i,a)=>point(i/rings,a),c);
+  for(let i=0;i<45;i+=mobile?5:1){
     const a=i*tau/45;
     stroke(scalp,[.13,.35,.56,.78,.995].map(t=>point(t,a+(1-t)*.47,.011)),.00072,shade(c,i%3?6:13),12,4);
   }
   for(const s of [-1,1]){
     // Swept temple hair grows along the scalp, with a soft sideburn in
     // front of each ear. Each strand has its own arch and shade.
-    for(let j=0;j<11;j++){
+    for(let j=0;j<11;j+=mobile?2:1){
       const v=j/10;
       stroke(g,[[s*(.039+.011*v),.092-.022*v,.046],[s*(.061+.005*v),.073-.036*v,.067-.009*v],
         [s*(.077+.004*v),.044-.021*v,.035],[s*.081,.026+.01*v,-.022],[s*.076,.02+.019*v,-.069]],
@@ -127,14 +129,14 @@ function hair(g,woman,style,c){
     }
   }
   ball(g,0,.022,-.053,.092,.089,.081,shade(c,-2),18);
-  for(let j=0;j<14;j++){
+  for(let j=0;j<14;j+=mobile?2:1){
     const t=j/13;
     const arch=short?.006:0;
     stroke(g,[[-.032,.085+.025*t,.074-.027*t],[-.008,.07+.032*t+arch,.102-.022*t],
       [.031,.056+.036*t+arch,.101-.023*t],[.059,.043+.024*t,.077-.014*t],[.077,.023+.023*t,.012]],
       .0036,shade(c,j%5*3-5),15,5);
   }
-  for(let i=0;i<8;i++){
+  for(let i=0;i<8;i+=mobile?3:1){
     const dir=i<3?-1:1,k=i%5;
     stroke(g,[[-.021,.096,.071],[-.015+dir*.031,.075+.003*k,.091-.004*k],
       [dir*.061,.05-.002*k,.066+.002*k],[dir*.071,.023-.004*k,.036+.003*k],[dir*.073,-.006-.004*k,.019+.003*k]],
@@ -154,7 +156,7 @@ function hair(g,woman,style,c){
     const pattern=[[.068,.078,.039,.014],[.003,.091,.046,0],[-.066,.094,.04,-.008],
       [-.128,.099,.038,-.022],[-.183,.105,.042,-.037],[-.222,.089,.033,-.045],[-.254,.038,.019,-.037],[-.262,.003,.003,-.032]];
     cut(flow,pattern,c,.055,40);
-    for(let j=0;j<36;j++){
+    for(let j=0;j<36;j+=mobile?3:1){
       const theta=tau*j/36;
       const stripe=pattern.slice(0,-1).map(([y,w,d,z],i)=>{
         const a=theta+.13*Math.sin(i*.82+theta);
@@ -176,7 +178,7 @@ function hair(g,woman,style,c){
     tube(tail,0,.012,0,.039,.035,.027,'#b87935',14,half);
     cut(tail,[[.038,.023,.023,-.016],[.016,.041,.046,-.037],[-.053,.042,.046,-.048],[-.127,.043,.042,-.057],[-.172,.031,.032,-.053]],c,.044,24);
     cut(tip,[[.036,.028,.027,-.012],[.004,.042,.041,-.013],[-.039,.043,.035,-.019],[-.095,.036,.032,-.033],[-.156,.029,.021,-.016],[-.201,.01,.01,.009],[-.21,.002,.003,.022]],c,.074,24);
-    for(let i=0;i<24;i++){
+    for(let i=0;i<24;i+=mobile?3:1){
       const a=i*tau/24,x=Math.sin(a),z=Math.cos(a),d=.01*Math.sin(5*i);
       const tint=shade(c,(i*17)%23-5);
       stroke(tail,[[.014*x,.027,-.028+.032*z],[.042*x,-.022,-.044+.045*z],[.044*x,-.091,-.053+.045*z],[.04*x,-.149,-.059+.04*z]],.0015,tint,9,4);

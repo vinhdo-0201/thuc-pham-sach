@@ -1,11 +1,11 @@
-import {group,box,plane,image} from './mesh3.js?v=20261226-tv6';
+import {mobile,group,box,plane,image} from './mesh3.js?v=20261226-till8';
 import {Vector3} from './lib/three.core.min.js';
-import {speakerGain,soundLevel} from './roomSound3.js?v=20261226-tv6';
-import {playlist,readFolder,onPages,withCompat} from './githubMedia3.js?v=20261226-tv6';
-import {mediaName} from './videoFormats3.js?v=20261226-tv6';
-import {compatibleVideo} from './videoCompat3.js?v=20261226-tv6';
+import {speakerGain,soundLevel} from './roomSound3.js?v=20261226-till8';
+import {playlist,readFolder,onPages,withCompat} from './githubMedia3.js?v=20261226-till8';
+import {mediaName} from './videoFormats3.js?v=20261226-till8';
+import {compatibleVideo} from './videoCompat3.js?v=20261226-till8';
 export {playlist};
-import {mediaOrigin} from './r2Config3.js?v=20261226-tv6';
+import {mediaOrigin} from './r2Config3.js?v=20261226-till8';
 
 export async function cloudList(origin,signal){
   if(!origin)return null;
@@ -119,7 +119,7 @@ function channel(section,listen,refresh){
     mute.textContent=sound.muted?'Bật tiếng':'Tắt tiếng';
     level.value=Math.round(sound.level*100);
     for(const b of section.querySelectorAll('button, select, input[type=range]'))b.disabled=!list.length;
-    if(repair)repair.hidden=source!=='original'||!list.length||!!list[i]?.cloud;
+    if(repair)repair.hidden=mobile||source!=='original'||!list.length||!!list[i]?.cloud;
     repeat.hidden=list.length<2;
     repeat.textContent=single?'Lặp một tệp':'Lặp danh sách';
     repeat.setAttribute('aria-pressed',String(single));
@@ -174,6 +174,8 @@ function channel(section,listen,refresh){
     release();
     if(entry.cloud)return failure('Không phát được video R2. Kiểm tra mạng hoặc dùng MP4 H.264/AAC.',run);
     if(previous==='compat')return load(entry.url,'original',run);
+    // A second 1080p software encoder can exhaust phone memory while WebGL is active.
+    if(mobile)return failure('Điện thoại không đọc được tệp. Hãy dùng MP4 H.264/AAC.',run);
     if(previous==='converted'){
       forget(entry.url);
       return failure('Trình duyệt không phát được bản chuyển đổi. Hãy thử video khác.',run);
@@ -327,13 +329,15 @@ export function createMedia(surface,listen,focus,signal){
     if(op==='close')show(false);
   });
   listen(drawer,'keydown',e=>{e.stopPropagation();if(e.key==='Escape')show(false)});
-  syncRole();reload();
+  syncRole();if(!mobile)reload();
   return {show,syncRole,position,get open(){return !drawer.hidden},attach(pic){
     screen=pic;
+    // Let the scene finish allocating its buffers before starting the video decoder.
+    if(mobile)requestAnimationFrame(()=>{if(!signal.aborted)reload()});
     // Called by either rasterizer only when the panel is in its frustum.
     pic.sample=()=>{
       const now=performance.now();
-      if(tv.readyState>=2&&tv.videoWidth&&tv.videoHeight&&tv.currentTime!==frame&&now-stamp>=32){
+      if(tv.readyState>=2&&tv.videoWidth&&tv.videoHeight&&tv.currentTime!==frame&&now-stamp>=(mobile&&!surface.classList.contains('tv-view')?60:32)){
         const c=pic.getContext('2d');
         c.fillStyle='#090c0f';c.fillRect(0,0,pic.width,pic.height);
         c.drawImage(tv,...fitVideo(pic.width,pic.height,tv.videoWidth,tv.videoHeight));

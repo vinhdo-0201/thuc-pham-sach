@@ -1,3 +1,4 @@
+import {mobile} from './mesh3.js';
 import {createPushCart,cartBay} from './pushCart3.js';
 import {createMedia,mediaView,tvDistance} from './media3.js';
 import {productPhoto} from './assortment3.js';
@@ -6,6 +7,7 @@ import {presets} from './lighting3.js';
 import {sockets} from './characterSystem3.js';
 import {watchView,subject,createWatch,simulationTime} from './watch3.js';
 import {registerState,till} from './timing3.js';
+import {counterView,createCounter} from './counter3.js';
 import {createCrowd} from './crowd3.js';
 import {createDelivery} from './delivery3.js';
 import {articulate,cratePose} from './people3.js';
@@ -72,6 +74,7 @@ export function tourView(standalone){
       </svg>
       <span><b>Cửa trước</b><small></small></span>
     </button>
+    ${counterView()}
     ${watchView()}
     ${mediaView()}
     <div class="view-bar">
@@ -126,7 +129,17 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     station.hidden=!staff()||!scene;
     station.setAttribute('aria-pressed',String(on));
     station.lastChild.textContent=on?'Rời quầy':walking?'Dừng lại':'Vào quầy';
+    // The normal chase camera sits on the first customer's queue point.
+    // Face the shopper from behind the scanner when taking the till.
+    if(on!==surface.classList.contains('at-register')){
+      first=on;
+      look.yaw=yaw=on?pi:0;
+      look.tilt=tilt=on?(surface.clientWidth<surface.clientHeight ? .43 : .29):.257;
+      serviceView=0;
+      area.querySelector('[data-tour=camera]').setAttribute('aria-pressed',String(first));
+    }
     surface.classList.toggle('at-register',on);
+    counter.refresh();
   }
   const camera=new PerspectiveCamera(49,1,.095,90),ray=new Vector3(),focus=new Vector3();
   const walker=createWalker(),player=walker.p,keys=new Set(),taps=new Map();
@@ -192,10 +205,15 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     surface.classList.remove('arrived');
     requestAnimationFrame(()=>surface.classList.add('arrived'));
   });
+  const atCounter=()=>staff()&&serving()&&!aerial&&!watch.current&&!angles.current&&!delivery.current;
   function startVisitors(){
-    return createCrowd(practice(),()=>updateProducts(practice().products));
+    return createCrowd(practice(),(event,receipt)=>{
+      updateProducts(practice().products);
+      if(event==='sale'&&atCounter())counter.receipt(receipt);
+    },serving);
   }
   let crowd=startVisitors();
+  const counter=createCounter(surface,()=>crowd,atCounter);
   function restartCrowd(){
     cart.release();syncCart();watch.set(null);crowd.dispose();crowd=startVisitors();delivery.clear();refreshTrip();refreshBadges();
   }
@@ -253,11 +271,11 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   const qualityOptions=[
     ['auto','Cân bằng','Tự điều chỉnh độ nét và bóng khi di chuyển theo tốc độ máy.'],
     ['ultra','Cao','Độ phân giải cao, vân bề mặt và bóng mềm chi tiết.'],
-    ['low','Mượt','Giảm độ phân giải và tắt bóng động để đi lại nhẹ hơn.']
+    ['low','Mượt','Tắt bóng động. Trên điện thoại, dùng nhân vật gọn nhẹ khi mở siêu thị.']
   ];
-  let quality=globalThis.matchMedia?.('(pointer: coarse)')?.matches?'low':'auto',scale=1,perfCount=0,perfTotal=0,lightMotion=false;
+  let quality=mobile?'low':'auto',scale=1,perfCount=0,perfTotal=0,lightMotion=false;
   try{
-    const saved=localStorage.getItem('ktp-graphics-v1');
+    const saved=localStorage.getItem(mobile?'ktp-touch-graphics-v1':'ktp-graphics-v1');
     if(qualityOptions.some(([value])=>value===saved))quality=saved;
   }catch{}
   const joy=area.querySelector('#joystick');
@@ -309,7 +327,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       <p><b>Xe đẩy (G)</b>Chọn Lấy xe đẩy để tự đi đến bãi cạnh bảo vệ. Dùng WASD, cần điều khiển hoặc bản đồ để mua sắm. Chọn Trả xe để đưa xe về bãi. Đổi vai hoặc về lối vào sẽ trả xe, các món vẫn trong giỏ thử.</p>
       <p><b>Nhập hàng</b>Đến xe ở cửa sau, lập phiếu và đếm số thực giao, kể cả hàng hỏng. Tách hàng hỏng và trả phần dư. Chỉ cộng hàng đạt khi đặt thùng lên kệ.</p>
       <p><b>Kiểm kê</b>Chọn phiếu hoặc cả quầy, đếm số còn trên kệ và ghi lý do nếu có chênh lệch. Hàng trong tay khách đã được trừ khi họ lấy món. Lịch sử chỉ lưu trong tab này.</p>
-      <p><b>Thu ngân</b>Chạm quầy thanh toán hoặc chọn Vào quầy để đứng sau máy tính tiền. Chọn Xử lý đơn hoặc nhấn E để xác nhận, hoàn tất hay hủy đơn thử. Chọn Rời quầy để đi ra.</p>
+      <p><b>Thu ngân</b>Chạm quầy thanh toán hoặc chọn Vào quầy để đứng sau máy tính tiền. Mở Kiểm đồ để xem giỏ của khách đầu hàng. Chạm Quét món cho từng món rồi chọn Thu tiền, hoặc nhấn E theo từng bước. Rời quầy để trở lại thanh toán tự động. Xử lý đơn dành cho đơn thử của người chơi.</p>
       <p><b>Di chuyển</b>Dùng WASD hoặc phím mũi tên, giữ Shift để chạy. Chạm sàn để tự đi hoặc đẩy cần điều khiển. Di chuyển thủ công để đổi đường đi.</p>
       <p><b>Góc nhìn</b>Kéo ngang để xoay, kéo lên để ngẩng, kéo xuống để cúi. Dùng J và L để xoay, Page Up và Page Down để nhìn lên xuống, Home để nhìn thẳng lại. Giữ Shift và lăn chuột để thu phóng. Nhấn C đổi góc nhìn, E mở quầy.</p>
       <p><b>TV và nhạc</b>TV treo trên quầy Trái cây bên phải. Chọn Xem TV hoặc nhấn T để xem gần, nhấn T lần nữa để về nhân vật. Âm thanh chỉ bật khi nhân vật đã vào trong. Càng gần TV, nhạc càng to. Quản trị viên quản lý tệp bên ngoài siêu thị.</p>
@@ -379,6 +397,8 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     }
     if(action==='map')return map();
     if(action==='reset')return reset();
+    if(action==='basket-check')return counter.expand();
+    if(action==='item-check')return counter.advance();
     if(action==='station'&&staff()){
       if(serving())return leave();
       if(goal?.id==='pay')return stop();
@@ -394,7 +414,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       message(first?'Góc nhìn thứ nhất':'Góc nhìn thứ ba');
     }
     if(action==='use'){
-      if(serving())return interact(checkout);
+      if(serving())return counter.advance();
       if(near)return visit(near);
       message('Đến gần quầy hoặc chạm trực tiếp vào quầy hàng.');
     }
@@ -419,7 +439,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       if(rect.top<0||rect.bottom>innerHeight)surface.scrollIntoView({block:'center'});
     }
     const shift=staff()&&b.id==='pay';
-    if(shift&&serving())return interact(checkout);
+    if(shift&&serving())return counter.expand();
     if(!cart.visit(b,crowd.customers)){message('Hãy chọn lối đi khác.');return}
     task=staff()?work:null;goal=b;hint.hidden=true;stationState();
     if((shift||b===dock||work)&&first){
@@ -519,8 +539,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
           if(b===exit){look.yaw=0;look.tilt=.257}
           message(b===entry?'Chọn quầy để mua hàng':'Đã ra cửa trước');
         }else if(b===dock){bay=1;interact(b);scan()}
-        else if(shift)message('Đang trực quầy · Chọn Xử lý đơn',2700);
-        else{
+        else if(!shift){
           inspectUntil=time+1.45;focusStall=b;
           interact(b,task);if(task)scan();task=null;
         }
@@ -856,12 +875,13 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       scene.outside.update(part,player,crowd.customers,staff());
     }
     if(watch.current&&!watch.current.visible)watch.set(subject(crowd.customers,watch.current,watch.fans),watch.fans);
+    counter.refresh();
     const working=Number(serving());
     reach+=(working-reach)*ease(9.5,dt);
     if(Math.abs(reach-working)<.002)reach=working;
     const active=!!(watch.current||delivery.current||drag||goal||walker.active||time<settle||time<inspectUntil+.42||reach!==working);
     const high=!active;
-    if(!dirty&&stamp<nextDraw&&high===hires)return;
+    if(stamp<nextDraw&&high===hires&&(!dirty||mobile&&quality==='low'&&ren.gpu))return;
 
     resize(high);
     pose(atCounter);
@@ -881,9 +901,9 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       }
     }
     // Watching the aisle with a stationary camera is still an animated
-    // view. Keep the still resolution and allow 60 Hz during foot traffic.
+    // view. Cap lightweight phone rendering at about 30 Hz during foot traffic.
     const traffic=ren.gpu&&crowd.customers.some(c=>c.visible&&c.anim>.06);
-    nextDraw=stamp+(active?0:traffic?16:ren.gpu?33:130);
+    nextDraw=stamp+(mobile&&quality==='low'&&ren.gpu?32:active?0:traffic?16:ren.gpu?33:130);
     dirty=false;
   }
   listen(surface.querySelector('[data-sim-speed]'),'change',e=>{
@@ -907,8 +927,9 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     if(el.dataset.quality){
       const option=qualityOptions.find(([value])=>value===el.dataset.quality);
       if(!option)return;
+      if(mobile&&quality!=='low'&&option[0]==='low'&&scene)ren.attach?.(scene.roster);
       quality=option[0];scale=1;perfCount=0;perfTotal=0;lightMotion=false;
-      try{localStorage.setItem('ktp-graphics-v1',quality)}catch{}
+      try{localStorage.setItem(mobile?'ktp-touch-graphics-v1':'ktp-graphics-v1',quality)}catch{}
       close();dirty=true;message('Hình ảnh · '+option[1]);return;
     }
     if(el.dataset.visit){close();visit(destinations.find(b=>b.id===el.dataset.visit));}
@@ -1010,14 +1031,15 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   function launch(){
     if(!running)return;
     try{
-      ren=renderer(cn);scene=buildMarket(products,photos);media.attach(scene.tv.pic);ren.attach?.(scene.roster);sync();reset(true);
+      ren=renderer(cn);scene=buildMarket(products,photos);photos.clear();
+      media.attach(scene.tv.pic);ren.attach?.(scene.roster);sync();reset(true);
       time=1;resize(true);pose();updateHint();locate();ren.draw(camera,scene.draws,night,quality,!hires,period===1);
       surface.querySelector('.tour-wait').hidden=true;
       request=requestAnimationFrame(loop);
     }catch(e){ren?.dispose();ren=null;scene=null;console.error(e);failure()}
   }
   // Canvas labels are baked once. Request every local subset before painting.
-  const glyphs=['Thực phẩm sạch • NƯỚC ÉP | 4°C · SỮA TƯƠI · Kính chào quý khách · Đã thanh toán ₫',
+  const glyphs=['Thực phẩm sạch • NƯỚC ÉP | 4°C · SỮA TƯƠI · Kính chào quý khách · Đã thanh toán ₫ · NƯỚC NGỌT · SỮA HỘP · Có ga · Sữa gạo · Sữa vani · Soda đào · Soda dứa',
     ...booths.map(b=>b.name),...products.map(p=>p.name)].join(' ').normalize('NFC');
   const fonts=['700 32px "Playfair Display"','700 26px Inter','500 26px Inter'].map(
     font=>document.fonts?.load(font,glyphs).catch(()=>null));
@@ -1026,7 +1048,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   const ids=booths.filter(b=>b.category).flatMap(b=>shelfProducts(b.id).map(s=>s.toLowerCase()));
   const posters=ids.map(id=>new Promise(done=>{
     const photo=new Image();
-    photo.onload=()=>{photos.set(id,photo);done()};
+    photo.onload=()=>{if(!scene&&running)photos.set(id,photo);done()};
     photo.onerror=()=>done();
     photo.src=productPhoto(id.toUpperCase());
   }));

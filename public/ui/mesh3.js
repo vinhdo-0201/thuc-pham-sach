@@ -1,6 +1,6 @@
 import {Group,Vector3,Matrix4,Matrix3,BoxGeometry,SphereGeometry,CylinderGeometry,TorusGeometry,PlaneGeometry,CapsuleGeometry} from './lib/three.core.min.js';
 import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js';
-const mobile=!!globalThis.matchMedia?.('(pointer: coarse)')?.matches;
+export const mobile=!!globalThis.matchMedia?.('(pointer: coarse)')?.matches;
 const models=new Map();
 const reuse=(key,fn)=>{if(!models.has(key))models.set(key,fn());return models.get(key)};
 const sunlight=new Matrix3(),localNormal=new Vector3();
@@ -42,7 +42,7 @@ export function plane(p,x,y,z,w,h,texture,rx=0,ry=0,rz=0){
   const o=shape(p,flat,x,y,z,w,h,1,'#ffffff',rx,ry,rz);o.pic=texture;o.unlit=true;return o;
 }
 export function image(w,h,fn,full=false){
-  const canvas=document.createElement('canvas');const scale=mobile&&!full?Math.min(1,384/Math.max(w,h)):1;
+  const canvas=document.createElement('canvas');const scale=mobile&&!full?Math.min(1,(w>2.6*h?384:256)/Math.max(w,h)):1;
   canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
   const c=canvas.getContext('2d',{willReadFrequently:true});
   if(!c.roundRect)c.roundRect=(x,y,w,h)=>c.rect(x,y,w,h);
@@ -139,8 +139,25 @@ export function bake(root){
         // The corner of a packing stamp is reserved for untextured faces.
         const stamp=node.packLabel;
         const key=o.pic||stamp||tone;
-        if(!set.has(key))set.set(key,{node,gate,avatar,idx:[],data:[],surface:[],pic:o.pic||stamp,dark:tone,min:new Vector3(1e4,1e4,1e4),max:new Vector3(-1e4,-1e4,-1e4)});
-        const b=set.get(key),off=b.data.length/8;
+        if(!set.has(key))set.set(key,{node,gate,avatar,pic:o.pic||stamp,dark:tone,
+          parts:[],vertices:0,indices:0,min:new Vector3(1e4,1e4,1e4),max:new Vector3(-1e4,-1e4,-1e4)});
+        const b=set.get(key);
+        b.parts.push(o);
+        b.vertices+=o.geo.attributes.position.count;
+        b.indices+=o.geo.index?.count??o.geo.attributes.position.count;
+      }
+      for(const child of o.children)walk(child,tone);
+    }
+    walk(node,dark);
+    // Write each batch directly into its final buffers. Growing JS arrays and
+    // then copying every vertex doubled peak memory on the long fridge walls.
+    for(const b of set.values()){
+      b.data=new Float32Array(b.vertices*8);
+      b.surface=new Uint8ClampedArray(b.vertices*8);
+      b.idx=mobile&&b.vertices<65536?new Uint16Array(b.indices):new Uint32Array(b.indices);
+      let off=0,index=0;
+      const stamp=node.packLabel;
+      for(const o of b.parts){
         const {position,normal:norm,uv,color:tones}=o.geo.attributes;
         const color=parseInt(o.tint.slice(1),16),r=color>>16,g=color>>8&255,blue=color&255;
         mx.multiplyMatrices(inv,o.matrixWorld);
@@ -168,18 +185,19 @@ export function bake(root){
           const green=g*(tones?tones.getY(i):1);
           const navy=blue*(tones?tones.getZ(i):1);
 
-          b.surface.push(127.5*(1+localNormal.x),127.5*(1+localNormal.y),127.5*(1+localNormal.z),kind,red,green,navy,255*ao);
-          b.data.push(V.x,V.y,V.z,clamp(red*(light+.16*warmth)+glow),clamp(green*light+glow),clamp(navy*(light-warmth+.047*!o.unlit)+glow),stamp&&!o.pic?0:uv.getX(i),stamp&&!o.pic?0:1-uv.getY(i));
+          const a=8*(off+i),s=b.surface,d=b.data;
+          s[a]=127.5*(1+localNormal.x);s[a+1]=127.5*(1+localNormal.y);s[a+2]=127.5*(1+localNormal.z);
+          s[a+3]=kind;s[a+4]=red;s[a+5]=green;s[a+6]=navy;s[a+7]=255*ao;
+          d[a]=V.x;d[a+1]=V.y;d[a+2]=V.z;
+          d[a+3]=clamp(red*(light+.16*warmth)+glow);d[a+4]=clamp(green*light+glow);
+          d[a+5]=clamp(navy*(light-warmth+.047*!o.unlit)+glow);
+          if(!stamp||o.pic){d[a+6]=uv.getX(i);d[a+7]=1-uv.getY(i)}
         }
-        if(o.geo.index)for(const i of o.geo.index.array)b.idx.push(off+i);
-        else for(let i=0;i<position.count;i++)b.idx.push(off+i);
+        if(o.geo.index)for(const i of o.geo.index.array)b.idx[index++]=off+i;
+        else for(let i=0;i<position.count;i++)b.idx[index++]=off+i;
+        off+=position.count;
       }
-      for(const child of o.children)walk(child,tone);
-    }
-    walk(node,dark);
-    for(const b of set.values()){
-      b.surface=new Uint8ClampedArray(b.surface);
-      b.data=new Float32Array(b.data);b.idx=new Uint32Array(b.idx);
+      b.parts=null;
       b.center=b.min.clone().lerp(b.max,.5);b.radius=b.max.distanceTo(b.center);
       if(!mobile)simplify(b);
       packets.push(b);

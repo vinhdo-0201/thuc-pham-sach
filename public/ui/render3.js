@@ -1,4 +1,5 @@
 // One batched mesh format for WebGL and the CPU path. Each vertex has xyz, sRGB and uv.
+import {mobile} from './mesh3.js';
 import {characterSystem} from './characterSystem3.js';
 import {presets,interiorGLSL} from './lighting3.js';
 import {floorRelief} from './storeEnvironment3.js';
@@ -420,7 +421,7 @@ function hardware(canvas,gl) {
   const texes=new Map();
   const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
   const maxAniso=aniso?gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT):1;
-  let rigs,filter=0,actors=[];
+  let rigs,filter=0,actors=[],rigsStarted=false;
   function filtering(quality){
     const value=Math.min(maxAniso,presets[quality].anisotropy);
     if(!aniso||value===filter)return;
@@ -529,23 +530,29 @@ function hardware(canvas,gl) {
     return true;
   }
   function send(b,batch){
-    if(!batch)return gl.drawElements(gl.TRIANGLES,b.idx.length,gl.UNSIGNED_INT,0);
+    const type=b.idx.BYTES_PER_ELEMENT===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT;
+    if(!batch)return gl.drawElements(gl.TRIANGLES,b.idx.length,type,0);
     gl.bindBuffer(gl.ARRAY_BUFFER,rackBuffer);
     gl.bufferData(gl.ARRAY_BUFFER,batch.locations,gl.STREAM_DRAW);
     gl.enableVertexAttribArray(5);gl.vertexAttribPointer(5,3,gl.FLOAT,false,12,0);
     gl.vertexAttribDivisor(5,1);
-    gl.drawElementsInstanced(gl.TRIANGLES,b.idx.length,gl.UNSIGNED_INT,0,batch.count);
+    gl.drawElementsInstanced(gl.TRIANGLES,b.idx.length,type,0,batch.count);
     gl.vertexAttribDivisor(5,0);gl.disableVertexAttribArray(5);
     batch.count=0;
   }
   return {gpu:true,attach(roster){
     actors=roster;
-    rigs?.dispose();rigs=characterSystem(canvas,gl,actors,maxAniso);
+    rigs?.dispose();rigs=null;rigsStarted=false;
   },invalidate(pic){
     const tex=texes.get(pic);if(tex)gl.deleteTexture(tex);texes.delete(pic);
     // A price strip can change because a physical unit appeared or left the rack.
     if(!pic?.displayOnly)cachedDraws=null;
   },draw(cam,draws,night,quality='auto',moving=false,golden=false){
+    // The articulated in-scene models already support walking, shirts and hand IK.
+    // Avoid a second rig, ten model downloads and another renderer on touch devices.
+    if(actors.length&&!rigsStarted&&(!mobile||quality!=='low')){
+      rigsStarted=true;rigs=characterSystem(canvas,gl,actors,maxAniso);
+    }
     const fast=quality==='low'||(moving&&quality==='auto');
     filtering(quality);positionSun(golden);
     const sunOn=shadows&&!night&&presets[quality].shadow>0;
@@ -790,7 +797,7 @@ function software(canvas){
   }};
 }
 export function renderer(canvas){
-  const gl=canvas.getContext('webgl2',{alpha:true,antialias:!globalThis.matchMedia?.('(pointer: coarse)')?.matches});
+  const gl=canvas.getContext('webgl2',{alpha:true,antialias:!mobile});
   try{return gl?hardware(canvas,gl):software(canvas)}
   catch(err){
     if(!gl)throw err;

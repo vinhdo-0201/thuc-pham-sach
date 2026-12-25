@@ -1,15 +1,33 @@
 // Separate shopping lists, baskets and a FIFO queue. Sales use the tab's practice store.
-import {kitFor} from './manutdKits3.js?v=20261226-tv6';
-import {booths,checkout,visitors,slide,open,frontZ,bounds} from './plan3.js?v=20261226-tv6';
-import {steer,queuePoint,clearance,route,playerSpace} from './navigation3.js?v=20261226-tv6';
-import {createWalker,angleDelta} from './motion3.js?v=20261226-tv6';
-import {pickupSpot} from './shelf3.js?v=20261226-tv6';
-import {take,till,paymentStart,registerState} from './timing3.js?v=20261226-tv6';
-import {seeded} from './mesh3.js?v=20261226-tv6';
+import {kitFor} from './manutdKits3.js?v=20261226-till8';
+import {booths,checkout,visitors,slide,open,frontZ,bounds} from './plan3.js?v=20261226-till8';
+import {steer,queuePoint,clearance,route,playerSpace} from './navigation3.js?v=20261226-till8';
+import {createWalker,angleDelta} from './motion3.js?v=20261226-till8';
+import {pickupSpot} from './shelf3.js?v=20261226-till8';
+import {take,till,paymentStart,registerState} from './timing3.js?v=20261226-till8';
+import {seeded} from './mesh3.js?v=20261226-till8';
 const pi=Math.PI, distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const shelves=booths.filter(b=>b.category);
 const entrance={x:-.79,z:13.13},outward={x:.8,z:13.18};
-export function createCrowd(store,onChange=()=>{}){
+export function createCrowd(store,onChange=()=>{},atCounter=()=>false){
+  // The head of the queue owns one authorization per item, then one for payment.
+  // A ticket is single-use, even when a shopper returns with the same basket.
+  let ticket=null,disposed=false;
+  const attended=()=>!disposed&&store.role==='seller'&&atCounter();
+  function pending(){
+    const c=queue[0];
+    if(!attended()||c?.stage!=='pay'||c.clock>=paymentStart(c.items.length)||c.approved===c.scanned)
+      return ticket=null;
+    if(ticket?.customer!==c||ticket.visit!==c.visit||ticket.index!==c.scanned)
+      ticket={customer:c,visit:c.visit,index:c.scanned,action:c.scanned<c.items.length?'scan':'pay'};
+    return ticket;
+  }
+  function confirm(current){
+    if(!current||current!==pending())return false;
+    current.customer.approved=current.index;
+    ticket=null;
+    return true;
+  }
   const rand=seeded(),extraPace=seeded(),queue=[];
   const customers=visitors.map(([x,z,face,firstShelf],i)=>{
     // Additional walkers must not consume the first shopping list's seed.
@@ -85,6 +103,15 @@ export function createCrowd(store,onChange=()=>{}){
   }
   function advance(c,dt,locked,player){
     const w=c.walker;
+    if(c.stage==='pay'){
+      const prompt=pending();
+      if(prompt){
+        // Stop at the reader (or before the card tap), without rewinding a
+        // checkout already in progress when the player takes the register.
+        const stop=prompt.action==='scan'?till.start+prompt.index*till.period+till.scan:paymentStart(c.items.length);
+        dt=Math.min(dt,Math.max(0,stop-.015-c.clock));
+      }
+    }
     c.clock+=dt;
     if(c.stage==='arrive')return start(c,locked);
     if(c.stage==='retry'){
@@ -161,7 +188,7 @@ export function createCrowd(store,onChange=()=>{}){
       }
       case 'queue':
         if(!c.index&&distance(c,c.goal)<.04){
-          c.stage='pay';c.clock=0;c.scanned=0;c.pause=paymentStart(c.items.length)+till.leave;
+          c.stage='pay';c.clock=0;c.scanned=0;c.approved=-1;c.pause=paymentStart(c.items.length)+till.leave;
         }
         break;
       case 'pay':{
@@ -181,7 +208,7 @@ export function createCrowd(store,onChange=()=>{}){
       case 'wait':if(c.clock>=c.pause)arrive(c,player,locked);break;
     }
   }
-  return {customers,queue,
+  return {customers,queue,pending,confirm,
     step(seconds,player,locked){
       const n=Math.max(1,Math.ceil(seconds*30)),dt=seconds/n;
       if(dt<=0)return;
@@ -194,6 +221,6 @@ export function createCrowd(store,onChange=()=>{}){
         }
       }
     },
-    dispose(){for(const c of customers)store.drop(c)}
+    dispose(){disposed=true;ticket=null;for(const c of customers)store.drop(c)}
   };
 }

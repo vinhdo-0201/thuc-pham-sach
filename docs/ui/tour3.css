@@ -590,3 +590,63 @@ body.tour-expanded{overflow:hidden}
 #media-player .av-add button:hover{background:#436e61;color:white}
 #media-player [data-av=repair]{margin-top:5px;font-size:.7rem}
 #media-player :is([data-av=reload],[data-av=repair]){background:transparent;color:#d5ff9f;text-decoration:underline;padding:2px}
+
+/* A reachable ticket above the action bar. Keep the customer's face visible. */
+#tour .till-card{
+  position:absolute;z-index:3;right:85px;bottom:96px;width:min(324px,calc(100% - 20px));max-height:calc(100% - 116px);
+  display:flex;flex-direction:column;overflow:hidden;background:#fcfffa;color:var(--ink);
+  font-size:.84rem;line-height:1.32;border-radius:18px;box-shadow:0 6px 23px #061a1745
+}
+#tour .till-head,#tour .till-foot,.till-line{display:flex;align-items:center;gap:9px;padding:9px 12px;flex:none}
+#tour .till-head{background:#103d32;color:#fff;min-height:56px}
+.till-card :is(strong,small,b){display:block}
+.till-card small{font-size:.735rem;margin-top:2px;color:#4c695e}
+.till-head small{color:#c2e4cf}
+.till-card div>div:not(.till-line){min-width:0;flex:1}
+#tour .till-card button{
+  min-height:44px;min-width:98px;display:flex;justify-content:center;align-items:center;gap:6px;padding:0 10px;
+  border-radius:12px;font-size:.83rem;font-weight:680;touch-action:manipulation;flex:none
+}
+#tour .till-head button{color:#fff;background:#27614e;border:1px solid #68a38b}
+#tour .till-head button:hover{background:#32735e}
+#tour .till-foot{border-top:1px solid #d8e7dc}
+#tour .till-foot button{background:var(--leaf);color:#103326}
+#tour .till-foot button:hover{background:#adf65d}
+#tour .till-foot button:disabled{opacity:1;background:#e3eee6;color:#365a48}
+.till-foot small{margin:0 0 2px}
+#till-lines{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;min-height:0}
+.till-line{padding-block:7px;border-top:1px solid #e2ebe4;font-size:.8rem}
+.till-line img{border-radius:9px;object-fit:cover;background:#fff}
+.till-line strong{font-size:.79rem;white-space:nowrap}
+.till-line[aria-current]{background:#eaf7d9;box-shadow:inset 3px 0 #3c8b4f}
+.till-line[data-checked=true] small{color:#137054;font-weight:640}
+#viewport:is(.watching,.view-mode,.overhead,.on-trip) .till-card{display:none}
+@media (max-width:969px),(pointer:coarse){
+  #tour .at-register #joystick{display:none}
+  #tour .till-card{right:50%;transform:translateX(50%);bottom:85px;width:min(354px,calc(100% - 16px));max-height:calc(100% - 156px)}
+  #tour .till-head,#tour .till-foot{padding:6px 10px}
+  #tour .at-register .tour-status{top:13px;bottom:auto;z-index:4}
+  #tour .at-register .tour-actions button{touch-action:manipulation}
+}
+@media (max-width:560px){
+  #tour .at-register #street{display:none}
+  #tour .at-register .tour-tools{max-height:calc(100% - 235px);overflow-y:auto;overscroll-behavior:contain}
+  #tour .at-register .tour-tools button{flex-shrink:0}
+  #tour .till-card{font-size:.81rem}
+  #tour .till-card button{font-size:.78rem;min-width:90px}
+}
+@media (max-height:510px) and (orientation:landscape){
+  #tour .till-card{bottom:78px;right:65px;transform:none;width:min(315px,55%);max-height:calc(100% - 86px)}
+  #tour .till-line{padding-block:5px}
+  #tour .till-head,#tour .till-foot{min-height:48px;padding:3px 9px}
+  #tour .at-register .sim-speed{left:10px;right:auto;top:8px}
+  #tour .at-register .locator{display:none}
+}
+#tour .till-foot button{flex-direction:column;line-height:1.18;gap:2px}
+.till-foot button span{font-size:.72rem;font-weight:550}
+@media(max-width:760px) and (orientation:portrait){
+  #tour #viewport.at-register:not(.watching,.view-mode) .follow-customer{top:80px;left:9px;font-size:0;padding:10px;gap:0}
+  #tour #viewport.at-register:not(.watching,.view-mode) .view-bar{top:80px;left:52px;height:38px}
+  #tour #viewport.at-register:not(.watching,.view-mode) .media-toggle{top:80px;left:219px;font-size:0;gap:0;height:38px}
+  #tour #viewport.at-register:not(.watching,.view-mode) .view-bar button{padding-inline:7px}
+}
