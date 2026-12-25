@@ -279,7 +279,7 @@ export function createMedia(surface,listen,focus,signal){
     const stop=()=>request.abort();
     signal.addEventListener('abort',stop,{once:true});
     const timeout=setTimeout(stop,8000);
-    const backup=fetch(new URL('playlist.json?v=tv5',base),{cache:'no-store',signal:request.signal,mode:'same-origin'})
+    const backup=fetch(new URL('playlist.json?v='+Math.floor(Date.now()/180000),base),{cache:'no-store',signal:request.signal,mode:'same-origin'})
       .then(res=>res.ok?res.json():null).catch(()=>null);
 
     try{
@@ -287,8 +287,9 @@ export function createMedia(surface,listen,focus,signal){
       if(signal.aborted||generation!==version)return;
       await Promise.all(players.map(async p=>{
         if(cloud?.[p.kind].length){p.replace(cloud[p.kind]);return}
-        const files=await readFolder(p.kind,request.signal,force);
-        const data=files&&p.kind!=='tv'?null:await backup;
+        const data=await backup;
+        if(signal.aborted||generation!==version)return;
+        const files=onPages?await readFolder(p.kind,request.signal,force,data?.[p.kind]):null;
         if(signal.aborted||generation!==version)return;
 
         if(files||data){

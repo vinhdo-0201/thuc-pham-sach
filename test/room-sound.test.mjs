@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {television} from '../public/ui/media3.js';
 import {frontZ,backZ,street,lobby,unloading} from '../public/ui/plan3.js';
 import {soundLevel,speakerGain} from '../public/ui/roomSound3.js';
-import {fromFolder,folder} from '../public/ui/githubMedia3.js';
+import {fromFolder,folder,readFolder} from '../public/ui/githubMedia3.js';
 import {publishMedia} from '../local/media.mjs';
 
 test('Ngoài cửa trước và sau đều im lặng. Bước vào trong, càng gần TV càng nghe rõ',()=>{
@@ -44,6 +44,35 @@ test('Chỉ nhận tệp đúng loại trong thư mục GitHub, mã hóa tên v�
   assert.ok(tv[0].url.endsWith('/media/tv/'+encodeURIComponent('Quầy #2.mp4')+'?v=aaaaaaaaaaaa'));
   assert.equal(folder('music'),'https://github.com/vinhdo-0201/thuc-pham-sach/upload/main/docs/media/music');
   assert.match(folder('tv'),/\/main\/docs\/media\/tv$/);
+});
+
+test('Danh sách Pages mới thay bộ nhớ đệm cũ cả khi GitHub tạm thời không phản hồi',async t=>{
+  const stored=new Map();
+  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value)
+  }});
+  t.after(()=>{
+    if(original)Object.defineProperty(globalThis,'localStorage',original);
+    else delete globalThis.localStorage;
+  });
+  let available=true;
+  const read=t.mock.method(globalThis,'fetch',async url=>{
+    if(!available)throw Error('offline');
+    const name=url.includes('/music?')?'01.mp3':'old.mp4';
+    return {ok:true,json:async()=>[{name,type:'file',size:10,sha:'b'.repeat(40)}]};
+  });
+  for(const [kind,oldName,newName] of [['tv','old.mp4','01.mp4'],['music','01.mp3','02.mp3']]){
+    available=true;
+    const load=names=>readFolder(kind,new AbortController().signal,false,names);
+    assert.equal((await load([oldName]))[0].name,oldName);
+    const calls=read.mock.callCount();
+    assert.equal((await load([oldName]))[0].name,oldName);
+    assert.equal(read.mock.callCount(),calls);
+    available=false;
+    assert.equal(await load([oldName,newName]),null);
+    assert.equal(read.mock.callCount(),calls+1);
+  }
 });
 
 test('Dựng Pages nhiều lần vẫn giữ tệp đưa thẳng vào docs và loại bản nguồn đã gỡ',async t=>{

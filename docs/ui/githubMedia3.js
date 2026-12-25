@@ -1,6 +1,6 @@
 // Public Pages serves media bytes under the same origin as the WebGL canvas.
 // GitHub's listing supplies names only. Never use a remote download URL or token.
-import {mediaName} from './videoFormats3.js?v=20261226-till8';
+import {mediaName} from './videoFormats3.js?v=20261226-tv9';
 export const mediaRepo='vinhdo-0201/thuc-pham-sach';
 export const folder=kind=>'https://github.com/'+mediaRepo+'/upload/main/docs/media/'+kind;
 const root=new URL('../media/',import.meta.url);
@@ -28,22 +28,26 @@ export function withCompat(entries,compat){
     return {...entry,compat:new URL('compat/'+sha+'.mp4',root).href};
   });
 }
-export async function readFolder(kind,signal,force=false){
-  if(!onPages||(kind!=='tv'&&kind!=='music'))return null;
+export async function readFolder(kind,signal,force=false,published){
+  if(kind!=='tv'&&kind!=='music')return null;
   const key='thuc-pham-sach:media:'+kind;
+  // A new Pages playlist must invalidate an older folder listing, even
+  // during the cache window or when GitHub is temporarily unreachable.
+  const release=Array.isArray(published)?JSON.stringify(published):null;
   let cached;
   try{cached=JSON.parse(localStorage.getItem(key))}catch{}
-  if(!force&&cached?.at>Date.now()-180000&&Array.isArray(cached.files))return fromFolder(kind,cached.files);
+  const matches=Array.isArray(cached?.files)&&(!release||cached.release===release);
+  if(!force&&matches&&cached.at>Date.now()-180000)return fromFolder(kind,cached.files);
   try{
-    const url='https://api.github.com/repos/'+mediaRepo+'/contents/docs/media/'+kind+'?ref=main';
+    const url='https://api.github.com/repos/'+mediaRepo+'/contents/docs/media/'+kind+'?ref=main&v='+Math.floor(Date.now()/180000);
     const response=await fetch(url,{signal,credentials:'omit',redirect:'error',cache:'no-store'});
     if(!response.ok)throw Error('folder');
     const list=await response.json();
     if(!Array.isArray(list))throw Error('folder');
     const files=list.map(({type,size,name,sha})=>({type,size,name,sha}));
-    try{localStorage.setItem(key,JSON.stringify({at:Date.now(),files}))}catch{}
+    try{localStorage.setItem(key,JSON.stringify({at:Date.now(),files,release}))}catch{}
     return fromFolder(kind,files);
   }catch{
-    return Array.isArray(cached?.files)?fromFolder(kind,cached.files):null;
+    return matches?fromFolder(kind,cached.files):null;
   }
 }

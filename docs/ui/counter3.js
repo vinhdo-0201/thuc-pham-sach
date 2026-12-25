@@ -1,8 +1,8 @@
 // The ticket is a live view of a single physical basket. It never creates
 // a practice order or edits stock. Only the simulation can settle a sale.
 import {esc,ico,money} from './kit.js?v=20261212-2';
-import {productPhoto} from './assortment3.js?v=20261226-till8';
-import {scannedAmount} from './timing3.js?v=20261226-till8';
+import {productPhoto} from './assortment3.js?v=20261226-tv9';
+import {scannedAmount} from './timing3.js?v=20261226-tv9';
 
 export function counterView(){
   return `<section class="till-card" aria-label="Kiểm đồ tại quầy" hidden>
