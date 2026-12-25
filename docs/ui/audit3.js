@@ -1,6 +1,6 @@
-import {booths} from './plan3.js?v=20261226-tv9';
+import {booths} from './plan3.js?v=20261226-safe10';
 import {esc,ico,money} from './kit.js?v=20261212-2';
-import {reconcile,reasons,valid} from './checks3.js?v=20261226-tv9';
+import {reconcile,reasons,valid} from './checks3.js?v=20261226-safe10';
 
 const racks=booths.filter(b=>b.category);
 const total=(rows,key='qty')=>rows.reduce((sum,r)=>sum+r[key],0);

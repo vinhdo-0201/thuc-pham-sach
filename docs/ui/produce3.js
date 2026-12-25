@@ -1,6 +1,6 @@
 // Reuse each sculpted profile and its UV map across a full crate.
 import {SphereGeometry} from './lib/three.core.min.js';
-import {mobile,shape,group,tube,ball,shade,image,seeded,tau} from './mesh3.js?v=20261226-tv9';
+import {mobile,shape,group,tube,ball,shade,image,seeded,tau} from './mesh3.js?v=20261226-safe10';
 
 function profile(fn,n=16){
   const geo=new SphereGeometry(1,mobile?Math.min(10,n):n,mobile?6:12);

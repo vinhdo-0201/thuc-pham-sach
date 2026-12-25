@@ -1,6 +1,6 @@
 // Shopfront at +Z. All street props stand outside the customer corridor.
-import {group,box,ball,tube,hoop,plane,image,seeded,shade,half,tau} from './mesh3.js?v=20261226-tv9';
-import {bounds,frontZ} from './plan3.js?v=20261226-tv9';
+import {group,box,ball,tube,hoop,plane,image,seeded,shade,half,tau} from './mesh3.js?v=20261226-safe10';
+import {bounds,frontZ} from './plan3.js?v=20261226-safe10';
 
 const dark='#203639',cream='#fff3d8',brass='#cfa164',metal='#899fa2',green='#17614e';
 const lit=o=>{o.unlit=true;o.tone=[1,.93,.77];return o};

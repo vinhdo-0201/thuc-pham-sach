@@ -1,6 +1,6 @@
 // This library belongs to this browser. The simulated staff role does not
 // authenticate a user to the shop server or grant write access to Pages.
-import {mediaName} from './videoFormats3.js?v=20261226-tv9';
+import {mediaName} from './videoFormats3.js?v=20261226-safe10';
 const valid=(kind,file)=>file instanceof Blob&&file.size>0&&mediaName(kind,file.name);
 const key=(kind,name)=>kind+'/'+name;
 

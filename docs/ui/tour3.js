@@ -1,22 +1,22 @@
-import {mobile} from './mesh3.js?v=20261226-tv9';
-import {createPushCart,cartBay} from './pushCart3.js?v=20261226-tv9';
-import {createMedia,mediaView,tvDistance} from './media3.js?v=20261226-tv9';
-import {productPhoto} from './assortment3.js?v=20261226-tv9';
-import {views,times,createViews,playerView,limitTilt} from './views3.js?v=20261226-tv9';
-import {presets} from './lighting3.js?v=20261226-tv9';
-import {sockets} from './characterSystem3.js?v=20261226-tv9';
-import {watchView,subject,createWatch,simulationTime} from './watch3.js?v=20261226-tv9';
-import {registerState,till} from './timing3.js?v=20261226-tv9';
-import {counterView,createCounter} from './counter3.js?v=20261226-tv9';
-import {createCrowd} from './crowd3.js?v=20261226-tv9';
-import {createDelivery} from './delivery3.js?v=20261226-tv9';
-import {articulate,cratePose} from './people3.js?v=20261226-tv9';
+import {mobile} from './mesh3.js?v=20261226-safe10';
+import {createPushCart,cartBay} from './pushCart3.js?v=20261226-safe10';
+import {createMedia,mediaView,tvDistance} from './media3.js?v=20261226-safe10';
+import {productPhoto} from './assortment3.js?v=20261226-safe10';
+import {views,times,createViews,playerView,limitTilt} from './views3.js?v=20261226-safe10';
+import {presets} from './lighting3.js?v=20261226-safe10';
+import {sockets} from './characterSystem3.js?v=20261226-safe10';
+import {watchView,subject,createWatch,simulationTime} from './watch3.js?v=20261226-safe10';
+import {registerState,till} from './timing3.js?v=20261226-safe10';
+import {counterView,createCounter} from './counter3.js?v=20261226-safe10';
+import {createCrowd} from './crowd3.js?v=20261226-safe10';
+import {createDelivery} from './delivery3.js?v=20261226-safe10';
+import {articulate,cratePose} from './people3.js?v=20261226-safe10';
 import {PerspectiveCamera,Vector3} from './lib/three.core.min.js';
-import {shelfProducts} from './shelf3.js?v=20261226-tv9';
-import {buildMarket} from './market3.js?v=20261226-tv9';
-import {renderer} from './render3.js?v=20261226-tv9';
-import {booths,visitors,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261226-tv9';
-import {angleDelta,createWalker,ease} from './motion3.js?v=20261226-tv9';
+import {shelfProducts} from './shelf3.js?v=20261226-safe10';
+import {buildMarket} from './market3.js?v=20261226-safe10';
+import {renderer} from './render3.js?v=20261226-safe10';
+import {booths,visitors,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261226-safe10';
+import {angleDelta,createWalker,ease} from './motion3.js?v=20261226-safe10';
 import {ico} from './kit.js?v=20261212-2';
 
 const pi=Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -270,13 +270,17 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   visibility.observe(surface);
   const qualityOptions=[
     ['auto','Cân bằng','Tự điều chỉnh độ nét và bóng khi di chuyển theo tốc độ máy.'],
-    ['ultra','Cao','Độ phân giải cao, vân bề mặt và bóng mềm chi tiết.'],
+    ['ultra','Cao',mobile?'Chỉ dùng lần này. Mở lại sẽ về Mượt.':'Độ phân giải cao, vân bề mặt và bóng mềm chi tiết.'],
     ['low','Mượt','Tắt bóng động. Trên điện thoại, dùng nhân vật gọn nhẹ khi mở siêu thị.']
   ];
-  let quality=mobile?'low':'auto',scale=1,perfCount=0,perfTotal=0,lightMotion=false;
+  const graphicsKey=mobile?'ktp-touch-graphics-v1':'ktp-graphics-v1';
+  const safeStart=new URLSearchParams(location.search).get('quality')==='low';
+  let quality=safeStart||mobile?'low':'auto',scale=1,perfCount=0,perfTotal=0,lightMotion=false;
+  // Recover before creating the renderer, even after Safari killed the previous tab.
   try{
-    const saved=localStorage.getItem(mobile?'ktp-touch-graphics-v1':'ktp-graphics-v1');
-    if(qualityOptions.some(([value])=>value===saved))quality=saved;
+    const saved=localStorage.getItem(graphicsKey);
+    if(safeStart||(mobile&&saved==='ultra'))localStorage.setItem(graphicsKey,'low');
+    else if(qualityOptions.some(([value])=>value===saved))quality=saved;
   }catch{}
   const joy=area.querySelector('#joystick');
   const events=new AbortController(),listen=(target,type,handler,opts={})=>target.addEventListener(type,handler,{...opts,signal:events.signal});
@@ -844,6 +848,8 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     if(!running)return;
     request=requestAnimationFrame(loop);
     if(contextLost){old=stamp;return}
+    // Keep elapsed time for the next simulation step on high-refresh phones.
+    if(mobile&&ren.gpu&&stamp<nextDraw&&old)return;
     const dialog=document.querySelector('dialog[open]');
     const atCounter=!!dialog?.classList.contains('panel-cash')&&surface.clientWidth>960;
     const desk=serving()&&dialog?.classList.contains('panel-orders');
@@ -903,7 +909,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     // Watching the aisle with a stationary camera is still an animated
     // view. Cap lightweight phone rendering at about 30 Hz during foot traffic.
     const traffic=ren.gpu&&crowd.customers.some(c=>c.visible&&c.anim>.06);
-    nextDraw=stamp+(mobile&&quality==='low'&&ren.gpu?32:active?0:traffic?16:ren.gpu?33:130);
+    nextDraw=stamp+(mobile&&ren.gpu?32:active?0:traffic?16:ren.gpu?33:130);
     dirty=false;
   }
   listen(surface.querySelector('[data-sim-speed]'),'change',e=>{
@@ -929,7 +935,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       if(!option)return;
       if(mobile&&quality!=='low'&&option[0]==='low'&&scene)ren.attach?.(scene.roster);
       quality=option[0];scale=1;perfCount=0;perfTotal=0;lightMotion=false;
-      try{localStorage.setItem(mobile?'ktp-touch-graphics-v1':'ktp-graphics-v1',quality)}catch{}
+      try{localStorage.setItem(graphicsKey,mobile&&quality==='ultra'?'low':quality)}catch{}
       close();dirty=true;message('Hình ảnh · '+option[1]);return;
     }
     if(el.dataset.visit){close();visit(destinations.find(b=>b.id===el.dataset.visit));}

@@ -1,5 +1,5 @@
-import {open,checkout} from './plan3.js?v=20261226-tv9';
-import {playerSpace} from './navigation3.js?v=20261226-tv9';
+import {open,checkout} from './plan3.js?v=20261226-safe10';
+import {playerSpace} from './navigation3.js?v=20261226-safe10';
 
 // The walker steers the midpoint between the buyer and the front axle.
 // The expanded disk also encloses the corners during a turn in place.

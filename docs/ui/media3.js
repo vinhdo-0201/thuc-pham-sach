@@ -1,11 +1,11 @@
-import {mobile,group,box,plane,image} from './mesh3.js?v=20261226-tv9';
+import {mobile,group,box,plane,image} from './mesh3.js?v=20261226-safe10';
 import {Vector3} from './lib/three.core.min.js';
-import {speakerGain,soundLevel} from './roomSound3.js?v=20261226-tv9';
-import {playlist,readFolder,onPages,withCompat} from './githubMedia3.js?v=20261226-tv9';
-import {mediaName} from './videoFormats3.js?v=20261226-tv9';
-import {compatibleVideo} from './videoCompat3.js?v=20261226-tv9';
+import {speakerGain,soundLevel} from './roomSound3.js?v=20261226-safe10';
+import {playlist,readFolder,onPages,withCompat} from './githubMedia3.js?v=20261226-safe10';
+import {mediaName} from './videoFormats3.js?v=20261226-safe10';
+import {compatibleVideo} from './videoCompat3.js?v=20261226-safe10';
 export {playlist};
-import {mediaOrigin} from './r2Config3.js?v=20261226-tv9';
+import {mediaOrigin} from './r2Config3.js?v=20261226-safe10';
 
 export async function cloudList(origin,signal){
   if(!origin)return null;

@@ -1,6 +1,6 @@
 import {CanvasTexture,MeshStandardMaterial,SRGBColorSpace,RepeatWrapping,
   LinearMipmapLinearFilter,Float32BufferAttribute,Color} from './lib/three.core.min.js';
-import {image,group,box,tube,hoop,half} from './mesh3.js?v=20261226-tv9';
+import {image,group,box,tube,hoop,half} from './mesh3.js?v=20261226-safe10';
 
 const gold='#ffcc54',navy='#191e2b',cream='#fff6de';
 const face='px "DejaVu Sans",Arial,sans-serif';

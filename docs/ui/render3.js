@@ -1,8 +1,8 @@
 // One batched mesh format for WebGL and the CPU path. Each vertex has xyz, sRGB and uv.
-import {mobile} from './mesh3.js?v=20261226-tv9';
-import {characterSystem} from './characterSystem3.js?v=20261226-tv9';
-import {presets,interiorGLSL} from './lighting3.js?v=20261226-tv9';
-import {floorRelief} from './storeEnvironment3.js?v=20261226-tv9';
+import {mobile} from './mesh3.js?v=20261226-safe10';
+import {characterSystem} from './characterSystem3.js?v=20261226-safe10';
+import {presets,interiorGLSL} from './lighting3.js?v=20261226-safe10';
+import {floorRelief} from './storeEnvironment3.js?v=20261226-safe10';
 import {Matrix4, Vector3, Frustum, OrthographicCamera} from './lib/three.core.min.js';
 const mvp=new Matrix4(),clip=new Matrix4(),frustum=new Frustum(),center=new Vector3();
 function prepare(cam,draws,lightweight=false,balanced=false) {
@@ -384,7 +384,7 @@ function hardware(canvas,gl) {
   }
   const depth=gl.createTexture(),fb=gl.createFramebuffer();
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,depth);
-  resizeShadow(2048);
+  resizeShadow(mobile?1:2048);
   for(const [key,v] of [
     [gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],
     [gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL],
@@ -556,13 +556,16 @@ function hardware(canvas,gl) {
     const fast=quality==='low'||(moving&&quality==='auto');
     filtering(quality);positionSun(golden);
     const sunOn=shadows&&!night&&presets[quality].shadow>0;
-    const desktop=canvas.clientWidth>=768;
+    const desktop=!mobile&&canvas.clientWidth>=768;
+    if(mobile&&!sunOn&&shadowSize>1){
+      resizeShadow(1);gl.activeTexture(gl.TEXTURE0);
+    }
     if(shadowSize>2048&&(quality!=='ultra'||!desktop)){
       resizeShadow(2048);gl.activeTexture(gl.TEXTURE0);
     }
     if(saved&&(quality!=='auto'||!desktop))releaseCache();
     if(sunOn){
-      resizeShadow(desktop?presets[quality].shadow:2048);
+      resizeShadow(mobile?1024:desktop?presets[quality].shadow:2048);
       gl.activeTexture(gl.TEXTURE0);
       if(desktop&&quality==='auto')prepareCache();
       gl.useProgram(caster);
