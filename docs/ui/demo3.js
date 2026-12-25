@@ -1,7 +1,7 @@
-import {createAudit} from './audit3.js?v=20261223-cast1';
-import {booths,dock} from './plan3.js?v=20261223-cast1';
-import { createPractice } from './store3.js?v=20261223-cast1';
-import { createTour, tourView } from './tour3.js?v=20261223-cast1';
+import {createAudit} from './audit3.js?v=20261225-pho1';
+import {booths,dock} from './plan3.js?v=20261225-pho1';
+import { createPractice } from './store3.js?v=20261225-pho1';
+import { createTour, tourView } from './tour3.js?v=20261225-pho1';
 import { esc, ico, money } from './kit.js?v=20261212-2';
 
 const labels = {pending:'Chờ xác nhận', confirmed:'Đang chuẩn bị', completed:'Đã giao', cancelled:'Đã hủy'};

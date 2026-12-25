@@ -105,7 +105,7 @@ function simplify(b){
 
 // Extra normal, surface type, albedo and cavity term for the GPU. Keep
 // pre-lit colours in the original buffer for the software renderer.
-export const finish={flat:0,cloth:1,paint:2,produce:3,stone:4,skin:5,metal:6,wood:7,city:8,hair:9,eye:10,denim:11,linen:12,wicker:13,leaf:14,glass:15,screen:16,foliage:17};
+export const finish={flat:0,cloth:1,paint:2,produce:3,stone:4,skin:5,metal:6,wood:7,city:8,hair:9,eye:10,denim:11,linen:12,wicker:13,leaf:14,glass:15,screen:16,foliage:17,asphalt:18,window:19,sky:20};
 function material(o,gate,node){
   if(o.finish)return finish[o.finish];
   if(o.pic?.weave)return finish.cloth;
@@ -123,7 +123,7 @@ export function bake(root){
   root.updateMatrixWorld(true);
   const packets=[],clamp=v=>Math.min(255,v);
   function visit(node,gate,dark,avatar=false){
-    avatar=avatar||!!node.avatar;
+    avatar=!node.accessory&&(avatar||!!node.avatar);
     if(node.gate)gate=node;
     const set=new Map(),next=[];
     inv.copy(node.matrixWorld).invert();

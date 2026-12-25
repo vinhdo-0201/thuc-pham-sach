@@ -1,16 +1,18 @@
-import {presets} from './lighting3.js?v=20261223-cast1';
-import {sockets} from './characterSystem3.js?v=20261223-cast1';
-import {watchView,subject,createWatch} from './watch3.js?v=20261223-cast1';
-import {registerState,till} from './timing3.js?v=20261223-cast1';
-import {createCrowd} from './crowd3.js?v=20261223-cast1';
-import {createDelivery} from './delivery3.js?v=20261223-cast1';
-import {articulate,cratePose} from './people3.js?v=20261223-cast1';
+import {createMedia,mediaView,tvDistance} from './media3.js?v=20261225-pho1';
+import {views,times,createViews} from './views3.js?v=20261225-pho1';
+import {presets} from './lighting3.js?v=20261225-pho1';
+import {sockets} from './characterSystem3.js?v=20261225-pho1';
+import {watchView,subject,createWatch} from './watch3.js?v=20261225-pho1';
+import {registerState,till} from './timing3.js?v=20261225-pho1';
+import {createCrowd} from './crowd3.js?v=20261225-pho1';
+import {createDelivery} from './delivery3.js?v=20261225-pho1';
+import {articulate,cratePose} from './people3.js?v=20261225-pho1';
 import {PerspectiveCamera,Vector3} from './lib/three.core.min.js';
-import {shelfProducts} from './shelf3.js?v=20261223-cast1';
-import {buildMarket} from './market3.js?v=20261223-cast1';
-import {renderer} from './render3.js?v=20261223-cast1';
-import {booths,visitors,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261223-cast1';
-import {angleDelta,createWalker,ease} from './motion3.js?v=20261223-cast1';
+import {shelfProducts} from './shelf3.js?v=20261225-pho1';
+import {buildMarket} from './market3.js?v=20261225-pho1';
+import {renderer} from './render3.js?v=20261225-pho1';
+import {booths,visitors,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261225-pho1';
+import {angleDelta,createWalker,ease} from './motion3.js?v=20261225-pho1';
 import {ico} from './kit.js?v=20261212-2';
 
 const pi=Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -19,7 +21,7 @@ const controls={
  overview:['Toàn cảnh siêu thị (V)','<path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/>'],
  camera:['Đổi góc nhìn (C)','<path d="M9 5 7 8H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-3l-2-3Z"/><circle cx="12" cy="14" r="3.5"/>'],
  map:['Bản đồ quầy hàng (M)','<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/>'],
- night:['Chuyển ngày và đêm','<path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>'],
+ night:['Thời điểm trong ngày','<path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>'],
  quality:['Chất lượng hình ảnh','<path d="M3 6h4m4 0h10M3 18h10m4 0h4M3 12h11m4 0h3"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>'],
  reset:['Về lối vào (R)','<path d="M3 4v6h6M3.3 10A9 9 0 1 1 5 18"/>'],
  expand:['Toàn màn hình (F)','<path d="M15 4h5v5M4 15v5h5M20 4l-6 6M4 20l6-6"/>'],
@@ -68,6 +70,9 @@ export function tourView(standalone){
       <span><b>Cửa trước</b><small></small></span>
     </button>
     ${watchView()}
+    ${mediaView()}
+    <button class="view-picker" data-tour="views">${icon('camera')} Góc nhìn</button>
+    <button class="go-back" data-tour="player" hidden>← Về nhân vật</button>
     <div class="trip" hidden>
       <div><small></small><b></b><progress value="0" max="1"></progress></div>
       <button data-tour="resume">Tự đi</button>
@@ -104,7 +109,9 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   const cn=area.querySelector('canvas'),hint=area.querySelector('#interact'),notice=area.querySelector('.tour-status');
   const station=area.querySelector('#station');
   let ren,scene,serviceView=0,reach=0;
-  const watch=createWatch(surface);
+  const watch=createWatch(surface),angles=createViews();
+  const back=surface.querySelector('.go-back');
+  let period=0,contextLost=false;
   const staff=()=>role()==='seller';
   const serving=()=>walker.atRegister&&!goal;
   function stationState(){
@@ -136,7 +143,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     const at=player.z>frontZ?'Cửa trước':player.z<backZ?'Xe giao hàng':serving()?'Thu ngân':
       near?.category?near.name:'Trong siêu thị';
     const count=crowd.customers.filter(c=>c.visible&&c.z<frontZ).length;
-    const sub=(night?'Ban đêm':'Ban ngày')+' · '+count+' khách';
+    const sub=times[period]+' · '+count+' khách';
     const big=locator.querySelector('b'),small=locator.querySelector('small');
     if(big.textContent!==at)big.textContent=at;
     if(small.textContent!==sub)small.textContent=sub;
@@ -236,12 +243,30 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   }catch{}
   const joy=area.querySelector('#joystick');
   const events=new AbortController(),listen=(target,type,handler,opts={})=>target.addEventListener(type,handler,{...opts,signal:events.signal});
+  const media=createMedia(surface,listen,()=>selectView('tv'),events.signal);
+  function leaveView(){
+    angles.set(null);back.hidden=true;surface.classList.remove('view-mode');dirty=true;
+  }
+  function selectView(id){
+    if(!scene)return message('Đang mở cửa hàng…');
+    if(delivery.current)return message('Hãy hoàn tất chuyến nhập hàng trước khi đổi góc.');
+    stop();setOverview(false);watch.set(null);leaveView();
+    if(id==='mu'){
+      const chosen=subject(crowd.customers,null,true);
+      if(!chosen)return message('Đang chờ khách áo MU quay lại.');
+      watch.set(chosen,true);return;
+    }
+    angles.set(id);
+    if(!angles.current)return;
+    back.hidden=false;surface.classList.add('view-mode');
+  }
   function message(s,ms=2050){
     clearTimeout(timer);notice.textContent=s;notice.hidden=false;
     if(!s.includes(' · Kệ ')&&!s.includes(' · Đã nhập '))surface.classList.remove('arrived');
     if(ms)timer=setTimeout(()=>notice.hidden=true,ms);
   }
   function reset(welcome=false){
+    leaveView();
     if(scene)scene.seller.life=scene.player.life=null;
     watch.set(null);stop();setOverview(false);inspectUntil=0;focusStall=null;walker.reset();
     Object.assign(player,street);facade=1;bay=0;serviceView=0;reach=0;stationState();tilt=.257;zoom=4.81;yaw=0;goal=null;near=null;
@@ -277,13 +302,25 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   function toggle(action){
     if(action==='overview'&&area.querySelector('.panel-map[open]'))close();
     if(document.querySelector('dialog[open]'))return;
+    if(action==='views'){
+      if(media.open)media.show(false);
+      return popup('views','Góc nhìn nhanh',`<div class="view-list">${views.map(v=>
+        `<button data-view="${v.id}" aria-pressed="${v.id===angles.current?.id||(v.id==='mu'&&watch.fans)}">${v.label}</button>`).join('')}</div>`);
+    }
+    if(action==='night'){
+      return popup('time','Thời điểm trong ngày',`<div class="view-list">${times.map((label,i)=>
+        `<button data-time="${i}" aria-pressed="${period===i}">${label}</button>`).join('')}</div>`);
+    }
+    if(action==='reverse'&&watch.fans){watch.reverse();dirty=true;return}
+    if(angles.current&&!['quality','expand','help'].includes(action))leaveView();
+    if(action==='player')return;
     if(action==='watch'||action==='next'){
       if(delivery.current||!scene)return;
       const old=watch.current;
       if(old&&action==='watch'){watch.set(null);dirty=true;return}
-      const selected=subject(crowd.customers,old);
+      const selected=subject(crowd.customers,old,watch.fans);
       if(!selected)return message('Đang chờ khách mới từ cửa trước.');
-      stop();setOverview(false);watch.set(selected);dirty=true;return;
+      stop();setOverview(false);watch.set(selected,watch.fans);dirty=true;return;
     }
     if(watch.current){
       if(action==='slower'){watch.slow();return}
@@ -310,12 +347,6 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     }
     if(action==='map')return map();
     if(action==='reset')return reset();
-    if(action==='night'){
-      night=!night;surface.classList.toggle('by-night',night);
-      const btn=area.querySelector('[data-tour=night]');
-      btn.innerHTML=night?svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>'):icon('night');
-      btn.setAttribute('aria-pressed',String(night));dirty=true;
-    }
     if(action==='station'&&staff()){
       if(serving())return leave();
       if(goal?.id==='pay')return stop();
@@ -344,7 +375,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   }
   function visit(b,work=null){
     if(!b||delivery.current||b===dock&&!staff())return;
-    watch.set(null);
+    leaveView();watch.set(null);
     if(b===exit&&aerial&&player.z>frontZ)b=entry;
     setOverview(false);
     if(!scene){
@@ -574,9 +605,11 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       camera.position.set(0,height,2.4+height*.42);
       camera.lookAt(0,0,2.4);
     }
+    if(angles.current){if(camera.view?.enabled)camera.clearViewOffset();angles.frame(camera,time)}
     if(watch.current){if(camera.view?.enabled)camera.clearViewOffset();watch.frame(camera,time)}
     camera.updateMatrixWorld();
     const eye=camera.position;
+    scene.tv.node.visible=!aerial;
     if(aerial){
       const position=(el,x,y,z)=>{
         const point=focus.set(x,y,z).project(camera);
@@ -621,6 +654,11 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       for(const m of scene.pots)m.visible=dist(eye,m.position)>1.27;
       watch.cutaway(scene,player);
     }
+    if(angles.current){
+      angles.cutaway(scene,camera);
+      people.forEach((a,i)=>a.body.visible=crowd.customers[i]?.visible??!serving());
+      if(angles.current.id==='tv')a.body.visible=shadow.visible=false;
+    }
     for(const actor of [...people,scene.player,scene.seller]){
       for(const leg of actor.legs)leg.shade.visible=actor.body.visible;
     }
@@ -628,7 +666,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   }
   function updateHint(){
     let best=1.72;near=null;
-    if(aerial||watch.current||delivery.current){hint.hidden=true;return}
+    if(aerial||watch.current||angles.current||delivery.current){hint.hidden=true;return}
     if(staff()&&player.z<backZ+.45&&Math.abs(player.x)<2.54){
       near=dock;
       hint.hidden=!!(goal||walker.walkingTo||document.querySelector('dialog[open]'));
@@ -660,18 +698,18 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     }
     hint.style.left=clamp(x,half+12,w-half-12)+'px';hint.style.top=clamp(y,w<720?125:82,h-85)+'px';
   }
-  function pick(cx,cy){
-    if(delivery.current){delivery.guide();return}
+  function hitTest(cx,cy){
     const rect=cn.getBoundingClientRect();
     ray.set((cx-rect.left)/rect.width*2-1,1-(cy-rect.top)/rect.height*2,.6).unproject(camera).sub(camera.position).normalize();
     const p=camera.position;
-    let best=Infinity,hit;
+    let best=scene.tv.node.visible&&p.z<frontZ?tvDistance(p,ray):Infinity;
+    let hit=Number.isFinite(best)?scene.tv:null;
     if(!aerial&&Math.abs(ray.z)>.0001){
       for(const [z,limit] of [[frontZ,2.16],[-12.34,1.65],[backZ,1.81]]){
         const t=(z-p.z)/ray.z;
         if(t>0&&Math.abs(p.x+ray.x*t)<limit&&p.y+ray.y*t>0&&p.y+ray.y*t<3.37){
-          if(z===frontZ&&Math.abs(player.z-frontZ)<6.3)return visit(player.z>frontZ?entry:exit);
-          if(z<0&&player.z<-6.6&&staff())return visit(dock);
+          if(z===frontZ&&Math.abs(player.z-frontZ)<6.3&&t<best){hit=player.z>frontZ?entry:exit;best=t}
+          if(z<0&&player.z<-6.6&&staff()&&t<best){hit=dock;best=t}
         }
       }
     }
@@ -685,7 +723,14 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       }
       if(tmin<=tmax&&tmin<best){hit=b;best=tmin}
     }
+    return hit;
+  }
+  function pick(cx,cy){
+    if(delivery.current){delivery.guide();return}
+    const hit=hitTest(cx,cy),p=camera.position;
+    if(hit===scene.tv){selectView('tv');return}
     if(hit)return visit(hit);
+    if(angles.current)return;
     if(ray.y<-.04){
       const target={x:p.x-ray.x*p.y/ray.y,z:p.z-ray.z*p.y/ray.y};
       if(walker.go(floorTarget(target,staff()))){goal=null;stationState();notice.hidden=true;dirty=true;return}
@@ -696,7 +741,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     const w=surface.clientWidth,h=surface.clientHeight;if(!w||!h)return;
     const aspect=w/h;
     camera.aspect=aspect;
-    camera.fov=watch.current?(aspect<1.1?59:50):aerial?51:first?Math.min(83,Math.max(63,76/aspect)):aspect<1.1?68:aspect<1.52?57:49;
+    camera.fov=angles.current?(aspect<1.1?70:55):watch.current?(aspect<1.1?59:50):aerial?51:first?Math.min(83,Math.max(63,76/aspect)):aspect<1.1?68:aspect<1.52?57:49;
     camera.updateProjectionMatrix();
     const sharp=quality==='ultra',lite=quality==='low';
     const density=window.devicePixelRatio||1;
@@ -705,7 +750,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     const ratio=ren.gpu?Math.min(presets[quality].dpr,Math.max(lite?1:sharp?1.5:1.2,density)):
       high?(sharp?2.35:lite?1.2:1.9):(sharp?1.32:1);
     const motionScale=watch.current?Math.max(scale,ren.gpu?.69:watch.rate<1?1:.85):scale;
-    const dpr=Math.min(ratio,2.75,Math.sqrt(pixelBudget/(w*h)))*(quality==='auto'&&!high?motionScale:1);
+    const dpr=Math.min(ratio,2,Math.sqrt(pixelBudget/(w*h)))*(quality==='auto'&&!high?motionScale:1);
     const nw=Math.round(w*dpr),nh=Math.round(h*dpr);
     if(cn.width!==nw||cn.height!==nh){cn.width=nw;cn.height=nh}
     hires=high;
@@ -713,6 +758,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   function loop(stamp){
     if(!running)return;
     request=requestAnimationFrame(loop);
+    if(contextLost){old=stamp;return}
     const dialog=document.querySelector('dialog[open]');
     const atCounter=!!dialog?.classList.contains('panel-cash')&&surface.clientWidth>960;
     const desk=serving()&&dialog?.classList.contains('panel-orders');
@@ -735,7 +781,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       crowd.step(part,player,delivery.current?.locked||(time<receiptUntil?protectedSkus:null));
       scene.outside.update(part,player,crowd.customers,staff());
     }
-    if(watch.current&&!watch.current.visible)watch.set(subject(crowd.customers));
+    if(watch.current&&!watch.current.visible)watch.set(subject(crowd.customers,watch.current,watch.fans),watch.fans);
     const working=Number(serving());
     reach+=(working-reach)*ease(9.5,dt);
     if(Math.abs(reach-working)<.002)reach=working;
@@ -746,7 +792,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     resize(high);
     pose(atCounter);
     updateHint();locate();
-    ren.draw(camera,scene.draws,night,lightMotion&&active&&!watch.current?'low':quality,!hires);
+    ren.draw(camera,scene.draws,night,lightMotion&&active&&!watch.current?'low':quality,!hires,period===1);
     // Keep the full still-frame resolution and tune only the moving viewport.
     if(quality==='auto'&&active&&dt>0){
       perfTotal+=elapsed;perfCount++;
@@ -767,7 +813,17 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     dirty=false;
   }
   listen(area,'click',e=>{
-    const el=e.target.closest('[data-tour],[data-visit],[data-quality]');
+    const el=e.target.closest('[data-tour],[data-visit],[data-quality],[data-view],[data-time]');
+    if(el?.dataset.view){close();selectView(el.dataset.view);return}
+    if(el?.dataset.time!==undefined){
+      period=Number(el.dataset.time);night=period===2;
+      surface.classList.toggle('by-night',night);
+      surface.classList.toggle('golden',period===1);
+      const btn=area.querySelector('[data-tour=night]');
+      btn.title='Thời điểm · '+times[period];btn.setAttribute('aria-label',btn.title);
+      btn.setAttribute('aria-pressed',String(period!==0));
+      dirty=true;nextPin=0;close();message(times[period],1200);return;
+    }
     if(!el)return;
     if(el.dataset.quality){
       const option=qualityOptions.find(([value])=>value===el.dataset.quality);
@@ -782,12 +838,14 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   listen(window,'keydown',e=>{
     if(!onScreen||document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey||e.target.matches('input,textarea,select'))return;
     const key=e.key.toLowerCase();
+    if(key==='escape'&&media.open){media.show(false);return}
     if(key==='shift')keys.add(key);
     else if(['w','a','s','d','arrowup','arrowleft','arrowright','arrowdown','j','l'].includes(key)){
+      if(angles.current)leaveView();
       if(watch.current)toggle('return');
       e.preventDefault();if(!e.repeat)taps.set(key,time+.079);keys.add(key);
     }else if(!e.repeat){
-      if(key==='escape'){if(watch.current)toggle('return');else if(aerial)setOverview(false);else if(delivery.current)toggle('abort');else{if(!walker.walkingTo)expanded(false);stop()}}
+      if(key==='escape'){if(angles.current)leaveView();else if(watch.current)toggle('return');else if(aerial)setOverview(false);else if(delivery.current)toggle('abort');else{if(!walker.walkingTo)expanded(false);stop()}}
       else if(['e','m','c','r','f','v','k','?'].includes(key))toggle(({k:'watch',v:'overview',e:'use',m:'map',c:'camera',r:'reset',f:'expand','?':'help'})[key]);
     }
   });
@@ -795,13 +853,20 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   listen(document,'visibilitychange',()=>{old=0;if(document.hidden)stop()});
   listen(cn,'pointerdown',e=>{
     if(drag||e.button!==0||watch.current)return;cn.setPointerCapture(e.pointerId);
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle:look.yaw,tilt:look.tilt,moved:false};
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle:angles.current?angles.drag.az:look.yaw,tilt:angles.current?angles.drag.tilt:look.tilt,moved:false};
   });
   listen(cn,'pointermove',e=>{
+    if(!drag&&e.pointerType==='mouse'){
+      cn.style.cursor=scene&&!delivery.current&&!watch.current&&hitTest(e.clientX,e.clientY)?'pointer':'';
+      return;
+    }
     if(!drag||drag.id!==e.pointerId)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
     if(Math.hypot(dx,dy)>4)drag.moved=true;
     if(!drag.moved)return;
+    if(angles.current){
+      angles.orbit(drag.angle-dx*.006,drag.tilt+dy*.0032);dirty=true;settle=time+.4;return;
+    }
     look.yaw=drag.angle-dx*(e.pointerType==='touch'?.009:.0068);
     look.tilt=clamp(drag.tilt+dy*(first?.0039:.0029),first?-.4:.066,first?.98:.89);
     dirty=true;
@@ -813,6 +878,9 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   });
   listen(cn,'lostpointercapture',e=>{if(drag?.id===e.pointerId)drag=null});
   listen(cn,'wheel',e=>{
+    if(angles.current&&!e.ctrlKey){
+      e.preventDefault();angles.wheel(e.deltaY||e.deltaX);dirty=true;settle=time+.4;return;
+    }
     if(watch.current||first||e.ctrlKey||(!e.shiftKey&&!document.body.classList.contains('tour-expanded')))return;
     e.preventDefault();look.zoom=clamp(look.zoom+(e.deltaY||e.deltaX)*.0036,2.72,7.7);dirty=true;
   },{passive:false});
@@ -831,11 +899,11 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   for(const event of ['pointerup','pointercancel','lostpointercapture'])
     listen(joy,event,e=>{if(e.pointerId===joyId)releaseStick()});
   listen(area.querySelector('#tour-dialog'),'close',()=>{dirty=true;scanUntil=0});
-  listen(cn,'webglcontextlost',e=>{e.preventDefault();if(running)message('Đang khôi phục đồ họa…',0)});
-  listen(cn,'webglcontextrestored',()=>{if(running&&scene){ren?.dispose();ren=renderer(cn);ren.attach?.(scene.people);dirty=true;notice.hidden=true}});
+  listen(cn,'webglcontextlost',e=>{e.preventDefault();contextLost=true;if(running)message('Đang khôi phục đồ họa…',0)});
+  listen(cn,'webglcontextrestored',()=>{contextLost=false;old=0;if(running&&scene){ren?.dispose();ren=renderer(cn);ren.attach?.(scene.people);dirty=true;notice.hidden=true}});
   const observer=new ResizeObserver(()=>dirty=true);observer.observe(surface);
   function sync(){
-    if(watch.current)watch.set(null);
+    leaveView();if(watch.current)watch.set(null);
     const prev={x:player.x,z:player.z};
     walker.setStaff(staff());
     if(dist(prev,player)>.1){
@@ -852,8 +920,8 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   function launch(){
     if(!running)return;
     try{
-      ren=renderer(cn);scene=buildMarket(products,photos);ren.attach?.(scene.people);sync();reset(true);
-      time=1;resize(true);pose();updateHint();locate();ren.draw(camera,scene.draws,night,quality,!hires);
+      ren=renderer(cn);scene=buildMarket(products,photos);media.attach(scene.tv.pic);ren.attach?.(scene.people);sync();reset(true);
+      time=1;resize(true);pose();updateHint();locate();ren.draw(camera,scene.draws,night,quality,!hires,period===1);
       surface.querySelector('.tour-wait').hidden=true;
       request=requestAnimationFrame(loop);
     }catch(e){ren?.dispose();ren=null;scene=null;console.error(e);failure()}
@@ -883,5 +951,5 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     dirty=true;
   }
   return {sync,visit,scan,updateProducts,stop,message,load,restartCrowd,busy:()=>!!delivery.current,
-    dispose(){crowd.dispose();document.body.classList.remove('tour-expanded');running=false;cancelAnimationFrame(request);events.abort();observer.disconnect();visibility.disconnect();clearTimeout(timer);ren?.dispose()}};
+    dispose(){crowd.dispose();document.body.classList.remove('tour-expanded');running=false;cancelAnimationFrame(request);events.abort();media.dispose();observer.disconnect();visibility.disconnect();clearTimeout(timer);ren?.dispose()}};
 }

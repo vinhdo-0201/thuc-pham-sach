@@ -18,7 +18,7 @@ function prepare(cam,draws,lightweight=false,balanced=false) {
       ||balanced&&dist>(b.gate?.character?38:68));
     const visibleMesh=far?b.fast:b;
     // Front to back for early Z. The blended glass and floor shadows are last.
-    visibleMesh.sortKey=b.node.transparent?1e6-dist:b.node.floor?1e4:dist;
+    visibleMesh.sortKey=b.node.sky?2e4:b.node.transparent?1e6-dist:b.node.floor?1e4:dist;
     visible.push(visibleMesh);
   }
   return visible;
@@ -69,7 +69,7 @@ function hardware(canvas,gl) {
   uniform highp sampler2DShadow depth;
   uniform vec3 light,eye,bagCenter;
   uniform float strength,opacity,rackLight;
-  uniform bool night,detail;
+  uniform bool night,detail,golden;
   out vec4 pixel;
   ${interiorGLSL}
   float shade(float incidence){
@@ -95,6 +95,7 @@ function hardware(canvas,gl) {
   float peak(float x){return max(x,0.);}
   vec3 environment(vec3 r,float rough){
     vec3 up=night?vec3(.12,.21,.4):vec3(.78,.95,1.19);
+    if(golden)up=vec3(1.,.766,.56);
     vec3 floorLight=night?vec3(.28,.14,.085):vec3(.54,.399,.28);
     vec3 env=mix(floorLight,up,smoothstep(-.45-rough,.4+rough,r.y));
     float ledges=pow(peak(1.-abs(r.y-.23)),6.)*(1.-rough);
@@ -103,8 +104,21 @@ function hardware(canvas,gl) {
   void main(){
     vec4 texel=texture(pic,vUv);
     vec3 base=texel.rgb*albedo.rgb;
+    vec3 horizon=night?vec3(.136,.206,.358):golden?vec3(1.,.798,.589):vec3(.851,.921,.966);
+    if(kind==20){
+      vec3 dir=normalize(world-eye);
+      float height=smoothstep(-.065,.51,dir.y);
+      vec3 zenith=night?vec3(.027,.055,.149):golden?vec3(.408,.53,.79):vec3(.291,.653,.878);
+      vec3 skyColor=mix(horizon,zenith,height);
+      float disc=max(0.,dot(dir,normalize(vec3(-.52,golden?.17:.41,-1.))));
+      if(!night)skyColor+=vec3(1.,.78,.44)*(.41*pow(disc,48.)+.53*pow(disc,1200.));
+      pixel=vec4(skyColor,1.);return;
+    }
+    if(kind==19&&night){
+      pixel=vec4(.957,.743,.49,1.);return;
+    }
     if(kind==17){
-      vec3 haze=night?vec3(.073,.136,.263):vec3(.74,.85,.917);
+      vec3 haze=horizon;
       pixel=vec4(mix(base*light,haze,.42*smoothstep(10.,35.,length(eye-world))),texel.a);
       return;
     }
@@ -115,7 +129,7 @@ function hardware(canvas,gl) {
     if(kind==0){pixel=vec4(base*light,texel.a*opacity);return;}
     vec3 n=normalize(normal+vec3(0.00001));
     vec3 v=normalize(eye-world);
-    vec3 sunDir=normalize(vec3(-13.,21.,7.5));
+    vec3 sunDir=normalize(vec3(-13.,golden?8.:21.,7.5));
     float distanceToEye=length(eye-world);
     if(kind==15){
       float edge=pow(1.-clamp(dot(n,v),0.,1.),5.);
@@ -134,7 +148,7 @@ function hardware(canvas,gl) {
       return;
     }
     if(kind==8){
-      vec3 haze=night?vec3(.073,.136,.263):vec3(.74,.85,.917);
+      vec3 haze=horizon;
       pixel=vec4(mix(base*light,haze,.49*smoothstep(10.,38.,distanceToEye)),1.);
       return;
     }
@@ -148,7 +162,7 @@ function hardware(canvas,gl) {
     }
     bool cloth=kind==1||kind==11||kind==12;
     bool hair=kind==9,skin=kind==5,fruit=kind==3,stone=kind==4,metal=kind==6,cornea=kind==10;
-    float rough=metal?.31:fruit?.37:stone?.33:cloth?.86:skin?.69:hair?.54:cornea?.18:kind==14?.67:.59;
+    float rough=kind==18?.86:metal?.31:fruit?.37:stone?.33:cloth?.86:skin?.69:hair?.54:cornea?.18:kind==14?.67:.59;
     float occ=shade(peak(dot(n,sunDir)));
     float closeUp=1.-smoothstep(3.,11.,distanceToEye);
     if(detail&&closeUp>0.){
@@ -201,6 +215,7 @@ function hardware(canvas,gl) {
     vec3 diffuse=linearRGB(base);
     vec3 bounce=environment(n,1.)*mix(.69,.91,n.y*.5+.5);
     vec3 direct=vec3(.817,.731,.624)*(1.-occ);
+    if(golden)direct=vec3(1.45,.714,.262)*(1.-occ);
     vec3 l=sunDir;
     if(night){
       float x=abs(world.x)<4.85?2.55:7.15;
@@ -210,6 +225,15 @@ function hardware(canvas,gl) {
       direct=vec3(1.,.606,.295)*pool;
       bounce+=vec3(.207,.123,.067)*pool;
       l=normalize(ray);
+    }
+    if(night&&world.z>14.8){
+      vec2 delta=vec2(abs(world.x)-6.973,world.z-21.333);
+      float pool=exp(-.132*dot(delta,delta));
+      vec2 shop=vec2(max(0.,abs(world.x)-5.75),world.z-16.3);
+      float canopy=exp(-.394*dot(shop,shop));
+      direct=vec3(.138,.185,.324)+pool*vec3(1.02,.802,.54)+canopy*vec3(1.31,.768,.32);
+      l=normalize(vec3(-sign(world.x)*delta.x,5.04-world.y,-delta.y));
+      bounce+=vec3(.168,.108,.062)*(canopy+pool);
     }
     // Diffuse daylight through the timber rafters, warm spill from shelf strips.
     float inside=(1.-smoothstep(9.4,10.2,abs(world.x)))*
@@ -308,8 +332,8 @@ function hardware(canvas,gl) {
       radiance*=1.-.58*contact;
     }
     vec3 color=displayRGB(radiance*(night?.769:stone?.765:.916));
-    vec3 haze=night?vec3(.095,.161,.272):vec3(.79,.88,.93);
-    pixel=vec4(mix(color,haze,smoothstep(11.,36.,distanceToEye)*.33),texel.a*opacity);
+    float mist=.27*smoothstep(14.,36.,distanceToEye)+.73*smoothstep(30.,59.,distanceToEye);
+    pixel=vec4(mix(color,horizon,mist),texel.a*opacity);
   }`);
   const caster=link(`#version 300 es
   layout(location=0) in vec3 pos;
@@ -318,9 +342,16 @@ function hardware(canvas,gl) {
   void main(){gl_Position=toSun*vec4(pos+rackOffset,1.0);}`,`#version 300 es
   precision highp float;
   void main(){}`);
-  const sun=new OrthographicCamera(-17.6,17.6,17.6,-17.6,3,54);
-  sun.position.set(-13,21,8.6);sun.lookAt(0,0,1.1);sun.updateMatrixWorld();
-  const sunClip=new Matrix4().multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse);
+  const sun=new OrthographicCamera(-20,20,19,-19,2,67);
+  const sunClip=new Matrix4();
+  let shadowPeriod;
+  function positionSun(golden){
+    if(shadowPeriod===golden)return;
+    shadowPeriod=golden;cachedDraws=null;
+    sun.position.set(-13,golden?8:21,7.5).normalize().multiplyScalar(34);
+    sun.position.z+=5.9;sun.lookAt(0,0,5.9);sun.updateMatrixWorld();
+    sunClip.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse);
+  }
   const maxSize=gl.getParameter(gl.MAX_TEXTURE_SIZE);
   // Keep the fixed stall shadows in a depth renderbuffer on desktop.
   // One depth blit replaces all their caster draws until visibility changes.
@@ -368,7 +399,7 @@ function hardware(canvas,gl) {
   const proj=uniform('proj'),light=uniform('light'),shadowMat=uniform('sun'),weight=uniform('strength');
   const rackLight=uniform('rackLight'),bagCenter=uniform('bagCenter');
   const toSun=gl.getUniformLocation(caster,'toSun');
-  const model=uniform('model'),eye=uniform('eye'),nightMode=uniform('night'),detail=uniform('detail');
+  const model=uniform('model'),eye=uniform('eye'),nightMode=uniform('night'),goldenMode=uniform('golden'),detail=uniform('detail');
   const noise=gl.createTexture();
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,noise);
   const values=new Uint8Array(256*256*2);
@@ -400,14 +431,22 @@ function hardware(canvas,gl) {
     }
   }
   function texture(pic){
-    if(texes.has(pic))return texes.get(pic);
+    const changed=pic?.sample?.();
+    if(texes.has(pic)){
+      const tex=texes.get(pic);
+      if(changed){
+        gl.bindTexture(gl.TEXTURE_2D,tex);
+        gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,pic);
+      }
+      return tex;
+    }
     const tex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tex);
     if(pic)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pic);
     else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
-    gl.generateMipmap(gl.TEXTURE_2D);
+    if(!pic?.stream)gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,pic?.stream?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR);
     if(pic&&aniso)gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,filter);
     texes.set(pic,tex);return tex;
   }
@@ -506,9 +545,9 @@ function hardware(canvas,gl) {
     const tex=texes.get(pic);if(tex)gl.deleteTexture(tex);texes.delete(pic);
     // A price strip can change because a physical unit appeared or left the rack.
     if(!pic?.displayOnly)cachedDraws=null;
-  },draw(cam,draws,night,quality='auto',moving=false){
+  },draw(cam,draws,night,quality='auto',moving=false,golden=false){
     const fast=quality==='low'||(moving&&quality==='auto');
-    filtering(quality);
+    filtering(quality);positionSun(golden);
     const sunOn=shadows&&!night&&presets[quality].shadow>0;
     const desktop=canvas.clientWidth>=768;
     if(shadowSize>2048&&(quality!=='ultra'||!desktop)){
@@ -554,7 +593,7 @@ function hardware(canvas,gl) {
       gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     }
     gl.useProgram(program);
-    gl.uniform1i(nightMode,night?1:0);
+    gl.uniform1i(nightMode,night?1:0);gl.uniform1i(goldenMode,golden?1:0);
     const bag=actors.find(a=>a.body.visible&&a.subject?.stage==='pay'&&a.paperBag?.visible);
     if(bag){
       center.setFromMatrixPosition(bag.paperBag.matrixWorld);
@@ -568,7 +607,7 @@ function hardware(canvas,gl) {
       // Draw opaque skins into the same depth buffer first. The stock caster
       // retains the cheap articulated proxy. Restore the raw GL bindings.
       gl.bindVertexArray(null);
-      const ok=rigs.draw(cam,night);
+      const ok=rigs.draw(cam,night,golden,quality);
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);
@@ -585,13 +624,14 @@ function hardware(canvas,gl) {
     visible.sort((a,b)=>a.sortKey-b.sortKey);
     gl.disable(gl.BLEND);
     function paint(b,batch){
+      if(b.node.sky)b.node.matrixWorld.setPosition(cam.position);
       gl.uniform1f(opacity,b.node.opacity??1);gl.uniform1f(jaw,b.node.jaw||0);
       bind(b);gl.bindTexture(gl.TEXTURE_2D,texture(b.pic));
       gl.uniform1f(rackLight,b.node.rackLight||0);
       gl.uniform1f(weight,sunOn?(b.node.floor?.83:b.gate?.character?.54:b.gate?.75:0):0);
       gl.uniformMatrix4fv(model,false,b.node.matrixWorld.elements);
       gl.uniformMatrix4fv(shadowMat,false,mvp.multiplyMatrices(sunClip,b.node.matrixWorld).elements);
-      gl.uniform3fv(light,night?b.dark:[1,1,1]);
+      gl.uniform3fv(light,night?b.dark:golden?[1.067,.926,.776]:[1,1,1]);
       gl.uniformMatrix4fv(proj,false,mvp.multiplyMatrices(clip,b.node.matrixWorld).elements);
       send(b,batch);
     }
@@ -624,6 +664,7 @@ function software(canvas){
   const pics=new Map();
   function picture(c){
     if(!c)return null;
+    if(c.sample?.())pics.delete(c);
     if(!pics.has(c))pics.set(c,{w:c.width,h:c.height,rgba:c.getContext('2d').getImageData(0,0,c.width,c.height).data});
     return pics.get(c);
   }
@@ -713,7 +754,7 @@ function software(canvas){
     if(n>=24)tri(tmp,0,8,16,tex);
     if(n===32)tri(tmp,0,16,24,tex);
   }
-  return {gpu:false,invalidate(pic){pics.delete(pic)},dispose(){pics.clear()},draw(cam,draws,night,quality='auto',moving=false){
+  return {gpu:false,invalidate(pic){pics.delete(pic)},dispose(){pics.clear()},draw(cam,draws,night,quality='auto',moving=false,golden=false){
     const fast=moving||quality==='low';
     if(W!==canvas.width||H!==canvas.height){
       W=canvas.width;H=canvas.height;frame=ctx.createImageData(W,H);rgba=frame.data;zbuf=new Float32Array(W*H);
@@ -723,11 +764,11 @@ function software(canvas){
     const rank=b=>b.node.transparent?4:b.node.floor?3:b.radius>6?2:b.gate?.character?0:1;
     visible.sort((a,b)=>rank(a)-rank(b));
     for(const b of visible){
-      if(b.node.pane)continue;
+      if(b.node.pane||b.node.sky)continue;
       opacity=b.node.opacity??1;
       fastSurface=!!(fast&&quality!=='ultra'&&b.node.floor);
       const e=mvp.multiplyMatrices(clip,b.node.matrixWorld).elements;
-      const t=b.data,ix=b.idx,tex=picture(b.pic),light=night?b.dark:[1,1,1];
+      const t=b.data,ix=b.idx,tex=picture(b.pic),light=night?b.dark:golden?[1.067,.926,.776]:[1,1,1];
       if(screen.length<t.length)screen=new Float32Array(t.length);
       const v=screen;
       for(let i=0;i<t.length;i+=8){

@@ -1,13 +1,16 @@
-import {drinks,divider,foliage,counterShadows} from './storeEnvironment3.js?v=20261223-cast1';
-import {outfitCart,catalogue} from './shopping3.js?v=20261223-cast1';
-import {buildExterior} from './arrival3.js?v=20261223-cast1';
-import {mats} from './life3.js?v=20261223-cast1';
-import {stockBin,shelfProducts,rackOrigin} from './shelf3.js?v=20261223-cast1';
-import {orchard} from './produce3.js?v=20261223-cast1';
-import {fitRegister} from './register3.js?v=20261223-cast1';
-import {person} from './people3.js?v=20261223-cast1';
-import {box,ball,tube,plane,group,half,tau,hoop,image,shade,seeded,bake} from './mesh3.js?v=20261223-cast1';
-import {booths,plants,visitors,register} from './plan3.js?v=20261223-cast1';
+import {mountTV} from './media3.js?v=20261225-pho1';
+import {kitFor} from './manutdKits3.js?v=20261225-pho1';
+import {addAccessories} from './jersey3.js?v=20261225-pho1';
+import {scaleAtTill,cabinetDetails,garnish,drinks,divider,foliage,counterShadows} from './storeEnvironment3.js?v=20261225-pho1';
+import {outfitCart,catalogue} from './shopping3.js?v=20261225-pho1';
+import {buildExterior} from './arrival3.js?v=20261225-pho1';
+import {mats} from './life3.js?v=20261225-pho1';
+import {stockBin,shelfProducts,rackOrigin} from './shelf3.js?v=20261225-pho1';
+import {orchard} from './produce3.js?v=20261225-pho1';
+import {fitRegister} from './register3.js?v=20261225-pho1';
+import {person} from './people3.js?v=20261225-pho1';
+import {box,ball,tube,plane,group,half,tau,hoop,image,shade,seeded,bake} from './mesh3.js?v=20261225-pho1';
+import {booths,plants,visitors,register,frontZ,backZ} from './plan3.js?v=20261225-pho1';
 const pi=Math.PI,white='#fff5d9',wood='#ad6639',oak='#ca884d',honey='#e8ad68',trim='#75422b',pine='#175641',gold='#eabb6e';
 const lamp=[1,.96,.76],skyline=[.28,.385,.58],signLight=[.86,.86,.95];
 let rand=seeded(),harvest;
@@ -164,7 +167,7 @@ function city(root){
   for(let side=0;side<4;side++){
     const g=group(root,0,0,3.5,side*half,true);g.tone=skyline;g.city=true;
     for(let i=0;i<22;i++){
-      const x=(i-10.5)*3.15+wiggle(.6),h=rand()*5+3,d=(side%2?-22:-28)-rand()*9;
+      const x=(i-10.5)*3.15+wiggle(.6),h=rand()*5+3,d=(side===2?-42:side%2?-34:-28)-rand()*9;
       let tone=['#95bacc','#8bacc1','#a6c6d5','#9bb4bf','#c2d5d9'][i%5];
       box(g,x,h-4.5,d,2.85,9,2.68,tone).pic=glass;
       if(i%3!==0)box(g,x,h+.37,d,1.72,.75,1.88,tone);
@@ -173,9 +176,10 @@ function city(root){
         l.tone=lamp;l.unlit=true;
       }
     }
+    if(side===2)continue;
     for(let i=-17;i<18;i++){
       const h=.7+rand()*2.51;
-      const z=side%2?-14.1-rand():-24.8-rand(),green=['#5f9568','#78a35b','#528d7b','#588168'][Math.abs(i)%4];
+      const z=side%2?-20.1-rand():-24.8-rand(),green=['#5f9568','#78a35b','#528d7b','#588168'][Math.abs(i)%4];
       foliage(g,i*1.23,z,h,green,i%3===0);
 
     }
@@ -185,6 +189,7 @@ function city(root){
 // Shallow display refrigerators stay behind the collision line along each wall.
 function cooler(frame,x,z,cool){
   const g=group(frame,x,0,z),edge='#2a4748',silver='#bccdc5';
+  cabinetDetails(g);
   box(g,0,1.236,.073,4.818,2.472,.193,edge,.032);
   box(g,0,1.303,.175,4.61,1.92,.046,cool?'#c8e8e8':'#fff3d8');
   box(g,0,.173,.254,4.801,.332,.43,edge,.022);
@@ -223,7 +228,7 @@ function cooler(frame,x,z,cool){
 }
 function room(root,photos){
   const floor=group(root,0,0,0,0,true);floor.floor=true;
-  plane(floor,0,0,3.5,24,24,floorMap(),-half);
+  plane(floor,0,0,(frontZ+backZ)/2,20.24,frontZ-backZ,floorMap(),-half);
   const textile=image(768,512,(c,w,h)=>{
     c.fillStyle='#416c59';c.fillRect(0,0,w,h);
     for(let y=0;y<h;y+=3){
@@ -273,6 +278,11 @@ function room(root,photos){
     vine(outside.front.node,side*8.27-1.28,5.78,.734,2.54);
   }
   const roof=group(root,0,0,0,0,true);
+  for(let i=-5;i<5;i++){
+    const x=i*2+1;
+    box(roof,x,6.399,3.285,1.988,.076,23.22,'#eeeadd');
+    for(let j=0;j<5;j++)box(roof,x,6.354,-7.1+j*4.64,1.984,.018,.023,'#9eaba3');
+  }
   for(let i=-9;i<=9;i++)box(roof,i,6.31,3.5,.06,.09,22.86,'#304e4a');
   for(const x of [-9,-5,-1,1,5,9]){
     for(let j=-2;j<=2;j++){
@@ -299,7 +309,7 @@ function room(root,photos){
       const bulb=ball(pendant,0,height-.31,0,.18,.14,.18,'#fff1b5');bulb.unlit=true;bulb.tone=lamp;
     }
   }
-  for(const z of [-3.4,4.9,10.2]){
+  for(const z of [-5.07,4.9,10.2]){
     const row=group(root,0,0,z,0,true);strings.push(row);
     for(let i=-14;i<14;i++){
       const start=4.25+.0063*i*i,end=4.25+.0063*(i+1)**2;
@@ -420,7 +430,7 @@ function edgeLabel(item,photo,tint){
 function shelfLiner(q,width,bins,cold){
   const w=width-.05,d=.382;
   const pic=image(384,112,()=>{});
-  const liner=plane(q,0,.029,-.02,w,d,pic,-half);
+  const liner=plane(q,0,.03,-.02,w,d,pic,-half);
   liner.tone=cold?[.69,.84,.99]:[.84,.75,.62];
   let previous=-1;
   function refresh(invalidate){
@@ -474,6 +484,7 @@ function backPanel(cold){
 }
 function casework(g,b,products,tickets,photos){
   const {w,id,color}=b;
+  garnish(g,b,slat);
   const plank=id==='pay'?trim:wood;
   const counter=id==='pay';
   box(g,0,counter?.39:.35,counter?.499:0,w-.18,counter?.77:.69,counter?.812:1.81,plank,.066);
@@ -486,7 +497,7 @@ function casework(g,b,products,tickets,photos){
   box(g,0,.133,.948,w-.09,.026,.027,gold);
   if(id==='pay'){
     sign(g,0,.449,.978,2.35,.401,'Thực phẩm sạch',pine);
-    fitRegister(g,grain,slat,plant);
+    fitRegister(g,grain,slat,plant);scaleAtTill(g);
     return;
   }
   const cols=3,ww=(w-.3)/cols;
@@ -620,6 +631,7 @@ export function buildMarket(products=[],photos){
   rand=seeded();materials();harvest=orchard();
   const world=group(null,0,0,0,0,true);
   const roomParts=room(world,photos);
+  roomParts.tv=mountTV(world);
   const scanner=group(world,0,.961,booths.find(b=>b.id==='pay').z+.318,0,true);
   scanner.visible=false;scanner.noShadow=true;
   for(const z of [-.04,0,.04])box(scanner,0,.002,z,.426,.005,.009,'#77ffc1').unlit=true;
@@ -644,8 +656,12 @@ export function buildMarket(products=[],photos){
     {style:'short',shirt:'#287058',tone:'#e9c6b0',pants:'#414247',woman:false,size:1.056},
     {style:'long',shirt:'#c76b46',pants:'#f6ceb7',size:.982,locks:'#4a2517'}
   ];
-  const people=visitors.map(([x,z,yaw],i)=>person(world,x,z,yaw,{...visitorsStyle[i],basket:true,walking:true}));
+  const people=visitors.map(([x,z,yaw],i)=>{
+    const kit=kitFor(i),style=visitorsStyle[i];
+    return person(world,x,z,yaw,{...style,kit,shirt:kit?.red||style.shirt,pants:kit?.pants||style.pants,basket:true,walking:true});
+  });
   people.forEach(outfitCart);
+  people.forEach(addAccessories);
   const employee={style:'bun',shirt:'#faf9f4',pants:'#43372b',employee:true};
   const cashier=person(world,register.x,register.z,0,employee);
   people.push(cashier);

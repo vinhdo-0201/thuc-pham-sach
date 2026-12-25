@@ -113,6 +113,11 @@ export function steer(c,dt,player,customers){
   if(near.some(({other,gap,d})=>Math.hypot(c.x-other.x,c.z-other.z)<Math.min(gap,clearance,d)-1e-7)){
     c.x=ox;c.z=oz;
   }
+  // Two simultaneous contact projections may reverse a stride at a corner.
+  // Brake on the last safe footprint and begin the new stride from rest.
+  if((c.x-ox)*c.vx+(c.z-oz)*c.vz<0&&Math.hypot(c.vx,c.vz)>.22){
+    c.x=ox;c.z=oz;
+  }
   c.vx=(c.x-ox)/dt;c.vz=(c.z-oz)/dt;
   const speed=Math.hypot(c.vx,c.vz);
   const waiting=!planted&&distance>.06;

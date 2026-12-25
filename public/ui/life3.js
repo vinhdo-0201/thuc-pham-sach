@@ -9,6 +9,8 @@ export const smooth=x=>{x=sat(x);return x*x*(3-2*x)};
 const mix=(a,b,t)=>a+(b-a)*t;
 export const mats=[[0,4.55,3.68,2.36],[0,-2.97,4.45,1.62],[0,8.09,3.17,3.85]];
 export function ground(x,z){
+  if(Math.abs(x)<1.815&&Math.abs(z-16.109)<1.1675)return .012;
+  if(z>20.28&&Math.abs(x)<6.5)return .022;
   for(const [cx,cz,w,d] of mats){
     const edge=Math.min(w/2-Math.abs(cx-x),d/2-Math.abs(cz-z));
     if(edge>0)return .012*smooth(edge/.026);

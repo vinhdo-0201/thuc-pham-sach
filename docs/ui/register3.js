@@ -1,7 +1,7 @@
 // The register occupies the front metre. Keep the side aisles and the
 // standing space between the worktop and the back bar clear of props.
-import {registerState,scannedAmount,till} from './timing3.js?v=20261223-cast1';
-import {group,box,tube,ball,hoop,image,plane,seeded,shade} from './mesh3.js?v=20261223-cast1';
+import {registerState,scannedAmount,till} from './timing3.js?v=20261225-pho1';
+import {group,box,tube,ball,hoop,image,plane,seeded,shade} from './mesh3.js?v=20261225-pho1';
 const dark='#183831',paper='#ffefc9',gold='#d4aa63',black='#21282b';
 const brass=o=>o.finish='metal';
 function badge(c,x,y,r,color){
@@ -128,7 +128,7 @@ function backBar(g,grain,slat){
   for(const side of [-1,1]){
     const shelf=group(g,side*1.397,0,-1.299);
     for(const x of [-.762,.762])box(shelf,x,1.35,0,.052,2.679,.281,'#603d2d').pic=grain;
-    box(shelf,0,.432,0,1.52,.865,.283,'#5f4935').pic=slat;
+    box(shelf,0,.4325,0,1.52,.865,.283,'#5f4935').pic=slat;
     for(let row=0;row<4;row++){
       const y=.884+row*.478;
       box(shelf,0,y,0,1.531,.044,.286,'#995628',.011).pic=slat;

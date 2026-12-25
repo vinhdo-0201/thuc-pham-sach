@@ -1,9 +1,10 @@
 import {AnimationMixer,Group,Vector3,Quaternion,Euler,LoopOnce,Box3,Frustum,Matrix4,Sphere} from './lib/three.core.min.js';
-import {AssetLoader,shopperRoles} from './assetLoader3.js?v=20261223-cast1';
-import {models} from './models3.js?v=20261223-cast1';
-import {createLighting} from './lighting3.js?v=20261223-cast1';
-import {registerState,till,take} from './timing3.js?v=20261223-cast1';
-import {ground} from './life3.js?v=20261223-cast1';
+import {dressSupporter} from './jersey3.js?v=20261225-pho1';
+import {AssetLoader,shopperRoles} from './assetLoader3.js?v=20261225-pho1';
+import {models} from './models3.js?v=20261225-pho1';
+import {createLighting} from './lighting3.js?v=20261225-pho1';
+import {registerState,till,take} from './timing3.js?v=20261225-pho1';
+import {ground} from './life3.js?v=20261225-pho1';
 
 // +Z forward means anatomical right at -X. Hand space is fingers down,
 // thumb towards +Z. Correct different local bind axes here, in XYZ radians.
@@ -59,7 +60,7 @@ export function solveArm(chain,guide){
   hand.quaternion.copy(hand.parent.getWorldQuaternion(q()).invert())
     .multiply(guide.wrist.getWorldQuaternion(q())).multiply(correction);
 }
-export function makeRig(actor,root,clips){
+export function makeRig(actor,root,clips,anisotropy=4){
   const bones=new Map(),blinks=[],folds=[];
   let skin=false;
   root.traverse(o=>{
@@ -117,7 +118,8 @@ export function makeRig(actor,root,clips){
   const corrected=[head,hem,...eyes,...arms.flatMap(a=>[a.upper,a.lower,a.hand])].filter(Boolean);
   const saved=corrected.map(o=>o.quaternion.clone());
   let active,last,cycle;
-  return {frame,actor,update(time,c){
+  const uniform=dressSupporter(root,actor,anisotropy);
+  return {frame,actor,uniform,update(time,c){
     frame.visible=actor.body.visible;
     actor.body.rigged=frame.visible;
     if(!frame.visible){last=undefined;return}
@@ -200,7 +202,7 @@ export function makeRig(actor,root,clips){
       }else solveArm(chain,guide);
     }
   },dispose(){
-    actor.body.rigged=false;mixer.stopAllAction();mixer.uncacheRoot(root);
+    uniform?.dispose();actor.body.rigged=false;mixer.stopAllAction();mixer.uncacheRoot(root);
     for(const skeleton of palettes)skeleton.dispose();
     frame.removeFromParent();
   }};
@@ -217,7 +219,8 @@ export function characterSystem(canvas,gl,actors,maxAniso){
     const roster=actors.map((actor,i)=>({actor,role:actor.employee?'cashier':shopperRoles[i]}));
     // Start with the foreground shoppers and clerk. A slow or missing role
     // keeps its own articulated fallback, without delaying the rest.
-    roster.sort((a,b)=>Number(b.actor.employee)-Number(a.actor.employee));
+    const priority=({actor})=>actor.employee?3:actor.kit?.accessory==='sling'?2:actor.kit?1:0;
+    roster.sort((a,b)=>priority(b)-priority(a));
     async function worker(){
       while(!stopped&&roster.length){
         const {actor,role}=roster.shift();
@@ -227,7 +230,7 @@ export function characterSystem(canvas,gl,actors,maxAniso){
         let root;
         try{
           root=clone(asset.scene);
-          const rig=makeRig(actor,root,asset.animations);
+          const rig=makeRig(actor,root,asset.animations,maxAniso);
           rigs.push(rig);
           lights?.scene.add(rig.frame);
           init=factory;
@@ -245,7 +248,7 @@ export function characterSystem(canvas,gl,actors,maxAniso){
     for(const rig of rigs)rig.dispose();
     rigs.length=0;assets.dispose();lights?.dispose();lights=init=null;
   }
-  return {dispose,draw(cam,night){
+  return {dispose,draw(cam,night,golden=false,quality='auto'){
     if(stopped||!init)return false;
     try{
       if(!lights){
@@ -260,9 +263,12 @@ export function characterSystem(canvas,gl,actors,maxAniso){
         bounds.radius=1.37*actor.body.scale.x;
         if(!frustum.intersectsSphere(bounds)){
           frame.visible=false;actor.body.rigged=actor.body.visible;
-        }else rig.update(actor.renderTime,actor.subject);
+        }else{
+          rig.uniform?.quality(quality);
+          rig.update(actor.renderTime,actor.subject);
+        }
       }
-      lights.draw(cam,night);
+      lights.draw(cam,night,golden);
     }catch(e){
       failed=true;dispose();console.warn('Khôi phục nhân vật dự phòng:',e.message);
     }

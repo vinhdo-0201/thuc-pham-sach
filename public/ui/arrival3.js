@@ -1,5 +1,6 @@
 // Street, glazed entrance and receiving bay. All dimensions use the floor plan in metres.
 import {group,box,tube,ball,plane,hoop,image,half,tau,seeded,shade} from './mesh3.js';
+import {awning,buildStreet} from './street3.js';
 import {frontZ,backZ,bounds} from './plan3.js';
 const green='#124a3c',teal='#216958',mint='#9bc997',brass='#eabb6e',ivory='#fff4d6',iron='#253f40',copper='#ac643a';
 const light=[1,.94,.77];
@@ -36,7 +37,7 @@ function lightbox(node,side,photo){
     const vignette=c.createLinearGradient(0,230,0,640);
     vignette.addColorStop(0,'#082f2600');vignette.addColorStop(1,'#092c25f7');
     c.fillStyle=vignette;c.fillRect(0,0,w,h);
-    c.fillStyle='#ffecae';c.font='bold 24px Inter,"Segoe UI","DejaVu Sans",Arial,sans-serif';c.fillText('TƯƠI MỖI NGÀY',35,491);
+    c.fillStyle='#ffecae';c.font='bold 24px Inter,"Segoe UI","DejaVu Sans",Arial,sans-serif';c.fillText(side>0?'TƯƠI MỖI NGÀY':'ƯU ĐÃI THEO MÙA',35,491);
     c.fillStyle='#fffbec';c.font='bold 55px "Playfair Display",Inter,"DejaVu Sans",serif';
     c.fillText(side>0?'Cam sành':'Cà chua',33,560,408);
     c.font='bold 27px Inter,"Segoe UI","DejaVu Sans",Arial,sans-serif';c.fillText(side>0?'Vĩnh Long':'Đà Lạt',35,604);
@@ -57,7 +58,7 @@ function carts(g){
       box(cart,x,.193,0,.032,.037,.907,chrome);
       box(cart,x,.561,.358,.038,.872,.039,chrome,0,.239);
       for(const z of [-.351,.339]){
-        tube(cart,x,.093,z,.083,.083,.059,iron,9,0,0,half);
+        tube(cart,x,.083,z,.083,.083,.059,iron,12,0,0,half);
         box(cart,x,.146,z,.079,.104,.034,chrome);
       }
       for(let k=-4;k<=4;k++)box(cart,x,.638,k*.099-.066,.012,.417,.014,chrome);
@@ -98,7 +99,6 @@ function portal(world,staff,wood,plant,photos){
         box(node,side*x+i*.119,2.92,.147,.083,5.42,.173,copper).pic=wood;
       }
       for(const x of [3.94,7.85])emissive(box(node,side*x,2.135,.263,.059,2.28,.04,'#ffe2aa'));
-      plant(node,side*7.86,.06,1.33,3.22);
     }
     const leaf=group(node,side*span/2,0,.035,0,true);
     leaf.noShadow=true;
@@ -130,6 +130,7 @@ function portal(world,staff,wood,plant,photos){
     for(const s of [-1,1]){
       for(let j=0;j<9;j++)box(node,s*(5.66+j*.451),4.79,.624,.024,1.026,.061,brass,0,0,0,-.337);
     }
+    awning(node);
     box(node,0,3.755,1.08,13.67,.137,2.28,iron);
     box(node,0,3.74,2.21,13.76,.21,.12,copper).pic=wood;
     for(let j=-17;j<=17;j++)box(node,j*.38,3.65,1.1,.16,.105,2.13,copper).pic=wood;
@@ -152,7 +153,8 @@ function pavement(world,staff,plant){
       c.fillRect(random()*W,random()*H,random()*2,.9);
     }
   });
-  plane(g,0,-.009,7,32,14,paving,-half);
+  if(staff)plane(g,0,-.009,7,32,14,paving,-half);
+  else plane(g,0,0,2.97,32,5.94,paving,-half);
   for(const s of [-1,1]){
     if(staff){
       box(g,s*1.66,.004,6.63,.096,.011,9.4,'#e6b858');
@@ -170,14 +172,11 @@ function pavement(world,staff,plant){
       }
       plant(g,7.73,0,2.14,1.62);
     }else{
-      box(g,s*8,.203,3.53,2.07,.429,5.81,copper,.084);
-      box(g,s*8,.446,3.53,2.106,.105,5.84,brass,.047);
-      for(let i=0;i<4;i++)plant(g,s*(7.57+.7*(i%2)),.443,2+i*1.19,1.75+i*.19);
+      box(g,s*8,.21,3.16,2.07,.42,5.27,copper,.084);
+      box(g,s*8,.46,3.16,2.106,.08,5.3,brass,.047);
+      for(let i=0;i<4;i++)plant(g,s*(7.57+.7*(i%2)),.5,1.31+i*1.19,2.49-i*.24);
     }
-    if(!staff){
-      for(let j=0;j<10;j++)box(g,s*(.51+.991*j),.013,7.3,.62,.01,2.67,'#fff6dd');
-      for(let j=0;j<4;j++)box(g,s*(1.88+j*3.94),.011,9.98,2,.011,.098,brass);
-    }
+
   }
   if(!staff){
     // Tactile strip at the last walkable point before the crossing.
@@ -186,10 +185,10 @@ function pavement(world,staff,plant){
       box(g,j*.481,.007,curb,.474,.016,.275,'#d5ad62');
       for(let k=-1;k<=1;k++)box(g,j*.481,.019,curb+k*.073,.427,.009,.021,'#efca83');
     }
-    box(g,0,.001,1.199,3.63,.02,2.335,green);
-    for(let k=-13;k<=13;k++)box(g,k*.124,.015,1.2,.017,.006,2.15,teal);
-    box(g,0,-.04,9.81,32,.084,8.02,'#56626a');
-    for(const s of [-1,1])box(g,s*2,.016,3.851,1.468,.02,.114,ivory,0,0,-s*.5);
+    box(g,0,.005,1.199,3.63,.01,2.335,green);
+    for(let k=-13;k<=13;k++)box(g,k*.124,.011,1.2,.017,.002,2.15,teal);
+    buildStreet(world);
+    for(const s of [-1,1])box(g,s*2,.002,3.851,1.468,.004,.114,ivory,0,0,-s*.5);
   }
 }
 function sticker(){
@@ -295,7 +294,7 @@ export function buildExterior(world,wood,plant,photos){
   label=sticker();
   const front=portal(world,false,wood,plant,photos),rear=portal(world,true,wood,plant);
   pavement(world,false,plant);pavement(world,true,plant);
-  const lawn=group(world,0,-.096,0,0,true);
+  const lawn=group(world,0,-.194,0,0,true);
   lawn.floor=true;
   box(lawn,0,-.05,0,92,.1,94,'#759e7a');
   const van=truck(world);

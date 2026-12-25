@@ -1,3 +1,4 @@
+import {kitFor} from './manutdKits3.js';
 import {Vector3} from './lib/three.core.min.js';
 import {activity,registerState,scannedAmount,till} from './timing3.js';
 import {checkout,local,frontZ,backZ} from './plan3.js';
@@ -8,13 +9,14 @@ export function watchView(){
   return `<button class="follow-customer" data-tour="watch" title="Theo dõi khách (K)">${ico('eye',18)} Theo dõi khách</button>
     <div class="watch-controls" hidden>
       <div class="watch-summary"><small></small><b></b><span></span></div>
+      <button data-tour="reverse" hidden title="Xem mặt trước hoặc mặt sau áo">Mặt trước</button>
       <button data-tour="slower" aria-pressed="false" title="Chuyển động chậm" aria-label="Chuyển động chậm">0,5×</button>
       <button data-tour="next" aria-label="Khách tiếp theo" title="Khách tiếp theo">${ico('users',19)}</button>
       <button data-tour="return" aria-label="Trở về nhân vật" title="Trở về nhân vật (Esc)">${ico('close',19)}</button>
     </div>`;
 }
-export function subject(customers,after){
-  const visible=customers.filter(c=>c.visible);
+export function subject(customers,after,fans=false){
+  const visible=customers.filter(c=>c.visible&&(!fans||kitFor(c.id)));
   if(!visible.length)return null;
   if(after)return visible.find(c=>c.id>after.id)||visible[0];
   return ['browse','align','pay','shop','queue','enter'].map(s=>visible.find(c=>c.stage===s)).find(Boolean)||visible[0];
@@ -26,7 +28,8 @@ function describe(c,block){
   const rack=['browse','align','shop'].includes(c.stage);
   const item=rack?c.item:pay&&pay.paid<0?c.items[pay.index]:null;
   const basket=c.items.map(p=>p.name).join(' · ');
-  write(caption,'Khách '+(c.id+1)+'   /   '+(pay?'Thu ngân':rack?c.shelf.name:c.z>frontZ?'Cửa trước':'Siêu thị'));
+  const k=kitFor(c.id);
+  write(caption,(k?'MU · '+k.name+' '+k.number:'Khách '+(c.id+1))+'   /   '+(pay?'Thu ngân':rack?c.shelf.name:c.z>frontZ?'Cửa trước':'Siêu thị'));
   write(title,activity(c)+(item?' · '+item.name:''));
   const space=c.items.length?'Giỏ · '+c.items.length+' món':'Giỏ trống';
   const amount=pay?scannedAmount(c):c.items.reduce((n,p)=>n+p.price,0);
@@ -39,7 +42,10 @@ export function createWatch(surface){
   const slow=bar.querySelector('[data-tour=slower]');
   const pos=new Vector3(),center=new Vector3(),target=new Vector3(),cameraGoal=new Vector3();
   let chosen=null,last=-1,heading=0,slower=false;
-  function set(c){
+  const flip=bar.querySelector('[data-tour=reverse]');
+  let fans=false,front=false;
+  function set(c,onlyFans=false){
+    fans=!!c&&onlyFans;front=false;flip.hidden=!fans;flip.textContent='Mặt trước';
     chosen=c;last=-1;
     bar.hidden=!c;surface.classList.toggle('watching',!!c);
     if(!c){slower=false;slow.setAttribute('aria-pressed','false')}
@@ -53,7 +59,13 @@ export function createWatch(surface){
     heading=cut?yaw:heading+angleDelta(heading,yaw)*ease(shelf?10:3.6,dt);
     const si=Math.sin(heading),co=Math.cos(heading);
     const place=(v,x,y,z)=>v.set(c.x+x*co+z*si,y,c.z+z*co-x*si);
-    if(pay){
+    if(fans){
+      // Look along the shirt normal. A modest offset leaves the basket visible.
+      const facing=c.face+(front?0:Math.PI)+(front?.19:-.19);
+      const reach=(front?1.26:1.51)*scale;
+      cameraGoal.set(c.x+Math.sin(facing)*reach,1.42,c.z+Math.cos(facing)*reach);
+      target.set(c.x,1.17, c.z);
+    }else if(pay){
       cameraGoal.set(-1.83*scale,2.044,checkout.z+1.229+.12*scale);
       target.set(0,1.164,checkout.z+.552);
     }else if(shelf){
@@ -75,7 +87,7 @@ export function createWatch(surface){
     scene.outside.rear.node.visible=(pos.z-backZ)*(c.z-backZ)>=0;
     for(const b of scene.stands){
       b.node.visible=true;
-      if((c.stage==='browse'||c.stage==='align')&&b.id===c.shelf.id||b.id==='pay'&&c.stage==='pay')continue;
+      if(!fans&&((c.stage==='browse'||c.stage==='align')&&b.id===c.shelf.id||b.id==='pay'&&c.stage==='pay'))continue;
       for(let s=.23;s<len+.05;s+=.168){
         const [x,z]=local(b,c.x+dx*s/len,c.z+dz*s/len);
         if(Math.abs(x)<b.w/2+.121&&Math.abs(z)<1.12){b.node.visible=false;break}
@@ -88,6 +100,7 @@ export function createWatch(surface){
     for(const a of scene.people)if(blocks(a.body.position))a.body.visible=false;
     if(blocks(player))scene.player.body.visible=scene.seller.body.visible=scene.shadow.visible=false;
   }
-  return {get current(){return chosen},get rate(){return slower?.5:1},set,frame,cutaway,
+  return {get fans(){return fans},reverse(){front=!front;flip.textContent=front?'Mặt sau':'Mặt trước';last=-1},
+    get current(){return chosen},get rate(){return slower?.5:1},set,frame,cutaway,
     slow(){slower=!slower;slow.setAttribute('aria-pressed',String(slower))}};
 }

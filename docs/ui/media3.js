@@ -1,0 +1,208 @@
+import {group,box,plane,image} from './mesh3.js?v=20261225-pho1';
+import {Vector3} from './lib/three.core.min.js';
+
+export const television={x:5.75,y:4.57,z:-3.76,yaw:-.32,w:4.64,h:2.61};
+const formats={tv:/\.(mp4|m4v|webm)$/i,music:/\.mp3$/i};
+const base=new URL('../media/',import.meta.url);
+export function playlist(kind,names){
+  if(!Array.isArray(names)||!Object.hasOwn(formats,kind))return [];
+  return names.filter(name=>typeof name==='string'&&!/^[.]|[\/\\\x00-\x1f]/.test(name)&&formats[kind].test(name))
+    .map(name=>({name,url:new URL(kind+'/'+encodeURIComponent(name),base).href}));
+}
+export function fitVideo(w,h,vw,vh){
+  const scale=Math.min(w/vw,h/vh);
+  return [(w-vw*scale)/2,(h-vh*scale)/2,vw*scale,vh*scale];
+}
+function standby(c,w,h){
+  const shade=c.createLinearGradient(0,0,w,h);
+  shade.addColorStop(0,'#082c28');shade.addColorStop(1,'#166044');
+  c.fillStyle=shade;c.fillRect(0,0,w,h);
+  c.textAlign='center';c.fillStyle='#ccef86';c.font='bold 32px Inter,sans-serif';
+  c.fillText('GÓC BẾP  /  TV',w/2,144);
+  c.fillStyle='#fff4d7';c.font='bold 78px "Playfair Display",serif';c.fillText('Thực phẩm sạch',w/2,268);
+  c.font='32px Inter,sans-serif';c.fillText('Tươi ngon mỗi ngày',w/2,348);
+}
+export function mountTV(world){
+  const {x,y,z,yaw,w,h}=television;
+  const tv=group(world,x,y,z,yaw,true);
+  tv.noShadow=true;
+  for(const s of [-1,1]){
+    box(tv,s*1.28,1.32,-.14,.094,.96,.11,'#263733').finish='metal';
+    box(tv,s*1.28,1.76,-.14,.31,.075,.31,'#34433e');
+  }
+  box(tv,0,0,-.085,w+.147,h+.147,.17,'#10181c',.044);
+  box(tv,0,-h/2-.033,.001,w+.042,.024,.014,'#25343a');
+  box(tv,w/2-.084,-h/2-.036,.011,.045,.009,.009,'#9dfa76').unlit=true;
+  const pic=image(960,540,standby);
+  pic.displayOnly=pic.stream=true;
+  plane(tv,0,0,.006,w,h,pic).finish='screen';
+  return {node:tv,pic};
+}
+
+// Intersect only the front of the physical panel, before stall hit testing.
+const normal=new Vector3(Math.sin(television.yaw),0,Math.cos(television.yaw));
+export function tvDistance(eye,ray){
+  const {x,y,z,w,h}=television;
+  const d=normal.dot(ray);if(d>=-.0001)return Infinity;
+  const t=((x-eye.x)*normal.x+(z-eye.z)*normal.z)/d;
+  if(t<0||Math.abs(eye.y+ray.y*t-y)>h/2)return Infinity;
+  return Math.abs((eye.x+ray.x*t-x)*normal.z-(eye.z+ray.z*t-z)*normal.x)<w/2?t:Infinity;
+}
+function row(kind,title){
+  return `<section data-channel="${kind}">
+    <div class="av-line"><strong>${title}</strong><button data-av="loop" aria-label="Kiểu lặp · ${title}">Lặp danh sách</button></div>
+    <select aria-label="Danh sách ${title}"></select>
+    <div class="av-line"><button data-av="prev" aria-label="Bài trước · ${title}">‹</button>
+      <button data-av="play">Phát</button><button data-av="next" aria-label="Bài sau · ${title}">›</button>
+      <button data-av="mute">Bật tiếng</button><input type="range" min="0" max="100" aria-label="Âm lượng ${title}"></div>
+    <div class="av-seek"><input type="range" min="0" max="1000" value="0" aria-label="Tua ${title}"><small>0:00</small></div>
+    <small class="av-note" role="status"></small></section>`;
+}
+export function mediaView(){
+  return `<button class="media-toggle" aria-controls="media-player" aria-expanded="false">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8M10 8l5 3-5 3z"/></svg> TV &amp; nhạc</button>
+    <aside id="media-player" hidden aria-label="Điều khiển TV và nhạc">
+      <div class="av-line"><button data-av="focus">Xem TV trong cửa hàng</button>
+      <button data-av="close" aria-label="Đóng trình phát">×</button></div>
+      ${row('tv','TV cửa hàng')}
+      ${row('music','Nhạc nền')}
+      <p>TV và nhạc nền phát độc lập. Bật tiếng TV nếu bạn muốn nghe âm thanh của video.</p>
+    </aside>`;
+}
+function timer(t){
+  const pad=n=>String(Math.floor(n)).padStart(2,'0');
+  return (t>=3600?Math.floor(t/3600)+':'+pad(t/60%60):Math.floor(t/60))+':'+pad(t%60);
+}
+function channel(section,listen,refresh){
+  const kind=section.dataset.channel,isTV=kind==='tv';
+  const el=document.createElement(isTV?'video':'audio');
+  el.preload='metadata';el.playsInline=true;el.muted=isTV;el.volume=isTV?.65:.35;
+  const find=s=>section.querySelector(s);
+  const select=find('select'),note=find('.av-note');
+  const level=find('.av-line input[type=range]'),seek=find('.av-seek input'),clock=find('.av-seek small');
+  const play=find('[data-av=play]'),mute=find('[data-av=mute]');
+  const repeat=find('[data-av=loop]');
+  let single=true;
+  let requested=false;
+  let list=[],i=0,version=0,errors=0,disposed=false;
+  function controls(){
+    play.textContent=el.paused?'Phát':'Tạm dừng';
+    mute.textContent=el.muted?'Bật tiếng':'Tắt tiếng';
+    level.value=Math.round(el.volume*100);
+    for(const b of section.querySelectorAll('button, select, input[type=range]'))b.disabled=!list.length;
+    repeat.hidden=list.length<2;
+    repeat.textContent=single?'Lặp một tệp':'Lặp danh sách';
+    repeat.setAttribute('aria-pressed',String(single));
+    seek.disabled=!list.length||!Number.isFinite(el.duration)||!el.duration;
+    seek.value=seek.disabled?0:Math.round(el.currentTime/el.duration*1000);
+    clock.textContent=timer(el.currentTime||0)+(seek.disabled?'':' / '+timer(el.duration));
+  }
+  function release(){
+    version++;el.pause();el.removeAttribute('src');el.load();
+  }
+  async function start(){
+    requested=true;
+    const token=version;
+    try{await el.play()}
+    catch(e){
+      if(disposed||token!==version||e.name==='AbortError')return;
+      requested=false;
+      if(e.name==='NotAllowedError')note.textContent='Nhấn Phát để bắt đầu.';
+      else if(!el.error)note.textContent='Không phát được tệp. Vui lòng thử lại sau.';
+    }
+  }
+  function choose(index,run=true){
+    release();if(!list.length)return;
+    i=(index+list.length)%list.length;
+    const entry=list[i];select.selectedIndex=i;
+    el.src=entry.url;
+    el.loop=single||list.length===1;
+    note.textContent='';controls();if(run)start();
+  }
+  function replace(entries){
+    const resume=isTV||!el.paused;
+    list=entries;errors=0;
+    select.replaceChildren(...list.map(({name})=>new Option(name)));
+    if(!list.length){
+      release();select.add(new Option(isTV?'Chưa có video':'Chưa có nhạc MP3'));
+      note.textContent='';controls();refresh();return;
+    }
+    choose(0,resume);
+  }
+  listen(select,'change',()=>{errors=0;choose(select.selectedIndex)});
+  listen(level,'input',()=>{el.volume=Number(level.value)/100;el.muted=!el.volume});
+  listen(seek,'input',()=>{if(Number.isFinite(el.duration))el.currentTime=el.duration*Number(seek.value)/1000});
+  listen(section,'click',e=>{
+    const op=e.target.closest('[data-av]')?.dataset.av;
+    if(!list.length)return;
+    errors=0;
+    if(op==='play'){if(el.error)choose(i);else if(el.paused)start();else{requested=false;el.pause()}}
+    if(op==='next'||op==='prev')choose(i+(op==='next'?1:-1));
+    if(op==='loop'){single=!single;el.loop=single||list.length===1}
+    if(op==='mute'){el.muted=!el.muted;if(!el.muted&&!el.volume)el.volume=.4;if(el.paused&&!el.muted)start()}
+    controls();
+  });
+  listen(el,'ended',()=>{if(list.length)choose(el.loop?i:i+1)});
+  listen(el,'playing',()=>{errors=0;note.textContent='';controls()});
+  listen(el,'error',()=>{
+    if(!el.error||!list.length||disposed)return;
+    if(++errors<list.length)return choose(i+1,requested);
+    note.textContent='Không đọc được tệp. Vui lòng thử lại sau.';refresh();controls();
+  });
+  for(const e of ['pause','play','volumechange','timeupdate','durationchange','loadedmetadata'])listen(el,e,controls);
+  controls();
+  return {el,kind,replace,dispose(){disposed=true;list=[];release()}};
+}
+export function createMedia(surface,listen,focus,signal){
+  const drawer=surface.querySelector('#media-player'),button=surface.querySelector('.media-toggle');
+  let screen,stamp=-1,frame=-1;
+  function poster(){
+    if(!screen)return;
+    standby(screen.getContext('2d'),screen.width,screen.height);screen.pending=true;frame=-1;
+  }
+  const players=[...drawer.querySelectorAll('section')].map(s=>channel(s,listen,s.dataset.channel==='tv'?poster:()=>{}));
+  const tv=players[0].el;
+  listen(tv,'loadeddata',()=>{frame=-1;stamp=-Infinity});
+  async function reload(){
+    try{
+      const res=await fetch(new URL('playlist.json',base),{cache:'no-store',signal,mode:'same-origin'});
+      if(!res.ok)throw Error('playlist');
+      const data=await res.json();
+      if(signal.aborted)return;
+      for(const p of players)p.replace(playlist(p.kind,data[p.kind]));
+    }catch{
+      if(!signal.aborted)drawer.querySelector('p').textContent='Chưa tải được danh sách phát. Vui lòng thử lại sau.';
+    }
+  }
+  function show(on){
+    drawer.hidden=!on;button.setAttribute('aria-expanded',String(on));
+    if(on)drawer.querySelector('button').focus({preventScroll:true});
+    else button.focus({preventScroll:true});
+  }
+  listen(button,'click',()=>show(drawer.hidden));
+  listen(drawer,'click',e=>{
+    const op=e.target.closest('[data-av]')?.dataset.av;
+    if(op==='focus'){show(false);focus()}
+    if(op==='close')show(false);
+  });
+  listen(drawer,'keydown',e=>{e.stopPropagation();if(e.key==='Escape')show(false)});
+  reload();
+  return {show,get open(){return !drawer.hidden},attach(pic){
+    screen=pic;
+    // Called by either rasterizer only when the panel is in its frustum.
+    pic.sample=()=>{
+      const now=performance.now();
+      if(tv.readyState>=2&&tv.videoWidth&&tv.videoHeight&&tv.currentTime!==frame&&now-stamp>=32){
+        const c=pic.getContext('2d');
+        c.fillStyle='#090c0f';c.fillRect(0,0,pic.width,pic.height);
+        c.drawImage(tv,...fitVideo(pic.width,pic.height,tv.videoWidth,tv.videoHeight));
+        frame=tv.currentTime;stamp=now;pic.pending=true;
+      }
+      const changed=pic.pending;pic.pending=false;return changed;
+    };
+  },dispose(){
+    if(screen)delete screen.sample;
+    for(const p of players)p.dispose();
+  }};
+}

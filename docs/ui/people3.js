@@ -1,9 +1,10 @@
 // Articulated adults. The local frame of each limb starts at its joint, in metres.
-import {posture,supportBasket,shopPose,cashierPose} from './shopping3.js?v=20261223-cast1';
-import {behaviour,placeFeet,followLoad,smooth,ground} from './life3.js?v=20261223-cast1';
+import {jerseyCanvas,projectKit} from './jersey3.js?v=20261225-pho1';
+import {posture,supportBasket,shopPose,cashierPose} from './shopping3.js?v=20261225-pho1';
+import {behaviour,placeFeet,followLoad,smooth,ground} from './life3.js?v=20261225-pho1';
 import {Quaternion,BufferGeometry,Float32BufferAttribute,Vector3,CatmullRomCurve3,TubeGeometry} from './lib/three.core.min.js';
 import {parts} from './lib/portrait.js';
-import {group,shape,box,ball,tube,hoop,shade,tau,half} from './mesh3.js?v=20261223-cast1';
+import {group,shape,box,ball,tube,hoop,shade,tau,half} from './mesh3.js?v=20261225-pho1';
 const PI=Math.PI,cream='#fff2d6',seam='#eacb94',brass='#dda759',ink='#2b2221';
 const models=new Map();
 function geometry(p,index,colors){
@@ -331,22 +332,27 @@ export function person(parent,x,z,angle,opt){
   head.scale.setScalar(woman?.945:.96);
   const eyes=portrait(head,woman,locks,style,employee,tone);
   const w=woman?.94:1.08;
-  cut(core,[[.514,.042,.045],[.502,.118,.067],[.476,shoulders+.015,.081],[.447,shoulders+.011,.099],[.394,.182*w,.114,.006],[.349,.181*w,.128,.012],[.288,.166*w,.118,.007],[.226,.157*w,.106],[.172,.152*w,.107],[.145,.161*w,.111],[.122,.148*w,.104],[.095,.169*w,.118],[.067,.151*w,.11]],shirt,.029,24);
-  cut(core,[[.528,.053,.057],[.53,.062,.063],[.508,.078,.079],[.492,.096,.08]],shade(shirt,-10),.005,32);
+  const torso=cut(core,[[.514,.042,.045],[.502,.118,.067],[.476,shoulders+.015,.081],[.447,shoulders+.011,.099],[.394,.182*w,.114,.006],[.349,.181*w,.128,.012],[.288,.166*w,.118,.007],[.226,.157*w,.106],[.172,.152*w,.107],[.145,.161*w,.111],[.122,.148*w,.104],[.095,.169*w,.118],[.067,.151*w,.11]],shirt,.029,24);
+  const kit=opt.kit;
+  if(kit){
+    torso.geo=projectKit(torso.geo,kit,true);
+    torso.pic=jerseyCanvas(kit);torso.tint='#ffffff';torso.finish='cloth';
+  }
+  cut(core,[[.528,.053,.057],[.53,.062,.063],[.508,.078,.079],[.492,.096,.08]],kit?.trim||shade(shirt,-10),.005,32);
   for(const s of [-1,1]){
-    if(!player||employee){
+    if((!player||employee)&&(!kit||kit.style==='retro')){
       const collar=group(core,s*.039,.505,.056);
       collar.rotation.set(-.53,0,.41*s);
       cut(collar,[[.014,.018,.011],[-.006,.034,.012],[-.034,.03,.011],[-.066,.006,.006]],shade(shirt,8),.003,16);
     }
     stroke(core,[[s*shoulders*.48,.503,.04],[s*shoulders*.8,.49,.03],[s*shoulders,.468,.02]],.0019,shade(shirt,-33));
   }
-  if(!employee&&!player)for(let j=0;j<6;j++)ball(core,0,.421-j*.05,[.117,.14,.139,.127,.115,.114][j],.0048,.0048,.003,cream,8);
+  if(!kit&&!employee&&!player)for(let j=0;j<6;j++)ball(core,0,.421-j*.05,[.117,.14,.139,.127,.115,.114][j],.0048,.0048,.003,cream,8);
   cut(pivot,[[.103,.157,.113],[.056,.178,.13],[-.017,.185,.137,-.008],[-.067,.18,.122,-.012],[-.097,.113,.084,-.012],[-.102,.005,.01]],pants,.012);
   if(style!=='long')cut(pivot,[[.104,.163,.119],[.074,.177,.133]],'#6a3724',.009);
   else cut(pivot,[[.11,.17,.136],[.069,.189,.146]],'#864c33',.002,36);
   box(pivot,0,.086,.129,.049,.025,.014,brass,.004);
-  const knit=player&&!employee,skirt=style==='long'?linen(pivot):null;
+  const knit=player&&!employee,skirt=!kit&&style==='long'?linen(pivot):null;
   if(knit){
     const thread='#77634f';
     for(const s of [-1,1]){
@@ -354,7 +360,7 @@ export function person(parent,x,z,angle,opt){
     }
     cut(core,[[.108,.172,.122],[.095,.172,.121],[.072,.166,.118]],shade(shirt,-12),.007,32);
   }
-  if(opt.walking){
+  if(opt.walking&&!kit){
     const edge=shade(shirt,-32);
     // Curved placket, split hem, pocket welt and a stitched yoke.
     stroke(core,[[.013,.464,.093],[.013,.388,.126],[.013,.335,.145],[.013,.26,.131],[.013,.157,.121]],.0022,edge);
@@ -385,7 +391,7 @@ export function person(parent,x,z,angle,opt){
     cut(knee,[[.016,.07,.074],[-.027,.065,.073],[-.046,.071,.078,-.006],[-.092,.07,.084,-.016],[-.19,.065,.073,-.016],[-.31,.054,.057,-.004],[-.339,.061,.061],[-.36,.059,.06]],pants,.033,16);
     cut(knee,[[-.331,.062,.063],[-.363,.061,.064]],shade(pants,18));
     const foot=group(knee,0,-.396,0,.07*s,true);
-    const toe=trainers(foot,player?'#287554':'#805031',s);
+    const toe=trainers(foot,kit?.style==='retro'?'#ba2328':player?'#287554':'#805031',s);
     if(knit||opt.walking&&!woman){
       for(const o of [hip,knee])for(const v of o.children)if(v.geo)v.finish='denim';
       const pocket=[[.042,.011,-.123],[-.042,.011,-.123],[-.04,-.047,-.125],[0,-.067,-.132],[.04,-.047,-.125],[.042,.011,-.123]];
@@ -416,6 +422,10 @@ export function person(parent,x,z,angle,opt){
     if(opt.walking){
       stroke(arm,[[s*.052,.009,0],[s*.064,-.053,.005],[s*.057,-.151,.003],[s*.054,-.267,0]],.0019,shade(shirt,-31));
       for(const y of [-.067,-.076])tube(elbow,0,y,0,.064,.064,.0035,shade(shirt,21),18);
+    }
+    if(kit){
+      for(const [y,color] of [[-.056,kit.trim],[-.07,kit.ink],[-.08,kit.trim]])
+        tube(elbow,0,y,0,.064,.064,.01,color,20);
     }
     const grip=(!!opt.basket||(player&&employee))&&s===-1;
     const wrist=group(elbow,0,-.265,0,0,true);
@@ -457,7 +467,7 @@ export function person(parent,x,z,angle,opt){
     const badge=group(core,0,.354,-.13);
     for(const s of [-1,1])ball(badge,s*.013,0,0,.012,.024,.005,'#ffc96b',9,0,0,-s*.66);
   }
-  return {body,pivot,core,head,legs,arms,eyes,style,shirt,pants,tone,locks,glasses:!!opt.glasses,employee,player,board,skirt,woman,walking:opt.walking};
+  return {body,pivot,core,head,legs,arms,eyes,kit,jersey:torso.pic,style,shirt,pants,tone,locks,glasses:!!opt.glasses,employee,player,board,skirt,woman,walking:opt.walking};
 }
 
 const sat=x=>Math.max(0,Math.min(1,x));

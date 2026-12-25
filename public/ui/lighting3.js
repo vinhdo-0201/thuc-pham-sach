@@ -69,8 +69,14 @@ export async function createLighting(canvas,context){
     const cold=new T.PointLight(0xc4edff,4.6,5);
     cold.position.set(5.7,2.65,-3.2);
     scene.add(sky,key,fill,warm,cold);
-    return {scene,draw(camera,night){
-      sky.intensity=night?.52:1.06;key.intensity=night?.47:1.72;
+    return {scene,draw(camera,night,golden=false){
+      sky.intensity=night?.56:golden?.92:1.06;
+      key.intensity=night?.47:golden?2.12:1.72;
+      key.position.set(-13,golden?8:21,7.5);
+      key.color.set(night?0xffcf97:golden?0xffaf65:0xffefd5);
+      sky.color.set(night?0x98b5f4:golden?0xffe6cf:0xfff8ec);
+      warm.intensity=night?7:4.1;cold.intensity=night?6:4.6;
+      view.toneMappingExposure=golden?.96:.89;
       scene.environmentIntensity=night?.37:.69;
       view.resetState();
       view.setViewport(0,0,canvas.width,canvas.height);

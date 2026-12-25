@@ -1,6 +1,6 @@
 // Stamps, trim and foliage are shared and merged by mesh3.bake. No runtime
 // material or draw per bottle, leaf or individual contact shadow.
-import {plane,image,box,tube,half,group,shade,seeded} from './mesh3.js';
+import {plane,image,box,ball,tube,half,group,shade,seeded} from './mesh3.js';
 
 const labels=new Map();
 const font='px Inter,"Segoe UI","DejaVu Sans",sans-serif';
@@ -132,5 +132,73 @@ export function counterShadows(c,w,h){
     const penumbra=c.createRadialGradient(0,0,.22,0,0,1);
     penumbra.addColorStop(0,'#27160699');penumbra.addColorStop(.65,'#3c241640');penumbra.addColorStop(1,'#3c241600');
     c.fillStyle=penumbra;c.fillRect(-1,-1,2,2);c.restore();
+  }
+}
+
+// Counter equipment and cabinet refinements share the original island gate.
+export function scaleAtTill(g){
+  const base=group(g,-1.034,.9415,.69,.07);
+  box(base,0,.058,0,.48,.116,.386,'#202e32',.022);
+  box(base,0,.132,0,.498,.035,.397,'#b7c7c9',.013).finish='metal';
+  box(base,0,.154,0,.461,.012,.368,'#d1dbd7',.004).finish='metal';
+  const display=image(288,66,c=>{
+    c.fillStyle='#05231c';c.fillRect(0,0,288,66);
+    c.font='bold 45px monospace';c.fillStyle='#adff96';c.textAlign='center';c.fillText('0.000 kg',144,49);
+  });
+  plane(base,0,.057,.194,.334,.079,display).finish='screen';
+  for(const x of [-.193,.193])box(base,x,.055,.196,.027,.028,.01,x>0?'#a6da72':'#f57f4c');
+}
+export function cabinetDetails(g){
+  for(let i=-2;i<2;i++){
+    const x=i*1.17;
+    for(const d of [-1,1]){
+      const u=x+.585+d*.543;
+      box(g,u,1.32,.537,.014,1.89,.018,'#13282f');
+      box(g,x+.079,1.18+d*.257,.556,.029,.034,.051,'#9cb2b6').finish='metal';
+    }
+    for(let j=0;j<4;j++){
+      for(let k=-8;k<=8;k++)box(g,x+.585+k*.061,.321+j*.452,.433,.009,.013,.168,'#81989a').finish='metal';
+    }
+  }
+}
+export function garnish(g,b,wood){
+  const counter=b.id==='pay',cold=['meat','bean','fish'].includes(b.id);
+  for(const side of [-1,1]){
+    for(const z of counter?[.14,.85]:[-.822,.82]){
+      const x=side*(b.w/2-.127);
+      box(g,x,.027,z,.199,.054,.148,'#30312a',.009);
+      box(g,x,.054,z,.21,.023,.153,'#c79553',.005).finish='metal';
+    }
+  }
+  if(counter)return;
+  const fresh=['veg','fruit'].includes(b.id);
+  const color=cold?'#1f5e71':fresh?'#225741':'#975832';
+  const card=image(640,82,c=>{
+    c.fillStyle=color;c.fillRect(0,0,640,82);
+    c.fillStyle='#fff6d8';c.textAlign='center';c.font='bold 41px Inter,"DejaVu Sans",sans-serif';
+    c.fillText(cold?'BẢO QUẢN LẠNH  •  2 – 4°C':fresh?'VietGAP   /   NÔNG SẢN VIỆT':'GỢI Ý HÔM NAY',320,56,606);
+    for(const x of [14,626]){c.beginPath();c.arc(x,41,4,0,6.29);c.fill()}
+  });
+  // Header rests on the upper panel at y=1.404 + .306 + .019.
+  box(g,0,1.766,.758,b.w-.31,.074,.456,cold?'#859da1':'#ae713e',.012);
+  box(g,0,1.925,.69,1.785,.244,.082,color,.018);
+  plane(g,0,1.925,.733,1.743,.217,card);
+  for(const s of [-1,1]){
+    box(g,s*1.34,1.766,.992,.684,.029,.025,cold?'#c2d7d6':'#e2ab64').finish='metal';
+    if(!fresh)continue;
+    const bin=group(g,s*1.34,1.803,.709);
+    // Angled slatted end panels sit on a flat sole. The contents are held
+    // on that sole, not on an inclined mathematical plane.
+    box(bin,0,.021,0,.717,.042,.441,'#8f512d',.01).pic=wood;
+    for(const d of [-1,1]){
+      for(const j of [0,1])box(bin,0,.063+j*.056,d*(.208+j*.011),.731,.049,.026,'#d6a066',0,d*.17).pic=wood;
+      box(bin,d*.35,.092,0,.031,.181,.439,'#ae713e',0,0,0,-d*.115).pic=wood;
+    }
+    for(let i=0;i<4;i++)for(const j of [-1,1]){
+      const x=(i-1.5)*.153,z=.093*j,skin=b.id==='fruit'?['#efa43c','#ef8632']:['#689535','#86ae49'];
+      ball(bin,x,.115,z,.075,.073,.077,skin[(i+(j>0))%2],10).finish='produce';
+      tube(bin,x,.196,z,.006,.009,.028,'#715636',6);
+      ball(bin,x+.023,.201,z,.033,.009,.016,'#447630',6,0,.28,.25).finish='leaf';
+    }
   }
 }

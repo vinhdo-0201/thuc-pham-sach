@@ -1,5 +1,5 @@
-import {checkout,slide,open} from './plan3.js?v=20261223-cast1';
-import {angleDelta,ease,strideMetres} from './motion3.js?v=20261223-cast1';
+import {checkout,slide,open} from './plan3.js?v=20261225-pho1';
+import {angleDelta,ease,strideMetres} from './motion3.js?v=20261225-pho1';
 
 export const queuePitch=1.34, clearance=1.04, playerSpace=.82;
 export const queuePoint=i=>checkout.spot(.008,1.434+queuePitch*i);
@@ -111,6 +111,11 @@ export function steer(c,dt,player,customers){
     if(length<r&&length>0)slide(c,x*(r/length-1),z*(r/length-1));
   }
   if(near.some(({other,gap,d})=>Math.hypot(c.x-other.x,c.z-other.z)<Math.min(gap,clearance,d)-1e-7)){
+    c.x=ox;c.z=oz;
+  }
+  // Two simultaneous contact projections may reverse a stride at a corner.
+  // Brake on the last safe footprint and begin the new stride from rest.
+  if((c.x-ox)*c.vx+(c.z-oz)*c.vz<0&&Math.hypot(c.vx,c.vz)>.22){
     c.x=ox;c.z=oz;
   }
   c.vx=(c.x-ox)/dt;c.vz=(c.z-oz)/dt;

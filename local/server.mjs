@@ -1,3 +1,5 @@
+import {createReadStream} from 'node:fs';
+import {library,mediaRange,allowed} from './media.mjs';
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -23,6 +25,7 @@ const mime = {
   '.woff2': 'font/woff2',
   '.webp': 'image/webp',
   '.txt': 'text/plain; charset=utf-8',
+  '.mp4':'video/mp4','.m4v':'video/mp4','.webm':'video/webm','.mp3':'audio/mpeg',
   '.glb': 'model/gltf-binary',
   '.zip': 'application/zip',
 };
@@ -73,6 +76,12 @@ const server = createServer(async (req, res) => {
       res.end(req.method === 'HEAD' ? undefined : await sourceZip());
       return;
     }
+    if(url.pathname==='/media/playlist.json'){
+      const json=JSON.stringify(await library(path.join(publicDir,'media')));
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+      res.end(req.method==='HEAD'?undefined:json);
+      return;
+    }
     const file = path.resolve(
       publicDir,
       '.' +
@@ -88,6 +97,23 @@ const server = createServer(async (req, res) => {
       res.writeHead(404);
       res.end();
       return;
+    }
+    if(file.startsWith(path.join(publicDir,'media')+path.sep)){
+      const [kind,name,...more]=path.relative(path.join(publicDir,'media'),file).split(path.sep);
+      if(more.length||!allowed(kind,name)||!(await library(path.join(publicDir,'media')))[kind].includes(name)){
+        res.writeHead(404);res.end();return;
+      }
+      const {size}=await stat(file),range=mediaRange(req.headers.range,size);
+      if(!range){res.writeHead(416,{'Content-Range':'bytes */'+size});res.end();return}
+      const {start,end,status}=range;
+      res.writeHead(status,{
+        'Content-Type':mime[path.extname(file).toLowerCase()],'Content-Length':end-start+1,
+        'Accept-Ranges':'bytes','X-Content-Type-Options':'nosniff',
+        ...(status===206?{'Content-Range':'bytes '+start+'-'+end+'/'+size}:{})
+      });
+      if(req.method==='HEAD'||!size)return res.end();
+      const stream=createReadStream(file,{start,end});
+      res.on('close',()=>stream.destroy());stream.on('error',()=>res.destroy());stream.pipe(res);return;
     }
     res.writeHead(200, {
       'Content-Type': mime[path.extname(file)] || 'application/octet-stream',

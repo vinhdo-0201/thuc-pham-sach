@@ -24,6 +24,10 @@ export async function sourceZip() {
   const files = [
     'public/index.html',
     'public/cho-3d.html',
+    'public/media/tv/README.md',
+    'public/media/music/README.md',
+    ...(await readdir(path.join(root,'public/media/tv'),{withFileTypes:true}))
+      .filter(f=>f.isFile()&&f.name==='Cho-tuoi.mp4').map(f=>'public/media/tv/'+f.name),
     'public/quan-tri.html',
     ...(await list('public/food')),
     'public/mark.svg',
