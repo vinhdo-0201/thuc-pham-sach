@@ -583,3 +583,9 @@ body.tour-expanded{overflow:hidden}
   #tour #viewport:not(.watching,.view-mode) .media-toggle{top:calc(36% + 69px)}
   #tour #joystick{bottom:85px;width:73px;height:73px}
 }
+#media-player .av-tools>strong{display:block;margin-top:12px;font-size:.87rem}
+#media-player .av-add a{display:grid;place-items:center;min-height:39px;background:#c5ef8e;color:#0b392b;font-size:.88rem;font-weight:680;border-radius:9px;text-decoration:none}
+#media-player .av-add a:hover{background:#e1ffb8}
+#media-player .av-add button{background:#315a50;color:#fff}
+#media-player .av-add button:hover{background:#436e61;color:white}
+#media-player [data-av=reload]{background:transparent;color:#d5ff9f;text-decoration:underline;padding:2px}

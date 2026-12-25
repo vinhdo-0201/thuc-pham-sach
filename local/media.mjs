@@ -27,12 +27,17 @@ export async function publishMedia(src='public/media',out='docs/media'){
     await mkdir(path.join(out,kind),{recursive:true});
     for(const f of files)await copyFile(path.join(src,kind,f),path.join(out,kind,f));
     // Only prune previously published media names that left the source list.
-    for(const f of old[kind]||[])if(allowed(kind,f)&&!files.includes(f)){
+    for(const f of (old.managed||old)[kind]||[])if(allowed(kind,f)&&!files.includes(f)){
       await unlink(path.join(out,kind,f)).catch(e=>{if(e.code!=='ENOENT')throw e});
     }
   }
-  const text=JSON.stringify(list,null,2)+'\n';
-  for(const folder of [src,out])await writeFile(path.join(folder,'playlist.json'),text);
+  // Include uploads made directly on GitHub in the fallback playlist. Keep
+  // separate ownership so a future build never prunes those uploads.
+  const published=await library(out);
+  if(JSON.stringify(published)!==JSON.stringify(list))published.managed=list;
+  for(const [folder,items] of [[src,list],[out,published]]){
+    await writeFile(path.join(folder,'playlist.json'),JSON.stringify(items,null,2)+'\n');
+  }
 }
 export function mediaRange(header,size){
   if(!header)return {start:0,end:size-1,status:200};

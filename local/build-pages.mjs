@@ -40,17 +40,17 @@ const save = (path, text) => writeFile('docs/'+path, text);
 const rules = allowModels => [
   "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
   "media-src 'self'"+(allowModels?' blob:':''), "font-src 'self'", "img-src 'self' data: blob: https://vietqr.app "+service,
-  'connect-src '+service+(allowModels?" 'self' blob:":''), "base-uri 'none'", "object-src 'none'", "form-action 'none'",
+  'connect-src '+service+(allowModels?" 'self' blob: https://api.github.com":''), "base-uri 'none'", "object-src 'none'", "form-action 'none'",
 ].join('; ');
 const demoRules = [
   "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
-  "media-src 'self' blob:", "font-src 'self'", "img-src 'self' data:"+(modelAccess?' blob:':''), "connect-src "+(modelAccess||"'self'"),
+  "media-src 'self' blob:", "font-src 'self'", "img-src 'self' data:"+(modelAccess?' blob:':''), "connect-src https://api.github.com "+(modelAccess||"'self'"),
   "base-uri 'none'", "object-src 'none'", "form-action 'none'",
 ].join('; ');
 await publishMedia();
 const revision = '20261212-2';
-const shopRevision = '20261225-xe3';
-const marketRevision = '20261225-xe3';
+const shopRevision = '20261225-tv4';
+const marketRevision = '20261225-tv4';
 function urls(s) {
   return s.replace(/(src="[^"]+\.js|from '\.\/[^']+\.js)(["'])/g, (match,src,quote) => {
       // Keep the Three.js module shared with RoundedBoxGeometry's relative import.

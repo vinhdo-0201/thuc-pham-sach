@@ -1,3 +1,5 @@
-# Nhạc trong cửa hàng
+# Nhạc nền
 
-Chép các tệp MP3 vào thư mục này. Thêm 01, 02 vào đầu tên để xếp thứ tự. Khi chạy node local/server.mjs, tải lại trang để nhận danh sách mới. Với GitHub Pages, chạy node local/build-pages.mjs và đưa cả thư mục docs/media lên nhánh phát hành. Tệp đã triển khai là công khai. Chỉ dùng nhạc bạn có quyền chia sẻ.
+Trên GitHub Pages, [đăng tệp MP3](https://github.com/vinhdo-0201/thuc-pham-sach/upload/main/docs/media/music) vào `docs/media/music` trên nhánh main. Đặt số thứ tự ở đầu tên. Chỉ đăng nội dung bạn có quyền chia sẻ công khai.
+
+Để chạy cục bộ, chép tệp MP3 vào đây rồi tải lại trang của máy chủ Node hoặc khởi động lại Vinext. Chạy `npm run build:pages` để đưa tệp nguồn vào bản dựng GitHub Pages.

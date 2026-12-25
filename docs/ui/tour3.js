@@ -1,20 +1,20 @@
-import {createPushCart,cartBay} from './pushCart3.js?v=20261225-xe3';
-import {createMedia,mediaView,tvDistance} from './media3.js?v=20261225-xe3';
-import {productPhoto} from './assortment3.js?v=20261225-xe3';
-import {views,times,createViews,playerView,limitTilt} from './views3.js?v=20261225-xe3';
-import {presets} from './lighting3.js?v=20261225-xe3';
-import {sockets} from './characterSystem3.js?v=20261225-xe3';
-import {watchView,subject,createWatch,simulationTime} from './watch3.js?v=20261225-xe3';
-import {registerState,till} from './timing3.js?v=20261225-xe3';
-import {createCrowd} from './crowd3.js?v=20261225-xe3';
-import {createDelivery} from './delivery3.js?v=20261225-xe3';
-import {articulate,cratePose} from './people3.js?v=20261225-xe3';
+import {createPushCart,cartBay} from './pushCart3.js?v=20261225-tv4';
+import {createMedia,mediaView,tvDistance} from './media3.js?v=20261225-tv4';
+import {productPhoto} from './assortment3.js?v=20261225-tv4';
+import {views,times,createViews,playerView,limitTilt} from './views3.js?v=20261225-tv4';
+import {presets} from './lighting3.js?v=20261225-tv4';
+import {sockets} from './characterSystem3.js?v=20261225-tv4';
+import {watchView,subject,createWatch,simulationTime} from './watch3.js?v=20261225-tv4';
+import {registerState,till} from './timing3.js?v=20261225-tv4';
+import {createCrowd} from './crowd3.js?v=20261225-tv4';
+import {createDelivery} from './delivery3.js?v=20261225-tv4';
+import {articulate,cratePose} from './people3.js?v=20261225-tv4';
 import {PerspectiveCamera,Vector3} from './lib/three.core.min.js';
-import {shelfProducts} from './shelf3.js?v=20261225-xe3';
-import {buildMarket} from './market3.js?v=20261225-xe3';
-import {renderer} from './render3.js?v=20261225-xe3';
-import {booths,visitors,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261225-xe3';
-import {angleDelta,createWalker,ease} from './motion3.js?v=20261225-xe3';
+import {shelfProducts} from './shelf3.js?v=20261225-tv4';
+import {buildMarket} from './market3.js?v=20261225-tv4';
+import {renderer} from './render3.js?v=20261225-tv4';
+import {booths,visitors,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261225-tv4';
+import {angleDelta,createWalker,ease} from './motion3.js?v=20261225-tv4';
 import {ico} from './kit.js?v=20261212-2';
 
 const pi=Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -312,7 +312,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       <p><b>Thu ngân</b>Chạm quầy thanh toán hoặc chọn Vào quầy để đứng sau máy tính tiền. Chọn Xử lý đơn hoặc nhấn E để xác nhận, hoàn tất hay hủy đơn thử. Chọn Rời quầy để đi ra.</p>
       <p><b>Di chuyển</b>Dùng WASD hoặc phím mũi tên, giữ Shift để chạy. Chạm sàn để tự đi hoặc đẩy cần điều khiển. Di chuyển thủ công để đổi đường đi.</p>
       <p><b>Góc nhìn</b>Kéo ngang để xoay, kéo lên để ngẩng, kéo xuống để cúi. Dùng J và L để xoay, Page Up và Page Down để nhìn lên xuống, Home để nhìn thẳng lại. Giữ Shift và lăn chuột để thu phóng. Nhấn C đổi góc nhìn, E mở quầy.</p>
-      <p><b>TV và nhạc</b>TV treo trên quầy Trái cây bên phải. Chọn Xem TV hoặc nhấn T để xem gần, nhấn T lần nữa để về nhân vật. Ở vai Nhân viên, mở Thêm nhạc &amp; video để chọn tệp cho trình duyệt này.</p>
+      <p><b>TV và nhạc</b>TV treo trên quầy Trái cây bên phải. Chọn Xem TV hoặc nhấn T để xem gần, nhấn T lần nữa để về nhân vật. Âm thanh chỉ bật khi nhân vật đã vào trong. Càng gần TV, nhạc càng to. Ở vai Nhân viên, mở Thêm nhạc &amp; video để đăng tệp dùng chung qua GitHub hoặc chọn tệp riêng trên máy.</p>
       <p><b>Phím tắt</b>V xem toàn cảnh, M mở bản đồ, R về cửa trước, F phóng to, Esc dừng tự đi hoặc đóng cửa sổ.</p>
       <button class="shop-primary" data-demo="close">Tiếp tục đi chợ</button></div>`);
   }
@@ -558,6 +558,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     const a=role()==='seller'?scene.seller:scene.player;
     scene.player.body.visible=false;scene.seller.body.visible=false;
     const feet=cart.body();
+    media.position(feet);
     a.body.position.set(feet.x,0,feet.z);a.body.rotation.y=player.face;
     a.body.visible=(!first||aerial)&&!atCounter;shadow.visible=a.body.visible;
     shadow.position.set(feet.x,.024,feet.z);

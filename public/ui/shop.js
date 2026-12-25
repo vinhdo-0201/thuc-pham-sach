@@ -99,7 +99,7 @@ async function setupTour() {
   const slot = document.querySelector('#market-3d');
   if (!slot) return;
   try {
-    const { mountDemo } = await import('./demo3.js?v=20261225-xe3');
+    const { mountDemo } = await import('./demo3.js?v=20261225-tv4');
     if (!slot.isConnected) return;
     tour = mountDemo(slot);
     if (location.hash === '#market-3d') slot.scrollIntoView({ block: 'start' });

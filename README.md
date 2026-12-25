@@ -31,7 +31,9 @@ Gian hàng có các nhóm rau củ, trái cây, thịt tươi, hải sản, th�
 
 **Xem TV** hoặc phím **T** mở TV phía trên quầy Trái cây. Kéo hoặc vuốt lên để nhìn trần, kéo xuống để cúi, nhấn **Home** để về góc dọc mặc định. Chọn **0,5×**, **1×**, **2×** hoặc **3×** ở mép trên để đổi tốc độ mô phỏng. TV và nhạc luôn chạy ở tốc độ thường.
 
-Chọn **Nhân viên → Thêm nhạc & video → Thêm nhạc** hoặc **Thêm video**. Danh sách lưu riêng trong trình duyệt này nếu còn dung lượng. Người mua có thể tiếp tục xem và nghe. Quản trị viên vẫn có thể phát hành nội dung chung từ `public/media`.
+Chọn **Nhân viên → Thêm nhạc & video → Phát chung qua GitHub**. Nhấn [Đăng nhạc](https://github.com/vinhdo-0201/thuc-pham-sach/upload/main/docs/media/music) hoặc [Đăng video](https://github.com/vinhdo-0201/thuc-pham-sach/upload/main/docs/media/tv), lưu vào nhánh `main` bằng tài khoản có quyền ghi rồi bấm **Làm mới** sau khi GitHub Pages cập nhật. Các tệp này công khai. Phần **Chỉ trên máy này** cho phép thử tệp riêng trong trình duyệt.
+
+Nhạc chỉ nghe được khi nhân vật ở trong siêu thị. Càng gần TV, âm lượng càng lớn. Nếu trình duyệt chưa cho phát tự động, chọn **TV & nhạc → Nhạc nền → Phát**.
 
 [Góc máy, bốn mẫu áo MU, TV, MP3 và hướng dẫn cho quản trị viên](NANG-CAP-3D.md)
 

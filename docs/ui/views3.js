@@ -1,7 +1,7 @@
 import {Vector3} from './lib/three.core.min.js';
-import {booths,frontZ,backZ,local} from './plan3.js?v=20261225-xe3';
-import {television} from './media3.js?v=20261225-xe3';
-import {ease} from './motion3.js?v=20261225-xe3';
+import {booths,frontZ,backZ,local} from './plan3.js?v=20261225-tv4';
+import {television} from './media3.js?v=20261225-tv4';
+import {ease} from './motion3.js?v=20261225-tv4';
 
 const atBooth=(id,label,radius,tilt,offset)=>{
   const b=booths.find(s=>s.id===id);

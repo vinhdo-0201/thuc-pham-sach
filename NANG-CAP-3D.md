@@ -26,9 +26,10 @@ Bản ngày 25/12/2026 trên `main` tiếp nối `280668e`. [Mở siêu thị 3D
 | [ĐÃ PHÂN TÍCH] | Đã đọc lịch sử gần nhất, mã nguồn, tệp khóa, quy trình Pages và định dạng mô hình. Ứng dụng chính dùng Vinext 1.0.0-beta.5, Vite 8.0.13, React 19.2.6, Next 16.3.4, Workers/D1. Máy chủ Node cục bộ dùng SQLite. Trình 3D dùng Three.js r180 nội bộ, WebGL2 cho cảnh, Three cho nhân vật GLB, có đường dựng CPU. |
 | [ĐÃ CHỈNH SỬA] | Mở rộng lòng nhà từ 20,24 lên 30,24 m giữa hai tường bên, sâu 23,25 m. Diện tích trong mô hình tăng từ khoảng 471 lên 703 m². Có 9 khách mua hàng, 4 khách đẩy xe bổ sung, thu ngân, bảo vệ và nhân vật điều khiển. 8 quầy thực phẩm có 72 mã hàng thử. |
 | [ĐÃ BIÊN DỊCH] | Node 24.24.0 dựng thành công GitHub Pages và ứng dụng Vinext. Kiểm tra TypeScript bằng `tsc --noEmit` đạt. |
-| [ĐÃ KIỂM THỬ] | Đạt 103/103 bài Node. Đã kiểm tra cú pháp JavaScript, 330 tham chiếu nhập mô-đun tương đối ở nguồn và bản tĩnh cùng các liên kết nội bộ trên ba trang. Kho chưa khai báo lệnh lint riêng. |
+| [ĐÃ KIỂM THỬ] | Đạt 107/107 bài Node. Đã kiểm tra cú pháp JavaScript, 336 tham chiếu nhập mô-đun tương đối ở nguồn và bản tĩnh cùng các liên kết nội bộ trên ba trang. Kho chưa khai báo lệnh lint riêng. |
 | [ĐÃ KIỂM THỬ] | Trong Chrome chạy không giao diện, đã lấy xe, vào cửa, thêm hai món, thanh toán, trả xe, đổi vai, kéo chuột nhìn trần, đổi camera, theo dõi áo MU và xem TV. WebGL2 qua SwiftShader tải 10 tệp GLB và vẽ tiếp sau khi khôi phục ngữ cảnh. |
 | [ĐÃ KIỂM THỬ] | Thêm, thay và gỡ tệp từ vai Nhân viên trên bản Pages chạy cục bộ. Danh sách tồn tại sau tải lại. Đã chạy lặp video mẫu 7,5 giây và MP3 thử im lặng 2,5 giây, tạm dừng độc lập và kiểm tra `playbackRate` của cả hai ở 1 khi đổi đủ bốn tốc độ. Tệp MP3 thử không đi kèm bản phát hành. |
+| [ĐÃ KIỂM THỬ] | Trong Chrome, dùng MP3 im lặng để đo mức âm lượng của trình phát khi nhân vật đi qua cửa, tới quầy Trái cây, qua quầy Trứng & Gạo và ra ngoài. Đổi camera không làm đổi mức âm lượng. |
 | [ĐÃ MÔ PHỎNG] | Thử lộ trình có xe đi qua tám quầy, tránh hàng chờ và về bãi với bước 1/12, 1/24 và 1/60 giây. Chiếu bốn góc TV ở tám tỷ lệ màn hình. Thử vuốt cảm ứng bằng mô phỏng trên Chrome. |
 | [CHƯA KIỂM CHỨNG] | Chưa đo FPS và bộ nhớ GPU trên máy thật, chưa chạy video nhiều giờ hoặc kiểm tra mọi bộ giải mã trên điện thoại. |
 | [CÒN TỒN TẠI LỖI] | Chưa ghi nhận bài kiểm thử thất bại trong bộ trên. Giới hạn phạm vi mô phỏng được nêu ở mục 7. |
@@ -89,7 +90,7 @@ Sửa [manutdKits3.js](public/ui/manutdKits3.js). Thay `name` và `number`, gi�
 | ROONEY 10 | Áo kem, chai nước bên giỏ, lấy một món rồi tới thu ngân |
 | SCHOLES 18 | Áo đỏ viền vàng, đeo túi chéo, đi dọc mặt tiền |
 
-### Thêm và đổi tệp trong trình duyệt
+### Thử tệp riêng trong trình duyệt
 
 1. Chọn **Nhân viên → Thêm nhạc & video**. Nhấn **Thêm video** hoặc **Thêm nhạc** và chọn một hay nhiều tệp. Tệp đầu tiên sẽ phát nếu trình duyệt cho phép.
 2. Dùng danh sách của từng kênh hoặc nút trước và sau để đổi tệp. Mục **Trên máy** là tệp riêng của trình duyệt. Thêm lại cùng tên sẽ thay bản riêng trước đó. **Gỡ** loại bản riêng khỏi danh sách và bộ nhớ của trang, giữ nguyên tệp gốc trên máy.
@@ -99,11 +100,17 @@ Tệp lưu trong IndexedDB của trình duyệt hiện tại. Ai dùng cùng h�
 
 ### Phát hành nội dung chung cho mọi khách
 
-Quản trị viên chép thủ công vào [public/media/tv](public/media/tv) hoặc [public/media/music](public/media/music). Video nhận MP4, M4V, WebM. Nên dùng MP4 H.264/AAC. Nhạc nhận MP3. Có thể đánh số 01, 02 để sắp xếp. Khi có video riêng, hệ thống bỏ qua `Cho-tuoi.mp4` dài 7,5 giây. Chưa kèm bản nhạc nào.
+1. Chọn **Nhân viên → Thêm nhạc & video**. Trong phần **Phát chung qua GitHub**, mở [Đăng nhạc](https://github.com/vinhdo-0201/thuc-pham-sach/upload/main/docs/media/music) để thêm MP3 vào [docs/media/music](docs/media/music), hoặc [Đăng video](https://github.com/vinhdo-0201/thuc-pham-sach/upload/main/docs/media/tv) để thêm MP4, M4V hay WebM vào [docs/media/tv](docs/media/tv).
+2. Dùng tài khoản GitHub có quyền ghi, chọn tệp và xác nhận **Commit changes** vào `main`. Vai nhân viên trong mô phỏng không cấp quyền ghi GitHub. Mọi tệp đăng vào kho đều công khai. Chỉ đăng nội dung bạn có quyền chia sẻ. Ưu tiên MP4 H.264/AAC. Đặt số 01, 02 ở đầu tên để sắp xếp. Video riêng sẽ thay phim mẫu `Cho-tuoi.mp4` trong danh sách. Kho chưa kèm nhạc.
+3. Chờ GitHub Pages triển khai rồi chọn **Làm mới**. Trang 3D đang mở ở thẻ hiện hành tự kiểm tra lại sau mỗi 5 phút. Trình phát đọc tên tệp từ GitHub và phát tệp từ chính GitHub Pages. Khi GitHub giới hạn truy vấn, trang dùng danh sách đã lưu hoặc `docs/media/playlist.json` của bản dựng gần nhất. Mỗi người có thể điều khiển phát riêng. Không đồng bộ từng giây giữa các thiết bị.
 
-Cục bộ, tải lại trang để nhận tệp mới. Trên Pages, chạy lệnh dựng rồi chuyển cả thư mục `docs/media` đã cập nhật lên nhánh phát hành. Với Vinext, `npm run dev` và `npm run build` tự tạo lại `public/media/playlist.json` khi khởi động hoặc dựng ứng dụng. Không chỉnh thủ công bản trong `docs`.
+Khi chạy cục bộ, chép vào [public/media/tv](public/media/tv) hoặc [public/media/music](public/media/music). Với Vinext, `npm run dev` và `npm run build` tự tạo lại `public/media/playlist.json`. Lệnh `npm run build:pages` cập nhật cả danh sách dự phòng từ các tệp công khai. Dùng tên khác với tệp nguồn để tránh bị ghi đè khi dựng lại.
 
-TV tự thử phát tắt tiếng. Mở **TV & nhạc**, nhấn **Phát** ở nhạc nền để nghe song song. Từng kênh mặc định lặp một tệp. Khi có nhiều tệp, nhấn **Lặp một tệp** để chuyển sang **Lặp danh sách**. Trình phát căn trọn khung, có thể có viền đen. Mặt TV dùng texture 960 × 540. Mã không chặn theo thời lượng, nhưng codec, bộ giải mã, dung lượng lưu trữ và giới hạn nơi triển khai vẫn áp dụng.
+### Nghe nhạc trong siêu thị
+
+TV khởi động ở chế độ tắt tiếng. Nhạc thử phát sau thao tác đầu tiên. Khi nhân vật ở ngoài, cả hai kênh đều im lặng. Đi vào trong và đến gần TV để nghe to hơn. Thanh âm lượng đặt mức tối đa cho từng kênh. Thay đổi góc nhìn hoặc tốc độ mô phỏng không ảnh hưởng tới tốc độ phát. Nếu trình duyệt chặn tự phát, mở **TV & nhạc** rồi nhấn **Phát** ở nhạc nền.
+
+Từng kênh mặc định lặp một tệp. Khi có nhiều tệp, nhấn **Lặp một tệp** để chuyển sang **Lặp danh sách**. Trình phát căn trọn khung, có thể có viền đen. Mặt TV dùng texture 960 × 540. Mã không chặn theo thời lượng, nhưng codec, bộ giải mã, dung lượng lưu trữ và giới hạn nơi triển khai vẫn áp dụng.
 
 Quyền phát hành nội dung chung phụ thuộc quyền ghi thư mục, kho Git và nhánh phát hành. Chỉ cấp các quyền này cho quản trị viên phụ trách. Vai Nhân viên trong trò mô phỏng không cấp quyền ghi. Khách truy cập có thể đọc các tệp đã phát hành. Chỉ dùng nội dung được phép chia sẻ.
 

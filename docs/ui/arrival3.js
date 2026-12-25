@@ -1,7 +1,7 @@
 // Street, glazed entrance and receiving bay. All dimensions use the floor plan in metres.
-import {group,box,tube,ball,plane,hoop,image,half,tau,seeded,shade} from './mesh3.js?v=20261225-xe3';
-import {awning,buildStreet} from './street3.js?v=20261225-xe3';
-import {frontZ,backZ,bounds} from './plan3.js?v=20261225-xe3';
+import {group,box,tube,ball,plane,hoop,image,half,tau,seeded,shade} from './mesh3.js?v=20261225-tv4';
+import {awning,buildStreet} from './street3.js?v=20261225-tv4';
+import {frontZ,backZ,bounds} from './plan3.js?v=20261225-tv4';
 const green='#124a3c',teal='#216958',mint='#9bc997',brass='#eabb6e',ivory='#fff4d6',iron='#253f40',copper='#ac643a';
 const light=[1,.94,.77];
 function emissive(o){o.unlit=true;o.tone=light;return o}

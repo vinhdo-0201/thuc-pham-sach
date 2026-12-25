@@ -1,4 +1,4 @@
-import { backZ, line, pathTo, slide, open, checkout, register } from './plan3.js?v=20261225-xe3';
+import { backZ, line, pathTo, slide, open, checkout, register } from './plan3.js?v=20261225-tv4';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
