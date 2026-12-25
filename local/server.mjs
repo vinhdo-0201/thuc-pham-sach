@@ -1,5 +1,6 @@
 import {createReadStream} from 'node:fs';
 import {library,mediaRange,allowed} from './media.mjs';
+import {videoType} from '../public/ui/videoFormats3.js';
 import { createServer } from 'node:http';
 import { mkdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -25,7 +26,7 @@ const mime = {
   '.woff2': 'font/woff2',
   '.webp': 'image/webp',
   '.txt': 'text/plain; charset=utf-8',
-  '.mp4':'video/mp4','.m4v':'video/mp4','.webm':'video/webm','.mp3':'audio/mpeg',
+  '.mp3':'audio/mpeg',
   '.glb': 'model/gltf-binary',
   '.zip': 'application/zip',
 };
@@ -107,7 +108,7 @@ const server = createServer(async (req, res) => {
       if(!range){res.writeHead(416,{'Content-Range':'bytes */'+size});res.end();return}
       const {start,end,status}=range;
       res.writeHead(status,{
-        'Content-Type':mime[path.extname(file).toLowerCase()],'Content-Length':end-start+1,
+        'Content-Type':videoType(name)||mime[path.extname(file).toLowerCase()],'Content-Length':end-start+1,
         'Accept-Ranges':'bytes','X-Content-Type-Options':'nosniff',
         ...(status===206?{'Content-Range':'bytes '+start+'-'+end+'/'+size}:{})
       });

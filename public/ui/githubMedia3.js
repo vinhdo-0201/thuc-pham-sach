@@ -1,13 +1,13 @@
 // Public Pages serves media bytes under the same origin as the WebGL canvas.
 // GitHub's listing supplies names only. Never use a remote download URL or token.
+import {mediaName} from './videoFormats3.js';
 export const mediaRepo='vinhdo-0201/thuc-pham-sach';
 export const folder=kind=>'https://github.com/'+mediaRepo+'/upload/main/docs/media/'+kind;
-const formats={tv:/\.(mp4|m4v|webm)$/i,music:/\.mp3$/i};
 const root=new URL('../media/',import.meta.url);
 export const onPages=root.origin==='https://vinhdo-0201.github.io';
 export function playlist(kind,names){
-  if(!Array.isArray(names)||!Object.hasOwn(formats,kind))return [];
-  return names.filter(name=>typeof name==='string'&&!/^[.]|[\/\\\x00-\x1f]/.test(name)&&formats[kind].test(name))
+  if(!Array.isArray(names))return [];
+  return names.filter(name=>mediaName(kind,name))
     .map(name=>({name,url:new URL(kind+'/'+encodeURIComponent(name),root).href}));
 }
 export function fromFolder(kind,items){
@@ -16,10 +16,20 @@ export function fromFolder(kind,items){
   const revisions=new Map(files.map(f=>[f.name,f.sha]));
   let list=playlist(kind,[...revisions.keys()]).sort((a,b)=>a.name.localeCompare(b.name,'vi',{numeric:true}));
   if(kind==='tv'&&list.length>1)list=list.filter(e=>e.name!=='Cho-tuoi.mp4');
-  return list.map(e=>({...e,url:e.url+'?v='+revisions.get(e.name).slice(0,12)}));
+  return list.map(e=>({...e,sha:revisions.get(e.name),url:e.url+'?v='+revisions.get(e.name).slice(0,12)}));
+}
+// Pair a prepared MP4 only with the exact source revision used to create it.
+// A new upload with the same name must not play an old conversion.
+export function withCompat(entries,compat){
+  const available=new Set(Object.values(compat||{}).filter(sha=>typeof sha==='string'&&/^[0-9a-f]{40}$/.test(sha)));
+  return entries.map(entry=>{
+    const sha=entry.sha||compat?.[entry.name];
+    if(!available.has(sha))return entry;
+    return {...entry,compat:new URL('compat/'+sha+'.mp4',root).href};
+  });
 }
 export async function readFolder(kind,signal,force=false){
-  if(!onPages||!Object.hasOwn(formats,kind))return null;
+  if(!onPages||(kind!=='tv'&&kind!=='music'))return null;
   const key='thuc-pham-sach:media:'+kind;
   let cached;
   try{cached=JSON.parse(localStorage.getItem(key))}catch{}

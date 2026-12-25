@@ -26,7 +26,7 @@ Bản ngày 25/12/2026 trên `main` tiếp nối `280668e`. [Mở siêu thị 3D
 | [ĐÃ PHÂN TÍCH] | Đã đọc lịch sử gần nhất, mã nguồn, tệp khóa, quy trình Pages và định dạng mô hình. Ứng dụng chính dùng Vinext 1.0.0-beta.5, Vite 8.0.13, React 19.2.6, Next 16.3.4, Workers/D1. Máy chủ Node cục bộ dùng SQLite. Trình 3D dùng Three.js r180 nội bộ, WebGL2 cho cảnh, Three cho nhân vật GLB, có đường dựng CPU. |
 | [ĐÃ CHỈNH SỬA] | Mở rộng lòng nhà từ 20,24 lên 30,24 m giữa hai tường bên, sâu 23,25 m. Diện tích trong mô hình tăng từ khoảng 471 lên 703 m². Có 9 khách mua hàng, 4 khách đẩy xe bổ sung, thu ngân, bảo vệ và nhân vật điều khiển. 8 quầy thực phẩm có 72 mã hàng thử. |
 | [ĐÃ BIÊN DỊCH] | Node 24.24.0 dựng thành công GitHub Pages và ứng dụng Vinext. Kiểm tra TypeScript bằng `tsc --noEmit` đạt. |
-| [ĐÃ KIỂM THỬ] | Đạt 107/107 bài Node. Đã kiểm tra cú pháp JavaScript, 336 tham chiếu nhập mô-đun tương đối ở nguồn và bản tĩnh cùng các liên kết nội bộ trên ba trang. Kho chưa khai báo lệnh lint riêng. |
+| [ĐÃ KIỂM THỬ] | Đạt 111/111 bài Node. Đã kiểm tra cú pháp JavaScript, 346 tham chiếu mô-đun và worker tương đối ở nguồn và bản tĩnh cùng các liên kết nội bộ trên ba trang. Kho chưa khai báo lệnh lint riêng. |
 | [ĐÃ KIỂM THỬ] | Trong Chrome chạy không giao diện, đã lấy xe, vào cửa, thêm hai món, thanh toán, trả xe, đổi vai, kéo chuột nhìn trần, đổi camera, theo dõi áo MU và xem TV. WebGL2 qua SwiftShader tải 10 tệp GLB và vẽ tiếp sau khi khôi phục ngữ cảnh. |
 | [ĐÃ KIỂM THỬ] | Thêm, thay và gỡ tệp từ vai Nhân viên trên bản Pages chạy cục bộ. Danh sách tồn tại sau tải lại. Đã chạy lặp video mẫu 7,5 giây và MP3 thử im lặng 2,5 giây, tạm dừng độc lập và kiểm tra `playbackRate` của cả hai ở 1 khi đổi đủ bốn tốc độ. Tệp MP3 thử không đi kèm bản phát hành. |
 | [ĐÃ KIỂM THỬ] | Trong Chrome, dùng MP3 im lặng để đo mức âm lượng của trình phát khi nhân vật đi qua cửa, tới quầy Trái cây, qua quầy Trứng & Gạo và ra ngoài. Đổi camera không làm đổi mức âm lượng. |
@@ -100,11 +100,22 @@ Tệp lưu trong IndexedDB của trình duyệt hiện tại. Ai dùng cùng h�
 
 ### Phát hành nội dung chung cho mọi khách
 
-1. Chọn **Nhân viên → Thêm nhạc & video**. Trong phần **Phát chung qua GitHub**, mở [Đăng nhạc](https://github.com/vinhdo-0201/thuc-pham-sach/upload/main/docs/media/music) để thêm MP3 vào [docs/media/music](docs/media/music), hoặc [Đăng video](https://github.com/vinhdo-0201/thuc-pham-sach/upload/main/docs/media/tv) để thêm MP4, M4V hay WebM vào [docs/media/tv](docs/media/tv).
-2. Dùng tài khoản GitHub có quyền ghi, chọn tệp và xác nhận **Commit changes** vào `main`. Vai nhân viên trong mô phỏng không cấp quyền ghi GitHub. Mọi tệp đăng vào kho đều công khai. Chỉ đăng nội dung bạn có quyền chia sẻ. Ưu tiên MP4 H.264/AAC. Đặt số 01, 02 ở đầu tên để sắp xếp. Video riêng sẽ thay phim mẫu `Cho-tuoi.mp4` trong danh sách. Kho chưa kèm nhạc.
+1. Chọn **Nhân viên → Thêm nhạc & video**. Trong phần **Phát chung qua GitHub**, mở [Đăng nhạc](https://github.com/vinhdo-0201/thuc-pham-sach/upload/main/docs/media/music) để thêm MP3 vào [docs/media/music](docs/media/music), hoặc [Đăng video](https://github.com/vinhdo-0201/thuc-pham-sach/upload/main/docs/media/tv) để thêm video vào [docs/media/tv](docs/media/tv).
+2. Dùng tài khoản GitHub có quyền ghi, chọn tệp và xác nhận **Commit changes** vào `main`. Vai nhân viên trong mô phỏng không cấp quyền ghi GitHub. Mọi tệp đăng vào kho đều công khai. Chỉ đăng nội dung bạn có quyền chia sẻ. Ưu tiên MP4 H.264/AAC. Đặt số 01, 02 ở đầu tên để sắp xếp. Video riêng sẽ thay phim mẫu `Cho-tuoi.mp4` trong danh sách. Đã nhận tệp nhạc 01.mp3.
 3. Chờ GitHub Pages triển khai rồi chọn **Làm mới**. Trang 3D đang mở ở thẻ hiện hành tự kiểm tra lại sau mỗi 5 phút. Trình phát đọc tên tệp từ GitHub và phát tệp từ chính GitHub Pages. Khi GitHub giới hạn truy vấn, trang dùng danh sách đã lưu hoặc `docs/media/playlist.json` của bản dựng gần nhất. Mỗi người có thể điều khiển phát riêng. Không đồng bộ từng giây giữa các thiết bị.
 
 Khi chạy cục bộ, chép vào [public/media/tv](public/media/tv) hoặc [public/media/music](public/media/music). Với Vinext, `npm run dev` và `npm run build` tự tạo lại `public/media/playlist.json`. Lệnh `npm run build:pages` cập nhật cả danh sách dự phòng từ các tệp công khai. Dùng tên khác với tệp nguồn để tránh bị ghi đè khi dựng lại.
+
+### Video trên TV 3D
+
+Trình phát giữ nguyên tỷ lệ video ngang, vuông hoặc dọc. TV và trình chọn tệp riêng cùng nhận 62 đuôi tệp trong [videoFormats3.js](public/ui/videoFormats3.js). Đuôi MP4 có thể chứa H.264, H.265 hoặc các chuẩn hình khác. Khả năng phát phụ thuộc vào bộ giải mã của thiết bị.
+
+- Nếu có bản tương thích cho đúng nội dung video, TV đọc bản đó từ `docs/media/compat`. Khi thay tệp cùng tên, TV kiểm tra mã đối tượng Git để tránh phát bản cũ. Tên có dấu và dấu cách được giữ nguyên.
+- Với tệp khác, trình duyệt thử phát gốc. Nếu không đọc được hoặc chỉ có âm thanh mà thiếu hình, TV tự thử chuyển trong một worker trên thiết bị. Nút **Sửa lỗi hình hoặc tiếng** chạy chuyển đổi thủ công khi bản gốc bị lỗi. Có thể hủy hoặc đổi video trong lúc chờ. Danh sách giữ tối đa hai bản chuyển trong bộ nhớ tạm.
+- Lần đầu cần chuyển, worker tải bộ giải mã [FFmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm) `@ffmpeg/core 0.12.10` từ jsDelivr hoặc unpkg, khoảng 32 MB, kiểm tra tính toàn vẹn trước khi chạy. Tệp riêng nằm trên máy người dùng. Bộ chuyển có thể không đọc được tệp hỏng, có DRM, cần bộ giải mã đặc biệt hoặc vượt bộ nhớ thiết bị.
+- Với video dài, có thể chuẩn bị sẵn MP4 H.264/AAC trên máy có FFmpeg. Từ gốc kho đã cập nhật, chạy `node local/prepare-tv.mjs "ten-video.mkv"`, rồi đưa `docs/media/playlist.json` và bản MP4 mới trong `docs/media/compat` lên cùng nhánh. Bỏ tham số để chuẩn bị cả thư mục. Khi gỡ nội dung công khai, kiểm tra cả bản tương thích và các tên trùng nội dung.
+
+**[ĐÃ KIỂM THỬ]** Chrome chạy không giao diện đã hiện video dọc HEVC của người dùng bằng bản MP4 H.264/AAC chuẩn bị sẵn, tua gần cuối và tự lặp ở tốc độ thường khi mô phỏng 3×. Đã thử bộ chuyển trong trình duyệt với mười tệp mẫu gồm MP4/HEVC, AVI, FLV, MKV, MOV, MPG, OGV, TS, WebM và WMV. Chưa thử trực tiếp trên Cốc Cốc của người dùng.
 
 ### Nghe nhạc trong siêu thị
 

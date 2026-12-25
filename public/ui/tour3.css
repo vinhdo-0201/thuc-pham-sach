@@ -588,4 +588,5 @@ body.tour-expanded{overflow:hidden}
 #media-player .av-add a:hover{background:#e1ffb8}
 #media-player .av-add button{background:#315a50;color:#fff}
 #media-player .av-add button:hover{background:#436e61;color:white}
-#media-player [data-av=reload]{background:transparent;color:#d5ff9f;text-decoration:underline;padding:2px}
+#media-player [data-av=repair]{margin-top:5px;font-size:.7rem}
+#media-player :is([data-av=reload],[data-av=repair]){background:transparent;color:#d5ff9f;text-decoration:underline;padding:2px}

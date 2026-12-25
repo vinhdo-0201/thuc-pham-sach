@@ -1,7 +1,7 @@
 // The register occupies the front metre. Keep the side aisles and the
 // standing space between the worktop and the back bar clear of props.
-import {registerState,scannedAmount,till} from './timing3.js?v=20261225-tv4';
-import {group,box,tube,ball,hoop,image,plane,seeded,shade} from './mesh3.js?v=20261225-tv4';
+import {registerState,scannedAmount,till} from './timing3.js?v=20261225-tv5';
+import {group,box,tube,ball,hoop,image,plane,seeded,shade} from './mesh3.js?v=20261225-tv5';
 const dark='#183831',paper='#ffefc9',gold='#d4aa63',black='#21282b';
 const brass=o=>o.finish='metal';
 function badge(c,x,y,r,color){

@@ -33,6 +33,8 @@ Gian hàng có các nhóm rau củ, trái cây, thịt tươi, hải sản, th�
 
 Chọn **Nhân viên → Thêm nhạc & video → Phát chung qua GitHub**. Nhấn [Đăng nhạc](https://github.com/vinhdo-0201/thuc-pham-sach/upload/main/docs/media/music) hoặc [Đăng video](https://github.com/vinhdo-0201/thuc-pham-sach/upload/main/docs/media/tv), lưu vào nhánh `main` bằng tài khoản có quyền ghi rồi bấm **Làm mới** sau khi GitHub Pages cập nhật. Các tệp này công khai. Phần **Chỉ trên máy này** cho phép thử tệp riêng trong trình duyệt.
 
+TV tự thử chuyển định dạng khi tệp gốc không hiện hình. Để phát nhanh trên nhiều thiết bị, ưu tiên MP4 H.264/AAC. Xem [cách xử lý video HEVC, MKV, AVI và MOV](NANG-CAP-3D.md#video-trên-tv-3d).
+
 Nhạc chỉ nghe được khi nhân vật ở trong siêu thị. Càng gần TV, âm lượng càng lớn. Nếu trình duyệt chưa cho phát tự động, chọn **TV & nhạc → Nhạc nền → Phát**.
 
 [Góc máy, bốn mẫu áo MU, TV, MP3 và hướng dẫn cho quản trị viên](NANG-CAP-3D.md)

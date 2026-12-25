@@ -1,8 +1,7 @@
 // This library belongs to this browser. The simulated staff role does not
 // authenticate a user to the shop server or grant write access to Pages.
-const types={tv:/\.(mp4|m4v|webm)$/i,music:/\.mp3$/i};
-const valid=(kind,file)=>Object.hasOwn(types,kind)&&file instanceof Blob&&file.size>0&&
-  typeof file.name==='string'&&!/^[.]|[\/\\\x00-\x1f]/.test(file.name)&&types[kind].test(file.name);
+import {mediaName} from './videoFormats3.js';
+const valid=(kind,file)=>file instanceof Blob&&file.size>0&&mediaName(kind,file.name);
 const key=(kind,name)=>kind+'/'+name;
 
 // Store native File objects. No base64 conversion or full-file read before playback.
@@ -45,7 +44,7 @@ export function createDeviceMedia(staff,update,notify,store=deviceStore()){
   const changed=new Set();
   const revoke=item=>URL.revokeObjectURL(item.url);
   function item(file){
-    return {name:file.name,url:URL.createObjectURL(file),local:true};
+    return {name:file.name,url:URL.createObjectURL(file),file,local:true};
   }
   async function restore(){
     try{
@@ -67,7 +66,7 @@ export function createDeviceMedia(staff,update,notify,store=deviceStore()){
     const unique=new Map();
     for(const file of files)if(valid(kind,file))unique.set(file.name,file);
     if(!unique.size){
-      notify(kind==='tv'?'Hãy chọn video MP4, M4V hoặc WebM có dữ liệu.':'Hãy chọn tệp MP3 có dữ liệu.');
+      notify(kind==='tv'?'Chọn tệp video có dữ liệu, ví dụ MP4, MOV, MKV hoặc AVI.':'Hãy chọn tệp MP3 có dữ liệu.');
       return;
     }
     const time=Date.now(),rows=[...unique.values()].map((file,order)=>({kind,file,time,order}));

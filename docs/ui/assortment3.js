@@ -1,6 +1,6 @@
 // Additional stock belongs to the practice supermarket only.
-import {ball,box,plane,tube,half,shade} from './mesh3.js?v=20261225-tv4';
-import {label} from './storeEnvironment3.js?v=20261225-tv4';
+import {ball,box,plane,tube,half,shade} from './mesh3.js?v=20261225-tv5';
+import {label} from './storeEnvironment3.js?v=20261225-tv5';
 const sections={
   fruit:['Trái cây',[
     ['TAO-DO','Táo đỏ giòn','túi 1 kg',59000,'apple','bd3037'],

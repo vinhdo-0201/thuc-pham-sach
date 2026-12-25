@@ -3,13 +3,38 @@
 import {lstat,readdir,mkdir,writeFile,copyFile,readFile,unlink} from 'node:fs/promises';
 import path from 'node:path';
 
-const types={tv:/\.(mp4|webm|m4v)$/i,music:/\.mp3$/i};
-export const allowed=(folder,name)=>Object.hasOwn(types,folder)&&typeof name==='string'&&
-  !/^[.]|[\/\\\x00-\x1f]/.test(name)&&types[folder].test(name);
+import {mediaName as allowed} from '../public/ui/videoFormats3.js';
+import {createHash} from 'node:crypto';
+import {createReadStream} from 'node:fs';
+export {allowed};
 
+export async function sourceId(file){
+  const stat=await lstat(file);
+  if(!stat.isFile())throw new Error('Expected a regular video file');
+  const object=createHash('sha1').update('blob '+stat.size+'\0');
+  for await(const bytes of createReadStream(file))object.update(bytes);
+  return object.digest('hex');
+}
+
+// The compatibility folder is outside the TV folder, so a video has just one
+// entry in the player. Store relative identities only, never executable URLs.
+export async function indexCompat(folder,manifest){
+  const dir=path.join(folder,'compat');
+  const files=await readdir(dir,{withFileTypes:true}).catch(err=>{
+    if(err.code==='ENOENT')return [];
+    throw err;
+  });
+  const available=new Set(files.filter(f=>f.isFile()&&/^[a-f0-9]{40}\.mp4$/.test(f.name)).map(f=>f.name));
+  delete manifest.compat;
+  if(available.size)for(const name of manifest.tv){
+    if(!allowed('tv',name))continue;
+    const sha=await sourceId(path.join(folder,'tv',name));
+    if(available.has(sha+'.mp4'))(manifest.compat??={})[name]=sha;
+  }
+}
 export async function library(folder){
   const items={};
-  for(const kind of Object.keys(types)){
+  for(const kind of ['tv','music']){
     const dir=path.join(folder,kind);
     const stat=await lstat(dir).catch(e=>{if(e.code!=='ENOENT')throw e});
     if(!stat?.isDirectory()){items[kind]=[];continue}
@@ -35,6 +60,7 @@ export async function publishMedia(src='public/media',out='docs/media'){
   // separate ownership so a future build never prunes those uploads.
   const published=await library(out);
   if(JSON.stringify(published)!==JSON.stringify(list))published.managed=list;
+  await indexCompat(out,published);
   for(const [folder,items] of [[src,list],[out,published]]){
     await writeFile(path.join(folder,'playlist.json'),JSON.stringify(items,null,2)+'\n');
   }
