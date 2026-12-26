@@ -64,7 +64,7 @@ test('Nhận hàng tại xe rồi mới ghi đúng từng kệ ở 6, 24 và 60 
       assert.equal(log.at(-1).lines.length,batch.length);
       assert.equal(run.start(batch),false);
     }
-    assert.equal(log.length,8);
+    assert.equal(log.length,16);
   }
 });
 test('Tồn trước và sau khớp với giỏ, hủy chuyến và tải lại không làm tăng hàng',()=>{

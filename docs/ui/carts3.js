@@ -1,7 +1,8 @@
-import {group,box,ball,tube,plane,half,image,hoop,tau} from './mesh3.js?v=20261226-mu11';
-import {person,articulate,pushHandle} from './people3.js?v=20261226-mu11';
-import {ground} from './life3.js?v=20261226-mu11';
-import {strideMetres} from './motion3.js?v=20261226-mu11';
+import {pathTo,open} from './plan3.js?v=20261226-aisle12';
+import {group,box,ball,tube,plane,half,image,hoop,tau} from './mesh3.js?v=20261226-aisle12';
+import {person,articulate,pushHandle} from './people3.js?v=20261226-aisle12';
+import {ground} from './life3.js?v=20261226-aisle12';
+import {angleDelta,strideMetres} from './motion3.js?v=20261226-aisle12';
 const chrome='#a9babb',dark='#23393e',pine='#155948',gold='#ffd180',cream='#fffbdf';
 function panel(g,x,y,z,w,h,text){
   const pic=image(640,120,c=>{
@@ -151,7 +152,6 @@ export function lane(side,d){
   return {x:side*(11.83+x),z:z-4.96,yaw:side*yaw};
 }
 const point=(p,d)=>({x:p.x+Math.sin(p.yaw)*d,z:p.z+Math.cos(p.yaw)*d});
-const footprint=p=>[p,point(p,.519),point(p,.89),point(p,1.24)];
 const gap=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z);
 export function createAisles(world){
   const staff=entranceStaff(world);
@@ -163,17 +163,69 @@ export function createAisles(world){
     trolley(actor.body,i+1);
     return {actor,side,distance,phase:0,speed:0,pos:lane(side,distance)};
   });
+  // Track the centre of the cart so a detour can turn without swinging
+  // its front wheels through someone. Each driver rejoins their own lap.
+  const middle=p=>point(p,.62);
+  function bypass(w,people,escape=false){
+    const from=middle(w.pos);
+    const avoid=people.map(p=>({x:p.x,z:p.z,r:Math.min(gap(from,p)-1e-7,1.44+(p.extraSpace||0))})).filter(p=>p.r>0);
+    const options=escape?[4.8,7.1,9.2,-2.6,-4.4,-7.3]:[4.8,6.8];
+    for(const ahead of options){
+      const end=(w.distance+ahead)%lap,to=middle(lane(w.side,end));
+      if(avoid.some(p=>gap(p,to)<p.r))continue;
+      const path=pathTo(from,to,false,avoid,.62);
+      if(!path.length||path.some(q=>q.x*w.side<9.12||q.z>13.5||q.z< -7.18))continue;
+      w.path=path;w.merge=end;return;
+    }
+  }
+  function advance(w,dt,people){
+    const cruise=w.side===1?.889:.786;
+    w.cooldown=Math.max(0,(w.cooldown||0)-dt);
+    if(!w.path&&!w.cooldown&&w.speed>0&&people.some(p=>{
+      for(const d of [.62,1.6,2.6])if(gap(p,point(w.pos,d))<1.5+(p.extraSpace||0))return true;
+      return false;
+    })){
+      bypass(w,people);w.cooldown=.46;
+    }
+    const delta=Math.min(cruise,w.speed+dt*1.22)*dt;
+    const normal=lane(w.side,w.distance+delta);
+    const a=middle(w.pos);
+    let dest=middle(normal),desired=normal.yaw,reached=false;
+    if(w.path){
+      const q=w.path[0],d=gap(a,q),f=Math.min(1,delta/(d||1));
+      desired=Math.atan2(q.x-a.x,q.z-a.z);
+      dest={x:a.x+(q.x-a.x)*f,z:a.z+(q.z-a.z)*f};
+      reached=d<=delta+.0001;
+    }
+    // Reserve a turning circle around the axle. A full turn is possible
+    // without cutting through a wall or swinging into a bystander.
+    const yaw=w.pos.yaw+Math.max(-dt*2.25,Math.min(dt*2.25,angleDelta(w.pos.yaw,desired)));
+    const next={x:dest.x-.62*Math.sin(yaw),z:dest.z-.62*Math.cos(yaw),yaw};
+    const hazard=!open(dest.x,dest.z,.62)||people.some(p=>{
+      const limit=1.34+(p.extraSpace||0);
+      return gap(p,dest)<Math.min(limit,gap(p,a))-1e-6;
+    });
+    if(hazard){
+      if(!w.cooldown){bypass(w,people,true);w.cooldown=.29}
+      w.speed=0;w.anim=0;return;
+    }
+    if(w.path){
+      if(reached){
+        w.path.shift();
+        if(!w.path.length){w.path=null;w.distance=w.merge}
+      }
+    }else w.distance=(w.distance+delta)%lap;
+    w.speed=delta/dt;
+    w.pos=next;w.anim=Math.min(1,w.speed/1.42);
+    w.phase=(w.phase+tau*delta/(Math.max(.14,w.anim)*strideMetres(w.anim,0)))%tau;
+  }
   function step(dt,player,customers){
+    if(dt<=0)return;
     for(const w of walkers){
-      const path=footprint(lane(w.side,w.distance+.21));
-      const blocked=[player,...customers].some(p=>p?.visible!==false&&p&&path.some(q=>gap(p,q)<.806+(p.extraSpace||0)))
-        ||walkers.some(v=>v!==w&&v.side===w.side&&path.some(p=>footprint(v.pos).some(q=>gap(p,q)<.9)));
-      w.speed=blocked?0:Math.min(w.side===1?.889:.786,w.speed+dt*1.22);
-      const delta=w.speed*dt;
-      w.distance=(w.distance+delta)%lap;
-      w.pos=lane(w.side,w.distance);
-      w.anim=Math.min(1,w.speed/1.42);
-      w.phase=(w.phase+tau*delta/(Math.max(.14,w.anim)*strideMetres(w.anim,0)))%tau;
+      const people=[player,...customers].filter(p=>p&&p.visible!==false&&Math.abs(p.x-w.pos.x)<9&&Math.abs(p.z-w.pos.z)<10);
+      for(const other of walkers)if(other!==w&&other.side===w.side&&gap(w.pos,other.pos)<8)
+        people.push({...middle(other.pos),extraSpace:.62});
+      advance(w,dt,people);
     }
   }
   function pose(t){
@@ -185,6 +237,7 @@ export function createAisles(world){
       a.subject={anim,phase,stage:'push'};
     });
   }
-  const free=p=>Math.abs(p.x)<9.1-(p.extraSpace||0)||walkers.every(w=>footprint(w.pos).every(q=>gap(q,p)>.702+(p.extraSpace||0)));
-  return {walkers,staff,pose,step,free,people:walkers.map(w=>w.actor)};
+  const spaces=()=>walkers.map(w=>({...middle(w.pos),extraSpace:.62}));
+  const free=p=>walkers.every(w=>gap(middle(w.pos),p)>=1.325+(p.extraSpace||0));
+  return {walkers,staff,pose,step,free,spaces,people:walkers.map(w=>w.actor)};
 }

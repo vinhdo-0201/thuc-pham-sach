@@ -1,6 +1,7 @@
+import {cabinets,capacity} from './chilled3.js?v=20261226-aisle12';
 // Additional stock belongs to the practice supermarket only.
-import {ball,box,plane,tube,half,shade} from './mesh3.js?v=20261226-mu11';
-import {label} from './storeEnvironment3.js?v=20261226-mu11';
+import {ball,box,plane,tube,half,shade} from './mesh3.js?v=20261226-aisle12';
+import {label} from './storeEnvironment3.js?v=20261226-aisle12';
 const sections={
   fruit:['Trái cây',[
     ['TAO-DO','Táo đỏ giòn','túi 1 kg',59000,'apple','bd3037'],
@@ -51,6 +52,10 @@ const sections={
 };
 export const range=Object.entries(sections).flatMap(([id,[category,rows]])=>
   rows.map(([sku,name,unit,price,kind,color])=>({id,sku,name,unit,price,category,kind,color:'#'+color,available:6})));
+for(const {id,name:category,rows} of cabinets){
+  for(const [sku,name,unit,price,kind,color] of rows)
+    range.push({id,sku,name,unit,price,category,kind,color:'#'+color,available:capacity,chilled:true});
+}
 const bySku=new Map(range.map(p=>[p.sku,p]));
 export const extraItem=sku=>bySku.get(sku);
 const art=new Map();
@@ -61,7 +66,11 @@ export function productPhoto(sku){
   // Thumbnail and shelf both use the same local product palette.
   const {color,kind,name}=p;
   const food=p.id==='fruit',tray=['fillet','tray','shell','roll'].includes(kind);
-  const shape=food?
+  const drink=kind==='can'?
+    '<rect x="85" y="48" width="110" height="182" rx="16" fill="url(#paint)"/><ellipse cx="140" cy="49" rx="49" ry="7" fill="#bbc9c8"/><ellipse cx="140" cy="48" rx="13" ry="4" fill="none" stroke="#6d8388" stroke-width="3"/><path d="M95 226h90" stroke="#c5d0d4" stroke-width="6"/>':
+    kind==='bottle'?'<path d="M119 41h42v24q0 7 16 19t9 33v99q0 14-16 14h-60q-16 0-16-14v-99q-7-21 9-33t16-19Z" fill="url(#paint)"/><rect x="115" y="30" width="50" height="19" rx="4" fill="#1a574c"/><path d="M106 100v106" stroke="#ffffff" stroke-opacity=".3" stroke-width="5"/>':
+    '<path d="M80 72l23-32h80l18 32v157H80Z" fill="url(#paint)"/><path d="M80 72l23-32h80l18 32" fill="#fff" opacity=".65"/>';
+  const shape=p.chilled?drink+'<rect x="95" y="121" width="90" height="55" rx="6" fill="#fff9df"/><text x="140" y="145" fill="#13504b" font-size="15">'+p.category.toUpperCase()+'</text><text x="140" y="165" font-size="12" fill="#285456">'+p.unit+'</text>':food?
     '<ellipse cx="140" cy="147" rx="87" ry="77" fill="url(#paint)"/><path d="M143 84Q151 31 201 44Q183 86 143 84" fill="#407840"/><path d="M143 79L128 49" stroke="#54382a" stroke-width="8"/>':
     tray?'<rect x="23" y="68" width="234" height="145" rx="28" fill="#214e4c"/>'+Array.from({length:6},(_,i)=>'<rect x="'+(38+i%3*70)+'" y="'+(82+58*Math.floor(i/3))+'" width="63" height="52" rx="20" fill="url(#paint)"/>').join(''):
     '<rect x="69" y="52" width="142" height="180" rx="15" fill="url(#paint)"/><rect x="69" y="103" width="142" height="64" fill="#fff5da"/><path d="M83 62H197M83 221H197" stroke="#efc674" stroke-width="6"/><text x="140" y="145" font-size="24" fill="#164535">TƯƠI</text>';

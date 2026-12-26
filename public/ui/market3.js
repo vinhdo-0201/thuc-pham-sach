@@ -1,8 +1,11 @@
+import {shelfLevels,capacity,chilledSlot} from './chilled3.js';
+import {extraItem} from './assortment3.js';
+import {Vector3} from './lib/three.core.min.js';
 import {createAisles,buyerTrolley} from './carts3.js';
 import {mountTV} from './media3.js';
 import {kitFor} from './manutdKits3.js';
 import {addAccessories} from './jersey3.js';
-import {scaleAtTill,cabinetDetails,garnish,drinks,divider,foliage,counterShadows} from './storeEnvironment3.js';
+import {scaleAtTill,cabinetDetails,garnish,chilledPack,divider,foliage,counterShadows} from './storeEnvironment3.js';
 import {outfitCart,catalogue} from './shopping3.js';
 import {buildExterior} from './arrival3.js';
 import {mats} from './life3.js';
@@ -115,6 +118,7 @@ function floorMap(){
       ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
     }
     for(const b of booths){
+      if(b.chilled)continue;
       ctx.save();ctx.translate(b.x,b.z);ctx.rotate(-b.angle);
       ctx.fillStyle='#43281422';ctx.beginPath();ctx.roundRect(-b.w/2+.8,-1.87,b.w+.58,2.62,.14);ctx.fill();
       for(let j=0;j<10;j++){
@@ -187,25 +191,38 @@ function city(root){
   }
 }
 // Shallow display refrigerators stay behind the collision line along each wall.
-function cooler(frame,x,z,cool){
-  const g=group(frame,x,0,z),edge='#2a4748',silver='#bccdc5';
-  const special=Math.abs(x)>6;
+function cooler(g,b,products,tickets){
+  const edge='#2a4748',silver='#bccdc5';
   cabinetDetails(g);
   box(g,0,1.236,.073,4.818,2.472,.193,edge,.032);
-  box(g,0,1.303,.175,4.61,1.92,.046,cool?'#c8e8e8':'#fff3d8');
-  box(g,0,.173,.254,4.801,.332,.43,edge,.022);
-  for(let j=0;j<4;j++)box(g,0,.092+j*.047,.48,4.49,.015,.021,silver).finish='metal';
-  for(let j=0;j<4;j++){
-    const y=.334+.452*j;
+  box(g,0,1.303,.175,4.61,1.92,.046,'#c8e8e8');
+  box(g,0,.336,.254,4.801,.664,.43,edge,.022);
+  for(let j=0;j<5;j++)box(g,0,.095+j*.048,.48,4.49,.015,.021,silver).finish='metal';
+  for(const y of shelfLevels){
     box(g,0,y,.353,4.72,.074,.327,silver).finish='metal';
     box(g,0,y,.52,4.688,.042,.017,white).unlit=true;
-    for(let i=-13;i<=13;i++){
-      const n=i+13,u=i*.168;
-      // Door posts hide these facings. Leave a gap there on small screens.
-      if(mobile&&n%7===6)continue;
-      drinks(g,cool,u,y,n,j,special);
-      if(n%4===0)box(g,u,y,.535,.18,.049,.01,'#f2cb6b');
+  }
+  // One door per SKU. Each display unit doubles as the package carried to the till.
+  g.bins=[];
+  for(const [door,sku] of shelfProducts(b.id).entries()){
+    const product=extraItem(sku),item=products.get(sku);
+    const center=(door-1.5)*1.17;
+    for(let min=1;min<=capacity;min++){
+      const {x,y,z}=chilledSlot(door,min);
+      const bin=group(g,x,y+.038,z,0,true),pack=group(bin);
+      const {wrap,height}=chilledPack(pack,product);
+      bin.position.y+=height/2;pack.position.y=-height/2;
+      bin.packLabel=wrap;bin.repeatSku=sku;bin.rackPosition=bin.position.clone();
+      bin.rackLight=-1;bin.visible=(item?.available||0)>=min;
+      g.bins.push({sku,min,bin,size:new Vector3(.117,height,.117)});
     }
+    if(item){
+      const label=price(item),qty=item.available;
+      const pic=sign(g,center,.49,.492,1.027,.253,{price:label,name:item.name,qty},'#213831','price');
+      tickets.push({sku,name:item.name,label,qty,pic});
+    }
+    box(g,center,1.942,.231,1.106,.282,.03,b.color,.008);
+    sign(g,center,1.941,.253,1.065,.24,product.name,b.color);
   }
   for(let i=-2;i<=2;i++){
     const x=i*1.17;
@@ -225,7 +242,7 @@ function cooler(frame,x,z,cool){
   const pic=image(640,64,(c,w,h)=>{
     c.fillStyle=edge;c.fillRect(0,0,w,h);
     c.fillStyle=white;c.font='bold 44px Inter,"Segoe UI","DejaVu Sans",Arial,sans-serif';c.textAlign='center';
-    c.fillText(special?(cool?'SỮA HỘP | 4°C':'NƯỚC NGỌT | 4°C'):cool?'SỮA TƯƠI | 4°C':'NƯỚC ÉP | 4°C',320,48,602);
+    c.fillText(b.name.toUpperCase()+' | 4°C',320,48,602);
   });
   plane(g,0,2.36,.594,2.11,.21,pic);
 }
@@ -258,7 +275,6 @@ function room(root,photos){
     box(pane,0,3.23,z-.09,w,5.03,.012,'#ccedff').finish='glass';
     box(frame,0,.35,z,w,.7,.26,'#608377');
     box(frame,0,.71,z,w,.1,.45,honey).pic=slat;
-    for(const pos of [-8.3,-2.81,2.81,8.3])cooler(frame,pos,z,(pos<0)===(k===1));
     for(let j=-3;j<=3;j++){
       const x=j*w/8;
       box(frame,x,4.658,z,.035,2.164,.072,'#525957');
@@ -665,7 +681,8 @@ export function* marketSteps(products=[],photos,gpuOnly=false){
   const stands=[];
   for(const b of booths){
     const node=group(world,b.x,0,b.z,b.angle,true);node.gate=true;
-    casework(node,b,items,tickets,photos);canopy(node,b);
+    if(b.chilled)cooler(node,b,items,tickets);
+    else{casework(node,b,items,tickets,photos);canopy(node,b)}
     stands.push({...b,node});
     if(mobile&&stands.length%3===0){commitSection();yield 'Đang xếp hàng · '+stands.length+'/'+booths.length}
   }

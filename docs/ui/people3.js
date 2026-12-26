@@ -1,10 +1,10 @@
 // Articulated adults. The local frame of each limb starts at its joint, in metres.
-import {jerseyCanvas,projectKit} from './jersey3.js?v=20261226-mu11';
-import {posture,supportBasket,shopPose,cashierPose} from './shopping3.js?v=20261226-mu11';
-import {behaviour,placeFeet,followLoad,smooth,ground} from './life3.js?v=20261226-mu11';
+import {jerseyCanvas,projectKit} from './jersey3.js?v=20261226-aisle12';
+import {posture,supportBasket,shopPose,cashierPose} from './shopping3.js?v=20261226-aisle12';
+import {behaviour,placeFeet,followLoad,smooth,ground} from './life3.js?v=20261226-aisle12';
 import {Quaternion,BufferGeometry,Float32BufferAttribute,Vector3,CatmullRomCurve3,TubeGeometry} from './lib/three.core.min.js';
 import {parts} from './lib/portrait.js';
-import {mobile,group,shape,box,ball,tube,hoop,shade,tau,half} from './mesh3.js?v=20261226-mu11';
+import {mobile,group,shape,box,ball,tube,hoop,shade,tau,half} from './mesh3.js?v=20261226-aisle12';
 const PI=Math.PI,cream='#fff2d6',seam='#eacb94',brass='#dda759',ink='#2b2221';
 const models=new Map();
 function geometry(p,index,colors){

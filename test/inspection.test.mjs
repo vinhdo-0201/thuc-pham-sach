@@ -186,12 +186,12 @@ test('Người chơi đứng chắn điểm ra vẫn không làm khách kẹt ho
   }
 });
 
-test('Nhập, đối chiếu và kiểm kê đủ 72 mã ở tám quầy khi cửa hàng có khách',()=>{
+test('Nhập, đối chiếu và kiểm kê đủ 104 mã ở 8 quầy và 8 tủ khi cửa hàng có khách',()=>{
   const {s,read}=practice(),w=createWalker(),crowd=createCrowd(s);
   w.setStaff(true);
   const start=new Map(s.products.map(p=>[p.sku,p.available])),received=new Map();
   const categories=new Set(s.products.map(p=>p.category));
-  assert.equal(categories.size,8);
+  assert.equal(categories.size,16);
   for(const name of categories){
     const lines=s.products.filter(p=>p.category===name).map(({sku},i)=>({
       sku,expected:6+i,actual:5+i,damaged:1,
@@ -216,7 +216,7 @@ test('Nhập, đối chiếu và kiểm kê đủ 72 mã ở tám quầy khi c�
   }
   crowd.dispose();
   const restored=read();
-  assert.equal(restored.book.length,16);assert.equal(received.size,72);
+  assert.equal(restored.book.length,32);assert.equal(received.size,104);
   assert.ok(restored.sales>0);
   for(const p of restored.products){
     const sold=s.ledger.filter(e=>e.type==='sale').flatMap(e=>e.lines).filter(l=>l.sku===p.sku).length;

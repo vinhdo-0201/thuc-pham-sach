@@ -1,44 +1,55 @@
-import {checkout,slide,open} from './plan3.js?v=20261226-mu11';
-import {angleDelta,ease,strideMetres} from './motion3.js?v=20261226-mu11';
+import {checkout,slide,open,frontZ} from './plan3.js?v=20261226-aisle12';
+import {angleDelta,ease,strideMetres} from './motion3.js?v=20261226-aisle12';
 
 export const queuePitch=1.34, clearance=1.04, playerSpace=.82;
 export const queuePoint=i=>checkout.spot(.008,1.434+queuePitch*i);
 const queued=c=>c.stage==='queue'||c.stage==='pay';
 const clamp=(x,l,h)=>Math.max(l,Math.min(h,x));
 
-// The pinch point between the two produce racks has room for a queue
-// and one narrow lane on each side. Join the correct side before entering.
+// The centre aisle has room for two passing lanes outside the queue.
+// Approach the doors on different sides, leaving a full lane for oncoming traffic.
 export function route(c){
   const {goal,walker}=c,via=[];
-  c.corridor=0;
-  // Keep shelf-to-shelf traffic on the perimeter if the customer
-  // would otherwise cross both the checkout queue and the exit lane.
-  if(c.stage==='shop'&&((c.z>2.48&&goal.z<0&&goal.x>2)||(c.z<0&&goal.z>2.48&&c.x< -2))){
-    const side=c.z>2.48?1:-1;
-    via.push({x:side*8.03,z:2.4});
-  }else if(c.z>2.48&&goal.z<2.16){
-    c.corridor=-1;
-    via.push({x:-1.103,z:2.78},{x:-1.103,z:Math.max(goal.z,-.84)});
-  }else if(c.z<.42&&goal.z>2.6){
-    c.corridor=c.lane||1;
-    const x=c.corridor*1.103;
-    via.push({x,z:Math.max(-.79,c.z)},{x,z:2.78});
+  if(Math.hypot(walker.p.x-c.x,walker.p.z-c.z)>.08)
+    Object.assign(walker.p,{x:c.x,z:c.z,face:c.face});
+  if(c.stage==='enter'||c.stage==='outside'){
+    const side=c.stage==='enter'?-1:1;
+    const x=side*(c.wideDoor?1.425:.96);
+    via.push({x,z:frontZ-side*.97},{x,z:frontZ+side*.97});
+  }else if(c.stage==='exit'&&c.z<7){
+    via.push({x:(c.lane||1)*2.27,z:8.2});
   }
   return walker.go(goal,[],via)||walker.go(goal);
 }
 
+// Local avoidance is private to this walker. Plan ahead of a stationary
+// obstacle, retaining the original destination and the shopper's basket.
 function replan(c,player,customers){
   const avoid=[];
   for(const other of [...customers,player]){
     if(!other||other===c||other.visible===false)continue;
-    const r=Math.min(other===player&&player.extraSpace?playerSpace+player.extraSpace+.035:clearance+.035,Math.hypot(other.x-c.x,other.z-c.z)-.001);
+    const distance=Math.hypot(other.x-c.x,other.z-c.z);
+    if(distance>4.5)continue;
+    const gap=other===player?playerSpace+(player.extraSpace||0):clearance;
+    const r=Math.min(gap+.085,distance-.003);
     if(r>0&&Math.hypot(other.x-c.goal.x,other.z-c.goal.z)>r)
       avoid.push({x:other.x,z:other.z,r});
   }
   Object.assign(c.walker.p,{x:c.x,z:c.z,face:c.face});
-  if(!c.walker.go(c.goal,avoid))route(c);
-  else c.corridor=0;
-  c.blocked=0;
+  // A line of people can be longer than a local path search. Walk around
+  // its tail instead of trying to squeeze through a gap between two baskets.
+  const side=Math.sign(c.x);
+  if(c.stage==='shop'&&side*c.goal.x<0&&Math.abs(c.x)<3.12){
+    let tail=-Infinity;
+    for(const v of customers)if(v.visible&&queued(v)&&Math.abs(v.x)<1.65)tail=Math.max(tail,v.z);
+    if(tail>c.z-.92){
+      const z=Math.min(13.35,tail+1.53);
+      const via=[{x:side*2.29,z:Math.max(-2.85,c.z)},{x:side*2.29,z},{x:-side*2.29,z}];
+      if(c.walker.go(c.goal,[],via)){c.blocked=0;c.replanIn=1.15;return}
+    }
+  }
+  if(!c.walker.go(c.goal,avoid))c.walker.go(c.goal);
+  c.blocked=0;c.replanIn=.42+.014*c.id;
 }
 
 // Follow the path at a bounded acceleration. Predict a crossing before the
@@ -47,17 +58,17 @@ export function steer(c,dt,player,customers){
   if(!c.goal)return;
   const p=c.walker.p,ox=c.x,oz=c.z;
   const planted=c.stage==='browse'||c.stage==='pay';
-  // If the player is using this exact till spot the head of the FIFO
-  // must wait. Replanning every frame cannot free an occupied destination.
   const space=playerSpace+(player?.extraSpace||0);
   const occupied=player&&player.visible!==false&&Math.hypot(player.x-c.goal.x,player.z-c.goal.z)<space;
-  if(c.blocked>.65&&!planted&&!occupied)replan(c,player,customers);
+  c.replanIn=Math.max(0,(c.replanIn||0)-dt);
+  const doorLane=c.wideDoor&&((c.stage==='enter'&&oz>frontZ-.6)||(c.stage==='outside'&&oz<frontZ+.6));
+  if(c.blocked>.23&&!planted&&!occupied&&!c.replanIn)replan(c,player,customers);
   const dx=p.x-ox,dz=p.z-oz,lag=Math.hypot(dx,dz);
   const distance=Math.hypot(c.goal.x-ox,c.goal.z-oz);
   const gain=Math.min(8.6,1.76/(lag||1));
   let vx=dx*gain,vz=dz*gain,pace=1;
   const near=[];
-  const lane=c.corridor&&oz>-.64&&oz<2.62&&Math.abs(p.x-1.103*c.corridor)<.13;
+  let detour=false;
   for(const other of [...customers,player]){
     if(!other||other===c||other.visible===false)continue;
     const x=ox-other.x,z=oz-other.z,d=Math.hypot(x,z)||.0001;
@@ -65,7 +76,7 @@ export function steer(c,dt,player,customers){
     const line=queued(c)&&queued(other);
     const gap=other===player?space:line&&Math.abs(x)<.45?1.23:clearance;
     if(d<gap+.18)near.push({other,gap,d});
-    if(planted||distance<.04||lag<.006)continue;
+    if(planted||distance<.04||lag<.006||doorLane&&other===player)continue;
     const u=vx-(other.vx||0),v=vz-(other.vz||0);
     const closing=-(x*u+z*v)/d;
     if(closing<=0||vx*x+vz*z>=0)continue;
@@ -76,7 +87,9 @@ export function steer(c,dt,player,customers){
     const follows=line&&c.index>other.index&&Math.abs(x)<.48&&z>0;
     const yields=line?c.index>other.index:other===player||queued(other)||other.stage==='browse'||c.id>other.id;
     if(follows||yields&&c.delay<.91)pace=Math.min(pace,1-risk*(follows?.96:.58));
-    if(follows||lane||c.stage==='depart')continue;
+    if(follows)continue;
+    if(!c.replanIn&&!occupied&&risk>.28&&d<2.14&&
+       (other===player||Math.hypot(other.vx,other.vz)<.15)&&distance>d+.06)detour=true;
     // Prefer the side we're already passing on, unless the shelf blocks it.
     const across=(x*v-z*u)/(Math.hypot(u,v)||1);
     let sign=across>.18?-1:1;
@@ -84,7 +97,7 @@ export function steer(c,dt,player,customers){
     const lateral=sign*risk*Math.min(1.28,lag*7.1);
     vx+=lateral*z/d;vz-=lateral*x/d;
   }
-  if(lane)vx=clamp((c.corridor*1.103-ox)*7,-1.1,1.1);
+  if(detour)replan(c,player,customers);
   c.delay=pace<.9?c.delay+dt:Math.max(0,c.delay-dt);
   c.pace+=(Math.min(pace,clamp(1-(lag-.31)*2,.12,1))-c.pace)*ease(10,dt);
   if(c.stage==='outside'){

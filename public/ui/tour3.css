@@ -354,8 +354,6 @@ body.tour-expanded{overflow:hidden}
   .is-staff .tour-actions button span{letter-spacing:-.035em}
   .is-staff .tour-actions{width:calc(100% - 12px);gap:0}
   #sky-labels button{font-size:.614rem;padding:4px 5px}
-  #sky-labels button[data-visit=bean]{margin-left:-10px}
-  #sky-labels button[data-visit=tin]{margin-left:10px}
   #tour-dialog .shop-dialog-head,.op-top,.op-select,.op-steps,.op-metrics,.op-select-zone,.op-tabs,.op-foot{padding:12px 14px}
   #tour-dialog h2{font-size:1.08rem}
   .op-steps span{font-size:.73rem;gap:4px}
@@ -661,3 +659,19 @@ body.tour-expanded{overflow:hidden}
 .tour-recovery{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;color:#194d39}
 .tour-recovery a,.tour-wait a{color:#105a41;text-decoration:underline;padding:12px}
 .tour-recovery a:first-of-type{background:#125b42;color:#fff;text-decoration:none;border-radius:12px;padding:15px 22px}
+
+#tour-dialog .tour-list{overflow-y:auto;min-height:0;overscroll-behavior:contain}
+.cabinet-heading{grid-column:1/-1;margin-top:7px;font-size:.9rem;color:#19584b}
+#sky-labels .cooler-pin{border-left:0;border-top:3px solid var(--zone);background:#123949f2}
+#sky-labels i{pointer-events:none}
+@media(max-width:640px){
+  #tour .overhead .tour-tools{display:flex;flex-direction:row;justify-content:space-evenly;inset:9px 8px auto;padding:3px;gap:0}
+  #tour .overhead .tour-tools button{margin-top:0;width:min(11vw,40px);height:34px}
+  #tour .overhead .tour-tools button:before{display:none}
+  #sky-labels button{width:19.3%;min-height:32px;padding:4px 1px;white-space:normal;line-height:1.16;font-size:clamp(9px,2.6vw,11px);border-left-width:2px}
+  #sky-labels button small{font-size:.9em}
+  #sky-labels .cooler-pin small{display:none}
+}
+@media(max-height:480px) and (orientation:landscape){
+  #sky-labels button{font-size:10px;padding:4px 5px;min-height:23px;width:auto}
+}

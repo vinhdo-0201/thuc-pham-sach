@@ -55,8 +55,7 @@ export function shade(color,d){
   const v=parseInt(color.slice(1),16);
   return '#'+[v>>16,(v>>8)&255,v&255].map(q=>Math.max(0,Math.min(255,q+d)).toString(16).padStart(2,'0')).join('');
 }
-export function seeded(){
-  let state=974341;
+export function seeded(state=974341){
   return ()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
 }
 // Sample every other row and column of the produce profiles. Retain the UV

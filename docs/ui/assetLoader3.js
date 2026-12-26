@@ -1,5 +1,5 @@
 // One embedded glTF 2.0 per role. No remote buffers, external images or decoders.
-import {models} from './models3.js?v=20261226-mu11';
+import {models} from './models3.js?v=20261226-aisle12';
 import {SRGBColorSpace,LinearMipmapLinearFilter} from './lib/three.core.min.js';
 
 // This order matches the independent shoppers in plan3.js, including revisits.

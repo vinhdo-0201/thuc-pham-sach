@@ -14,7 +14,7 @@ import {manutdKits} from '../public/ui/manutdKits3.js';
 import {dressSupporter,jerseyCanvas} from '../public/ui/jersey3.js';
 import {GLTFLoader} from '../public/ui/lib/GLTFLoader.js';
 import {roles,shopperRoles,disposeModels} from '../public/ui/assetLoader3.js';
-import {group} from '../public/ui/mesh3.js';
+import {group,mobile} from '../public/ui/mesh3.js';
 
 function mockCanvas(t){
   const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},
@@ -68,6 +68,16 @@ test('Hai kênh độc lập, lặp tệp và danh sách, tua qua mốc giờ, b
   globalThis.fetch=async()=>({ok:true,json:async()=>({tv:['a.mp4','b.webm'],music:['a.mp3','b.mp3']})});
   const manager={hidden:true},drawer={querySelectorAll:()=>sections,querySelector:k=>k==='.av-staff'?manager:elem()};
   const media=createMedia({querySelector:()=>drawer},(el,type,fn)=>el[['error','play','pause'].includes(type)?type+'Event':type]=fn,()=>{},new AbortController().signal);
+  if(mobile){
+    // The phone waits for the first scene frame before opening either stream.
+    let scheduled;
+    globalThis.requestAnimationFrame=fn=>{scheduled=fn};
+    t.after(()=>delete globalThis.requestAnimationFrame);
+    const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
+    media.attach({width:640,height:360,getContext:()=>ctx});
+    assert.ok(els.every(e=>!e.src));
+    scheduled();
+  }
   await new Promise(resolve=>setImmediate(resolve));
   const [tv,music]=els;
   const click=(i,av)=>sections[i].click({target:{closest:()=>({dataset:{av}})}});
@@ -131,12 +141,12 @@ test('Mười trang phục trên đúng khung GLB, có hai mặt, vân vải và
       }
     }
     assert.ok(front&&back);assert.notEqual(old,shirt.geometry);
-    uniform.quality('ultra');assert.equal(shirt.material.map.image.width,2048);
-    uniform.quality('low');assert.equal(shirt.material.map.image.width,1024);
+    uniform.quality('ultra');assert.equal(shirt.material.map.image.width,mobile?256:2048);
+    uniform.quality('low');assert.equal(shirt.material.map.image.width,mobile?256:1024);
     uniform.dispose();disposeModels([scene]);
   }
 });
-test('Lối xe đủ rộng từ hai phía, tay đặt lên xe, xe dừng trước người chơi và bảo vệ nằm ngoài lối đi',t=>{
+test('Lối xe đủ rộng từ hai phía, tay đặt lên xe, xe vòng qua người chơi và bảo vệ nằm ngoài lối đi',t=>{
   mockCanvas(t);
   const a=createAisles(group(null));
   assert.equal(a.walkers.length,4);assert.ok(!open(4.56,16.15)&&!open(7.91,18.45));
@@ -151,6 +161,14 @@ test('Lối xe đủ rộng từ hai phía, tay đặt lên xe, xe dừng trư�
     assert.ok(v.distanceTo(new Vector3(s*.194,.989,.321))<.018);
   }
   const w=a.walkers[0],d=w.distance;
-  a.step(.05,lane(w.side,d+1.6),[]);assert.equal(w.distance,d);
-  assert.equal(createPractice().products.length,72);
+  const block=lane(w.side,d+3.5);
+  let detoured=false;
+  for(let i=0;i<300;i++){
+    a.step(.05,block,[]);
+    detoured||=!!w.path;
+    assert.ok(a.free(block));
+    for(const driver of a.walkers)assert.ok(open(driver.pos.x,driver.pos.z));
+  }
+  assert.ok(detoured&&w.distance>d+6);
+  assert.equal(createPractice().products.length,104);
 });

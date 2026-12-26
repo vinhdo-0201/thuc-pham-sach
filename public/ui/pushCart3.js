@@ -36,16 +36,25 @@ export function createPushCart(walker){
     const offsets=b.id===checkout.id?[1.58,-1.58,1.9,-1.9].map(x=>p.x<0?-x:x):[0,-.91,.91,-1.65,1.65];
     return offsets.flatMap(u=>[b.spot(u,2.16),b.spot(u,2.78)]).filter(q=>open(q.x,q.z,reach));
   }
-  function route(b,customers,detour=false){
+  function route(b,customers,detour=false,aisles){
     if(!active)return walker.visit(b);
-    const others=customers.filter(c=>c.visible!==false);
+    const others=[...customers.filter(c=>c.visible!==false),...(aisles?.spaces?.()||[])];
     const points=stops(b);
-    const clear=points.filter(q=>others.every(c=>gap(c,q)>buffer+.03));
+    const clear=points.filter(q=>others.every(c=>gap(c,q)>buffer+(c.extraSpace||0)+.03));
     if(detour||others.some(c=>c.stage==='queue')){
-      const avoid=others.filter(c=>gap(c,p)<4||c.stage==='queue'||c.stage==='pay').map(c=>({
-        x:c.x,z:c.z,r:Math.min(buffer+.05,gap(c,p)-.001)
+      const avoid=others.filter(c=>gap(c,p)<5||c.stage==='queue'||c.stage==='pay').map(c=>({
+        x:c.x,z:c.z,r:Math.min(buffer+.05+(c.extraSpace||0),gap(c,p)-.001)
       })).filter(c=>c.r>0);
-      for(const q of clear.slice(0,3))if(walker.go(q,avoid))return true;
+      // A single parked shopper may force a long loop to the exact centre.
+      // Compare alternative positions on the same shelf before committing.
+      let shortest=Infinity,best,last;
+      for(const q of clear.slice(0,5)){
+        if(!walker.go(q,avoid))continue;
+        last=q;
+        if(walker.remaining<shortest){shortest=walker.remaining;best=q}
+        if(shortest<gap(p,points[0])+2.5)break;
+      }
+      if(best)return last===best||walker.go(best,avoid);
     }
     return walker.go(clear[0]||points[0]);
   }
@@ -58,7 +67,7 @@ export function createPushCart(walker){
     if(!goal||manual)wait=blocked=0;
     if(wait>0){
       wait-=dt;
-      if(wait<=0&&!route(goal,customers,true))return 'stop';
+      if(wait<=0&&!route(goal,customers,true,aisles))return 'stop';
       return 'wait';
     }
     const before={x:p.x,z:p.z,face:p.face,phase:p.phase};
@@ -73,9 +82,9 @@ export function createPushCart(walker){
     Object.assign(p,before);
     walker.halt();
     if(!goal||manual)return guided&&!manual?'stop':undefined;
-    blocked+=.38;
-    if(blocked>6)return 'stop';
-    wait=.38;
+    blocked+=.2;
+    if(blocked>10)return 'stop';
+    wait=.2;
     return 'wait';
   }
   return {body,exchange,visit,step,release:()=>set(false),

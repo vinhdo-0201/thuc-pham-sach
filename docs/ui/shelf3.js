@@ -1,11 +1,13 @@
+import {cabinets,chilledSlot,capacity} from './chilled3.js?v=20261226-aisle12';
 // An item here represents one sale unit (one tray, bag, carton, bunch, etc.).
 // Index the model by SKU, never by the order of rows in the catalogue.
-import {range,extraItem,packExtra} from './assortment3.js?v=20261226-mu11';
-import {labelPack} from './storeEnvironment3.js?v=20261226-mu11';
+import {range,extraItem,packExtra} from './assortment3.js?v=20261226-aisle12';
+import {labelPack} from './storeEnvironment3.js?v=20261226-aisle12';
 import {Box3,Vector3} from './lib/three.core.min.js';
-import {ball,box,group,hoop,tube,half,shade,tau} from './mesh3.js?v=20261226-mu11';
+import {ball,box,group,hoop,tube,half,shade,tau} from './mesh3.js?v=20261226-aisle12';
 
 const layout={
+  ...Object.fromEntries(cabinets.map(b=>[b.id,[]])),
   veg:[['CA-CHUA','tomato'],['CA-ROT','carrot'],['CAI-THIA','greens'],
        ['BONG-CAI','broccoli'],['OT-CHUONG','pepper'],['BI-DO','pumpkin'],
        ['DUA-LEO','cuke'],['NAM-KIM-CHAM','enoki'],['KHOAI-LANG','potato']],
@@ -43,6 +45,12 @@ function coordinates(kind,n,width){
 export function pickupSpot(booth,item){
   const list=layout[booth.id],k=list.findIndex(([sku])=>item.sku===sku);
   if(k<0||item.available<1)return null;
+  if(booth.chilled){
+    const min=Math.min(item.available,capacity),{x,y,z,row}=chilledSlot(k,min);
+    const u=Math.min(booth.w/2-.1,x+.217);
+    return {point:booth.spot((k-1.5)*1.17,1.62),stance:booth.spot(u,1.064),back:booth.spot(u,1.42),
+      depth:z,aim:{...booth.spot(x,z),y:y+.155},row,cell:k,min,sku:item.sku};
+  }
   const copies=1+Math.floor((8-k)/list.length),kind=list[k][1];
   const [cols,rows]=sizes[kind]||[4,2];
   const min=Math.min(item.available,copies*rows*cols);

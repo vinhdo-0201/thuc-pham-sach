@@ -58,7 +58,7 @@ export function tourView(standalone){
     <div class="cv-sky"></div>
     <canvas id="market-canvas" aria-label="Dùng WASD để đi, giữ Shift để chạy. Kéo ngang để xoay, kéo lên để nhìn trần, nhấn T để xem TV, nhấn E hoặc chạm quầy hàng." tabindex="0"></canvas>
     <div class="tour-wait"><img src="/mark.svg" width="52" height="52" alt="">Đang mở cửa hàng 3D…</div>
-    <div id="sky-labels" hidden>${destinations.filter(b=>b!==entry).map(b=>`<button data-visit="${b.id}" style="--zone:${b.color||'#296052'}">${b===dock?'Cửa sau':b===exit?'Cửa trước':b.name}<small></small></button>`).join('')}<i></i></div>
+    <div id="sky-labels" hidden>${destinations.filter(b=>b!==entry).map(b=>`<button class="${b.chilled?'cooler-pin':''}" data-visit="${b.id}" style="--zone:${b.color||'#296052'}">${b===dock?'Cửa sau':b===exit?'Cửa trước':b.name}<small></small></button>`).join('')}<i></i></div>
     <div id="scene-film"></div>
     <div class="tour-tools">${Object.entries(controls).map(([k,[s]])=>`<button data-tour="${k}" aria-label="${s}" title="${s}">${icon(k)}</button>`).join('')}</div>
     <button class="locator" data-tour="overview" aria-label="Xem sơ đồ toàn cảnh">
@@ -66,8 +66,8 @@ export function tourView(standalone){
         <path d="M2 2h92v102H2z" fill="#deecdf"/>
         <path d="M2 11h92v77H2z" fill="#fafbf4" stroke="#b3cebd" stroke-width="1.3"/>
         <path d="M48 8v91M6 60h84" stroke="#e7eee2" stroke-width="7"/>
-        ${booths.map(b=>`<rect x="-8" y="-4" width="16" height="8" rx="2" fill="${b.color}" opacity=".83"
-          transform="translate(${48+3.01*b.x} ${39+3.29*b.z}) rotate(${-b.angle*180/pi})"/>`).join('')}
+        ${booths.map(b=>`<rect x="-8" y="-4" width="16" height="${b.chilled?4:8}" rx="2" fill="${b.color}" opacity=".83"
+          transform="translate(${48+3.01*(b.chilled?b.x*.96:b.x)} ${39+3.29*b.z}) rotate(${-b.angle*180/pi})"/>`).join('')}
         <path d="M42 8h12m-12 81h12" stroke="#36a26d" stroke-width="3.5"/>
         <g class="locator-people" fill="#d47b39" stroke="white" stroke-width=".75">${'<circle r="2.4"/>'.repeat(visitors.length)}</g>
         <path class="locator-me" fill="#0e5a48" stroke="white" stroke-width="1.2" d="M0 6 -5 -5 0 -3 5 -5Z"/>
@@ -114,7 +114,7 @@ export function tourView(standalone){
   </section>`;
 }
 
-export function createTour({practice,products,close,interact,cartCount,popup,role}){
+export function createTour({displayed,practice,products,close,interact,cartCount,popup,role}){
   const area=document.querySelector('#tour'),surface=area.querySelector('#viewport');
   const cn=area.querySelector('canvas'),hint=area.querySelector('#interact'),notice=area.querySelector('.tour-status');
   const station=area.querySelector('#station');
@@ -322,7 +322,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   function map(){
     popup('map','Chọn quầy hàng',`<div class="tour-list"><button data-visit="${player.z>frontZ?'entry':'exit'}">${ico('store',18)}${player.z>frontZ?'Vào siêu thị':'Ra cửa trước'}</button>
     ${staff()?'<button data-visit="dock">Nhập hàng · Cửa sau</button>':'<button data-tour="overview">Toàn cảnh 3D</button>'}
-    ${booths.map(b=>`<button data-visit="${b.id}" style="--hue:${b.color}"><span></span>${b.name}${icon('map')}</button>`).join('')}</div>`);
+    ${booths.map(b=>`${b.id==='soda'?'<b class="cabinet-heading">Tủ lạnh dọc hai bên tường</b>':''}<button data-visit="${b.id}" style="--hue:${b.color}"><span></span>${b.name}${icon('map')}</button>`).join('')}</div>`);
   }
   function help(){
     popup('help','Cách đi chợ',`<div class="tour-help">
@@ -673,7 +673,9 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       camera.setViewOffset(surface.clientWidth,surface.clientHeight,surface.clientWidth*.192,0,surface.clientWidth,surface.clientHeight);
     }else if(camera.view?.enabled)camera.clearViewOffset();
     if(aerial){
-      const height=Math.max(37,31/Math.max(camera.aspect,.48));
+      // Fit both refrigerator walls and the front door at any phone aspect.
+      const span=Math.tan(camera.fov*pi/360);
+      const height=Math.max(37,17.4/(span*camera.aspect)+4);
       camera.position.set(0,height,2.4+height*.42);
       camera.lookAt(0,0,2.4);
     }
@@ -689,9 +691,12 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       };
       for(const {el,b} of badges){
         const pos=b===exit?{x:0,z:16.9}:b===dock?{x:0,z:-13.5}:b;
-        const lane=Math.sign(pos.x)*Math.max(0,Math.min(4.1,(655-surface.clientHeight)/65));
-        const shift=surface.clientWidth<545&&[booths[3],booths[4]].includes(b)?Math.sign(pos.x)*1.72:0;
-        position(el,pos.x+lane+shift,2.1,pos.z);
+        const pin=b.chilled?b.anchor:pos;
+        position(el,pin.x,2.1,pin.z);
+        // Keep five distinct tap columns on narrow screens, including the till.
+        if(surface.clientWidth<620&&pos.x){
+          el.style.left=(50+Math.sign(pos.x)*(b.chilled?40:20))+'%';
+        }
       }
       position(pins,player.x,2,player.z);
     }
@@ -706,6 +711,10 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     for(const m of scene.pendants)m.visible=eye.y<5.1&&dist(eye,m.position)>1.49;
     for(const m of scene.pots)m.visible=first||dist(eye,m.position)>1.41;
     for(const b of stands){
+      if(b.chilled){
+        b.node.visible=aerial||eye.x*Math.sign(b.x)<14.8;
+        continue;
+      }
       b.node.visible=true;
       if(first||atCounter||aerial)continue;
       if(b.id==='pay'&&staff()&&player.z<checkout.z+.22&&Math.abs(player.x)<3.6&&Math.cos(yaw)>.68)continue;
@@ -757,7 +766,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       if(!b.node.visible)continue;
       const [u,d]=local(b,player.x,player.z);
       if(d<.51||Math.abs(u)>b.w/2+1.07)continue;
-      const distance=Math.hypot(Math.max(0,Math.abs(u)-b.w/2),d-.99);
+      const distance=Math.hypot(Math.max(0,Math.abs(u)-b.w/2),d-(b.chilled?.58:.99));
       if(distance<best){near=b;best=distance}
     }
     if(!near||goal||walker.walkingTo||document.querySelector('dialog[open]')){hint.hidden=true;return}
@@ -805,7 +814,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       if(!b.node.visible)continue;
       const [u,d]=local(b,p.x,p.z),vx=ray.x*b.co-ray.z*b.si,vz=ray.x*b.si+ray.z*b.co;
       let tmin=0,tmax=1e4;
-      for(const [k,v,h] of [[u,vx,b.w/2+.145],[d,vz,1.285],[p.y-1.71,ray.y,1.71]]){
+      for(const [k,v,h] of [[u,vx,b.w/2+.145],[d,vz,b.chilled?.63:1.285],[p.y-(b.chilled?1.25:1.71),ray.y,b.chilled?1.25:1.71]]){
         const e=(-h-k)/(v||1e-9),f=(h-k)/(v||1e-9);
         tmin=Math.max(tmin,Math.min(e,f));tmax=Math.min(tmax,Math.max(e,f));
       }
@@ -854,9 +863,10 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     const dialog=document.querySelector('dialog[open]');
     const atCounter=!!dialog?.classList.contains('panel-cash')&&surface.clientWidth>960;
     const desk=serving()&&dialog?.classList.contains('panel-orders');
+    const browsing=dialog?.matches('.panel-map,.panel-stall,.panel-detail,.panel-bag');
     if(!onScreen||document.hidden||!scene||dialog){
       if(keys.size||joyId!==null||drag||taps.size)stop();
-      if(!onScreen||document.hidden||!scene||(!atCounter&&!desk&&time>=inspectUntil+.47)){old=stamp;return}
+      if(!onScreen||document.hidden||!scene||(!atCounter&&!desk&&!browsing&&time>=inspectUntil+.47)){old=stamp;return}
     }
     // Software renderers can take several hundred ms per frame. Keep guided
     // trips in real time while bounding individual steps at the doors and racks.
@@ -869,16 +879,24 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     const steps=Math.ceil(dt/.09),part=dt/steps;
     for(let i=0;i<steps;i++){
       time+=part;
-      if(dialog)continue;
+      if(dialog&&!browsing)continue;
       const px=player.x,pz=player.z;
-      walk(part,part/watch.rate);
+      if(!dialog)walk(part,part/watch.rate);
       if(!cart.active&&!scene.aisles.free(player)){
         player.x=px;player.z=pz;
-        if(goal||walker.walkingTo){stop();message('Lối đi có xe đẩy. Hãy chọn lối bên cạnh.')}
+        // Detour instead of dropping the selected destination on contact.
+        const target=goal?.id==='pay'&&staff()?register:goal?.front;
+        if(target){
+          const avoid=scene.aisles.spaces().map(p=>({...p,r:Math.min(1.41,dist(player,p)-.001)}))
+            .filter(p=>p.r>0&&dist(p,target)>p.r);
+          walker.go(target,avoid);
+        }
       }
       scene.aisles.step(part,player,crowd.customers);
-      if(!goal&&!delivery.current&&area.querySelector('dialog[open]'))break;
-      crowd.step(part,player,delivery.current?.locked||(time<receiptUntil?protectedSkus:null));
+      if(!dialog&&!goal&&!delivery.current&&area.querySelector('dialog[open]'))break;
+      const locked=delivery.current?.locked||(time<receiptUntil?protectedSkus:null);
+      const shown=browsing&&displayed?.();
+      crowd.step(part,player,shown?.size?(locked?new Set([...locked,...shown]):shown):locked);
       scene.outside.update(part,player,crowd.customers,staff());
     }
     if(watch.current&&!watch.current.visible)watch.set(subject(crowd.customers,watch.current,watch.fans),watch.fans);
@@ -910,7 +928,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     // Watching the aisle with a stationary camera is still an animated
     // view. Cap lightweight phone rendering at about 30 Hz during foot traffic.
     const traffic=ren.gpu&&crowd.customers.some(c=>c.visible&&c.anim>.06);
-    nextDraw=stamp+(mobile?(ren.gpu?32:80):active?0:traffic?16:ren.gpu?33:130);
+    nextDraw=stamp+(browsing?100:mobile?(ren.gpu?32:80):active?0:traffic?16:ren.gpu?33:130);
     dirty=false;
   }
   listen(surface.querySelector('[data-sim-speed]'),'change',e=>{
@@ -1069,7 +1087,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   const photos=new Map();
   // The two front lightboxes need real photos. Small mobile shelf tags
   // use the illustrated mark rather than decoding the whole catalog.
-  const ids=mobile?['cam-sanh','ca-chua']:[...new Set(booths.filter(b=>b.category)
+  const ids=mobile?['cam-sanh','ca-chua']:[...new Set(booths.filter(b=>b.category&&!b.chilled)
     .flatMap(b=>shelfProducts(b.id).map(s=>s.toLowerCase())))];
   const posters=ids.map(id=>new Promise(done=>{
     const photo=new Image();

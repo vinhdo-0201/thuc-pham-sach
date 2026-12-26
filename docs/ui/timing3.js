@@ -28,6 +28,6 @@ export function activity(c){
     return paid>=1?'Nhận túi':paid>=0?'Thanh toán':progress<till.belt?'Đặt lên băng chuyền':
       progress<till.scan+.15?'Quét mã':'Đóng túi';
   }
-  return ({stroll:'Dạo trước cửa hàng',shop:'Đến quầy',align:'Chọn hàng',enter:'Vào cửa',queue:'Xếp hàng',depart:'Đã thanh toán',
+  return ({stroll:'Dạo trước cửa hàng',shop:'Đến quầy',align:'Chọn hàng',enter:'Vào cửa',approach:'Đến quầy thanh toán',queue:'Xếp hàng',depart:'Đã thanh toán',
     exit:'Ra cửa trước',outside:'Rời siêu thị'})[c.stage]||'Đi mua sắm';
 }

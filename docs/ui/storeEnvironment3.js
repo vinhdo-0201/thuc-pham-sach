@@ -1,7 +1,8 @@
+import {shelfLevels} from './chilled3.js?v=20261226-aisle12';
 // Stamps, trim and foliage are shared and merged by mesh3.bake. No runtime
 // material or draw per bottle, leaf or individual contact shadow.
 import {LatheGeometry,Float32BufferAttribute,Vector2} from './lib/three.core.min.js';
-import {mobile,shape,plane,image,box,ball,tube,half,group,shade,seeded} from './mesh3.js?v=20261226-mu11';
+import {mobile,shape,plane,image,box,ball,tube,half,group,shade,seeded} from './mesh3.js?v=20261226-aisle12';
 
 const labels=new Map();
 const font='px Inter,"Segoe UI","DejaVu Sans",sans-serif';
@@ -34,7 +35,9 @@ export function labelPack(g,kind,w){
 // One shared profile per package and colour, including the rim and cap.
 // Keep real depth for side views through the refrigerator glass.
 const packages=new Map();
-function bottle(g,x,y,style,color,wrap){
+export function chilledPack(g,item){
+  const {color,kind}=item,style=kind==='box'?'milk':kind;
+  const wrap=label(item.name,color,item.unit.toUpperCase());
   const key=style+color;
   if(!packages.has(key)){
     const cap='#144635',rim='#dfebf0';
@@ -42,7 +45,7 @@ function bottle(g,x,y,style,color,wrap){
       [[.1,0],[.1,.279],[.096,.304],[.069,.352,'#fffdec'],[0,.352,'#fffdec']]:
       style==='can'?[[.066,0,rim],[.071,.016],[.071,.246],[.067,.264,rim],[0,.264,rim]]:
       [[.07,0],[.073,.223],[.038,.28],[.038,.311,cap],[.04,.34,cap],[0,.34,cap]];
-    const geo=new LatheGeometry(rings.map(([r,h])=>new Vector2(r,h)),style==='milk'?4:7,style==='milk'?Math.PI/4:0);
+    const geo=new LatheGeometry(rings.map(([r,h])=>new Vector2(r,h)),style==='milk'?4:mobile?8:16,style==='milk'?Math.PI/4:0);
     const colors=[];
     for(let n=0;n<geo.attributes.position.count;n++){
       const rgb=parseInt((rings[n%rings.length][2]||color).slice(1),16);
@@ -51,41 +54,11 @@ function bottle(g,x,y,style,color,wrap){
     geo.setAttribute('color',new Float32BufferAttribute(colors,3));
     packages.set(key,geo);
   }
-  shape(g,packages.get(key),x,y+.038,.364,1,1,1,'#ffffff');
-  const milk=style==='milk';
-  plane(g,x,y+(milk?.202:.171),.439,milk?.135:.114,.098,wrap);
-}
-export function drinks(g,cold,x,y,i,j,special=false){
-  const k=special?(Math.floor(i/7)+2*j)%6:(Math.floor(i/6)+j)%4;
-  if(special&&!cold){
-    const color=['#bc2035','#087c58','#ea6616','#45329e','#db5774','#d89910'][k];
-    const title=['Cola','Chanh ga','Soda cam','Soda nho','Soda đào','Soda dứa'][k];
-    if(mobile)return bottle(g,x,y,'can',color,label(title,color,'CÓ GA • 330 ml'));
-    const can=group(g,x,y+.038,.37);
-    tube(can,0,.133,0,.071,.071,.248,color,10);
-    for(const h of [.006,.26])tube(can,0,h,0,.069,.069,.012,'#ccd9dd',10).finish='metal';
-    plane(can,0,.139,.072,.112,.087,label(title,color,'CÓ GA • 330 ml'));
-    return;
-  }
-  const color=special?['#ff94b1','#97563b','#94c76f','#fad462','#87c2e3','#ffe9b0'][k]:(cold?['#d5ebea','#8ac0ae','#77a9ce','#e0d6bf']:['#ffac39','#cb5340','#f1ce57','#83af45'])[k];
-  const name=special?['Sữa dâu','Sữa cacao','Sữa đậu','Sữa chuối','Sữa gạo','Sữa vani'][k]:(cold?['Sữa tươi','Hạt sen','Ít đường','Yến mạch']:['Cam','Dâu','Dứa','Ổi'])[k];
-  const wrap=label(name,special?['#b82155','#703623','#387540','#945e11','#225a98','#735240'][k]:cold?'#225576':'#285844',cold?'SỮA • 4°C':'ÉP LẠNH');
-  if(mobile)return bottle(g,x,y,cold?'milk':'juice',color,wrap);
-  const item=group(g,x,y+.038,.355,.042*Math.sin(i*43+j));
-  if(cold){
-    box(item,0,.144,0,.144,.286,.15,color);
-    box(item,0,.309,0,.143,.054,.148,color,0,.22);
-    box(item,0,.347,0,.136,.019,.018,'#fffbe8');
-    box(item,0,.059,.076,.141,.015,.004,'#185079');
-    plane(item,0,.172,.077,.138,.104,wrap);
-  }else{
-    tube(item,0,.115,0,.071,.073,.23,color,10);
-    tube(item,0,.257,0,.036,.071,.054,color,10);
-    tube(item,0,.302,0,.036,.036,.036,color,10);
-    tube(item,0,.331,0,.039,.039,.029,'#174339',10);
-    tube(item,0,.112,0,.073,.074,.108,'#fff0c2',10);
-    plane(item,0,.112,.074,.111,.093,wrap);
-  }
+  const height=style==='milk'?.352:style==='can'?.264:.34;
+  const scale=.8,h=height*scale;
+  shape(g,packages.get(key),0,0,0,scale,scale,scale,'#ffffff');
+  plane(g,0,style==='milk'?.131:.106,.059,.108,.078,wrap);
+  return {wrap,height:h};
 }
 export function divider(q,x,cold,id){
   const side=group(q,x,0,-.036);
@@ -192,8 +165,8 @@ export function cabinetDetails(g){
       box(g,u,1.32,.537,.014,1.89,.018,'#13282f');
       box(g,x+.079,1.18+d*.257,.556,.029,.034,.051,'#9cb2b6').finish='metal';
     }
-    for(let j=0;j<4;j++){
-      for(let k=-8;k<=8;k++)box(g,x+.585+k*.061,.321+j*.452,.433,.009,.013,.168,'#81989a').finish='metal';
+    for(const y of shelfLevels){
+      for(let k=-8;k<=8;k++)box(g,x+.585+k*.061,y-.013,.433,.009,.013,.168,'#81989a').finish='metal';
     }
   }
 }

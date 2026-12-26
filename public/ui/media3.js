@@ -27,7 +27,7 @@ export async function cloudList(origin,signal){
 }
 
 // Suspend the screen over the front-right island, clear of its sign and the ceiling.
-export const television={x:3.6,y:4.59,z:2.42,yaw:-.37,w:4.64,h:2.61};
+export const television={x:5.82,y:4.59,z:2.02,yaw:-.16,w:4.64,h:2.61};
 const base=new URL('../media/',import.meta.url);
 export function fitVideo(w,h,vw,vh){
   const scale=Math.min(w/vw,h/vh);

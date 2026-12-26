@@ -1,14 +1,14 @@
-import {mobile} from './device3.js?v=20261226-mu11';
-import {createAudit} from './audit3.js?v=20261226-mu11';
-import {booths,dock} from './plan3.js?v=20261226-mu11';
-import { createPractice } from './store3.js?v=20261226-mu11';
-import { createTour, tourView } from './tour3.js?v=20261226-mu11';
+import {mobile} from './device3.js?v=20261226-aisle12';
+import {createAudit} from './audit3.js?v=20261226-aisle12';
+import {booths,dock} from './plan3.js?v=20261226-aisle12';
+import { createPractice } from './store3.js?v=20261226-aisle12';
+import { createTour, tourView } from './tour3.js?v=20261226-aisle12';
 import { esc, ico, money } from './kit.js?v=20261212-2';
 
 const labels = {pending:'Chờ xác nhận', confirmed:'Đang chuẩn bị', completed:'Đã giao', cancelled:'Đã hủy'};
 const paymentName = {cash:'Tiền mặt',card:'Thẻ mô phỏng'};
 const code = order => 'M' + String(order.id).padStart(3,'0');
-import {productPhoto} from './assortment3.js?v=20261226-mu11';
+import {productPhoto} from './assortment3.js?v=20261226-aisle12';
 const photo = p => `<img src="${productPhoto(p.sku)}" alt="${esc(p.name)}">`;
 const action = (id,text,style='shop-primary') => `<button class="${style}" data-demo="${id}">${text}</button>`;
 const demoNote = '<p class="demo-note">Đây là đơn thử. Không thu tiền hoặc giao hàng thật.</p>';
@@ -22,14 +22,14 @@ export function mountDemo(slot){
   const standalone = slot.hasAttribute('data-standalone');
   const events = new AbortController();
   let store = practice();
-  let tour, panel, booth, focusBefore, payment='cash';
+  let tour, panel, booth, focusBefore, displayed, payment='cash';
   const buyer = () => store.role === 'buyer';
   slot.innerHTML = tourView(standalone);
   const find = s => slot.querySelector(s);
   const dialog = find('#tour-dialog');
   function close(){
     if(dialog.open)dialog.close();
-    panel='';
+    panel='';displayed=null;
     focusBefore?.focus({preventScroll:true});
   }
   function popup(kind,title,body){
@@ -43,6 +43,8 @@ export function mountDemo(slot){
     dialog.className='shop-dialog panel-'+kind;
     dialog.innerHTML=`<div class="shop-dialog-head"><h2 id="tour-dialog-title">${esc(title)}</h2>
       <button class="icon-btn" data-demo="close" aria-label="Đóng" autofocus>${ico('close',20)}</button></div>${body}`;
+    // Keep just the products on screen stable while other aisles stay active.
+    displayed=new Set([...dialog.querySelectorAll('[data-sku]')].map(el=>el.dataset.sku));
     if(!dialog.open)dialog.showModal();
     dialog.scrollTop=0;
     if(pos && dialog.querySelector('.stall-lines'))dialog.querySelector('.stall-lines').scrollTop=pos;
@@ -100,7 +102,7 @@ export function mountDemo(slot){
     if(b.id==='pay')return buyer()?checkout(true):orders();
     booth=b;
     const list=store.products.filter(p=>p.category===b.category);
-    popup('stall','Quầy '+b.name,`
+    popup('stall',(b.chilled?'Tủ lạnh · ':'Quầy ')+b.name,`
       ${buyer()?'':'<p class="demo-note">Chọn dấu + để lấy hàng tại xe hoặc kiểm kê tất cả các mặt hàng trên kệ.</p>'}
       <div class="stall-lines">${list.map(p=>item(p)).join('')}</div>
       <div class="stall-bottom">
@@ -230,7 +232,7 @@ export function mountDemo(slot){
         store.reset();tour.restartCrowd();payment='cash';sync(true);close();tour.message('Đã tạo phiên thử mới');return;
     }
   }
-  tour=createTour({practice:()=>store,products:store.products,close,interact:showBooth,cartCount:()=>store.count(),popup,role:()=>store.role});
+  tour=createTour({displayed:()=>displayed,practice:()=>store,products:store.products,close,interact:showBooth,cartCount:()=>store.count(),popup,role:()=>store.role});
   sync();
   slot.addEventListener('click',handle,{signal:events.signal});
   dialog.addEventListener('cancel',e=>{e.preventDefault();close()},{signal:events.signal});

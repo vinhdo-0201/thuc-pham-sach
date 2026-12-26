@@ -1,6 +1,6 @@
 import {Group,Vector3,Matrix4,Matrix3,BoxGeometry,SphereGeometry,CylinderGeometry,TorusGeometry,PlaneGeometry,CapsuleGeometry} from './lib/three.core.min.js';
 import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js';
-import {mobile} from './device3.js?v=20261226-mu11';
+import {mobile} from './device3.js?v=20261226-aisle12';
 export {mobile};
 const models=new Map();
 const reuse=(key,fn)=>{if(!models.has(key))models.set(key,fn());return models.get(key)};
@@ -55,8 +55,7 @@ export function shade(color,d){
   const v=parseInt(color.slice(1),16);
   return '#'+[v>>16,(v>>8)&255,v&255].map(q=>Math.max(0,Math.min(255,q+d)).toString(16).padStart(2,'0')).join('');
 }
-export function seeded(){
-  let state=974341;
+export function seeded(state=974341){
   return ()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
 }
 // Sample every other row and column of the produce profiles. Retain the UV

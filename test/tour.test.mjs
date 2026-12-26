@@ -27,7 +27,7 @@ test('Trang chủ đặt cửa hàng 3D ngay dưới banner và trước phần 
 
 test('Tất cả 33 sản phẩm có đúng một quầy. Thu ngân đứng riêng',()=>{
   assert.equal(products.length,33);
-  assert.equal(booths.length,9);
+  assert.equal(booths.length,17);
   assert.equal(booths.filter(b=>b.id==='pay').length,1);
   for(const [sku,,category] of products){
     assert.equal(booths.filter(b=>b.category===category).length,1,sku);
@@ -48,7 +48,7 @@ test('Lối vào thông thoáng. Không đi xuyên kệ hoặc chậu cây',()=>
   assert.equal(line(booths[0].front,booths[0].spot(0,-2)),false);
 });
 
-test('Đi bộ từ cửa tới 9 quầy và theo cả hai chiều giữa từng cặp quầy',()=>{
+test('Đi bộ từ cửa tới 17 quầy và tủ và theo cả hai chiều giữa từng cặp quầy',()=>{
   let routes=0;
   for(const from of [entrance,...booths.map(b=>b.front)]){
     for(const {front:to,name} of booths){
@@ -63,7 +63,7 @@ test('Đi bộ từ cửa tới 9 quầy và theo cả hai chiều giữa từng
       routes++;
     }
   }
-  assert.equal(routes,81);
+  assert.equal(routes,17*17);
 });
 
 test('Mô hình đầy đủ có tọa độ hợp lệ, giỏ hàng, thu ngân và biển giá theo dữ liệu',t=>{
@@ -75,7 +75,7 @@ test('Mô hình đầy đủ có tọa độ hợp lệ, giỏ hàng, thu ngân 
   globalThis.document={createElement:()=>({getContext:()=>ctx})};
   t.after(()=>delete globalThis.document);
   const model=buildMarket(products.map(([sku,,,,,price])=>({sku,price:sku==='CA-CHUA'?37000:price,available:sku==='CAM-SANH'?0:4})));
-  assert.equal(model.stands.length,9);
+  assert.equal(model.stands.length,17);
   for(const label of ['Thực phẩm sạch','Đồ hộp','Đậu hũ','Trứng & Gạo','NƯỚC ÉP | 4°C','SỮA TƯƠI | 4°C','NƯỚC NGỌT | 4°C','SỮA HỘP | 4°C','Cola','Chanh ga','Soda cam','Soda nho','Sữa dâu','Sữa cacao','Sữa đậu','Sữa chuối','Sữa vani','Sữa gạo','Soda đào','Soda dứa'])
     assert.ok(labels.includes(label),label);
   assert.ok(labels.filter(s=>s==='Thực phẩm sạch').length>=4);
@@ -237,7 +237,7 @@ test('Đổi vai, nhập hàng, mua không đăng nhập, lưu đơn và xử l�
   const storage={getItem:k=>session.get(k),setItem:(k,v)=>session.set(k,v)};
   const sku='CA-CHUA';
   let s=createPractice(storage);
-  assert.equal(s.products.length,72);
+  assert.equal(s.products.length,104);
   assert.equal(s.role,'buyer');
   assert.equal(s.receive([{sku,qty:5}]),false);
   assert.equal(s.checkout('cash'),null);
@@ -295,7 +295,7 @@ test('Hủy đơn trả hàng đúng một lần, ngay cả khi trình duyệt c
 
 test('Mô phỏng dùng đủ ảnh sản phẩm và không gọi mô-đun đăng nhập hoặc đặt hàng thật',async()=>{
   const s=createPractice();
-  assert.equal(range.length,39);
+  assert.equal(range.length,71);
   for(const p of s.products){
     if(extraItem(p.sku)){
       assert.equal(p.price,extraItem(p.sku).price);

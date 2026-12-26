@@ -150,19 +150,23 @@ test('Không quay ngoắt, đảo vận tốc giữa hai bước hay chồng kh�
   crowd.dispose();
 });
 
-test('Người chơi chiếm chỗ thanh toán thì khách chờ, sau đó tiếp tục theo đúng thứ tự',()=>{
+test('Người chơi chắn máy quét, khách trả tiền bên cạnh và tự trở về giữa khi lối trống',()=>{
   const store=createPractice(),crowd=createCrowd(store),spot=queuePoint(0);
-  for(let i=0;i<30*40;i++){
+  const served=new Set();
+  for(let i=0;i<30*60;i++){
     crowd.step(1/30,spot);
-    for(const c of crowd.customers)if(c.visible)
+    for(const c of crowd.customers)if(c.visible){
       assert.ok(Math.hypot(c.x-spot.x,c.z-spot.z)>=playerSpace-1e-6);
+      if(c.stage==='pay'){
+        assert.equal(c,crowd.queue[0]);assert.ok(Math.abs(c.counterX)>1);served.add(c.id);
+      }
+    }
   }
-  const first=crowd.queue[0];
-  assert.ok(first&&first.items.length>0);
-  assert.equal(store.sales,0);
-  for(let i=0;i<30*40&&!store.sales;i++)crowd.step(1/30,street);
-  assert.equal(store.sales,1);
-  assert.equal(first.stage,'depart');
+  assert.ok(store.sales>=3&&served.size>=3);
+  const before=store.sales;
+  for(let i=0;i<30*40&&store.sales<before+2;i++)crowd.step(1/30,street);
+  assert.equal(store.sales,before+2);
+  assert.ok(crowd.customers.some(c=>c.stage==='depart'&&c.counterX===0));
   crowd.dispose();
 });
 

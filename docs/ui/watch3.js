@@ -1,8 +1,8 @@
-import {kitFor} from './manutdKits3.js?v=20261226-mu11';
+import {kitFor} from './manutdKits3.js?v=20261226-aisle12';
 import {Vector3} from './lib/three.core.min.js';
-import {activity,registerState,scannedAmount,till} from './timing3.js?v=20261226-mu11';
-import {checkout,local,frontZ,backZ} from './plan3.js?v=20261226-mu11';
-import {ease,angleDelta} from './motion3.js?v=20261226-mu11';
+import {activity,registerState,scannedAmount,till} from './timing3.js?v=20261226-aisle12';
+import {checkout,local,frontZ,backZ} from './plan3.js?v=20261226-aisle12';
+import {ease,angleDelta} from './motion3.js?v=20261226-aisle12';
 import {ico} from './kit.js?v=20261212-2';
 
 const rates=[.5,1,2,3];

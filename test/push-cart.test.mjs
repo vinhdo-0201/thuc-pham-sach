@@ -54,7 +54,7 @@ test('Điều khiển thủ công không cho xe lách qua tường hay đi xuyê
   }
   assert(w.p.z<14);
 });
-for(const fps of [12,24,60])test('Đẩy xe qua cửa, đủ tám quầy, tránh hàng chờ và trả xe ở '+fps+' bước/giây',t=>{
+for(const fps of [12,24,60])test('Đẩy xe qua cửa, đủ tám quầy và tám tủ, tránh hàng chờ và trả xe ở '+fps+' bước/giây',t=>{
   const w=createWalker(),p=w.p,cart=createPushCart(w),cr=createCrowd(createPractice()),lane=aisles(t);
   Object.assign(p,street);
   const dt=1/fps;

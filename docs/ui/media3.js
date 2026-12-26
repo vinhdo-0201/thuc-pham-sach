@@ -1,11 +1,11 @@
-import {mobile,group,box,plane,image} from './mesh3.js?v=20261226-mu11';
+import {mobile,group,box,plane,image} from './mesh3.js?v=20261226-aisle12';
 import {Vector3} from './lib/three.core.min.js';
-import {speakerGain,soundLevel} from './roomSound3.js?v=20261226-mu11';
-import {playlist,readFolder,onPages,withCompat} from './githubMedia3.js?v=20261226-mu11';
-import {mediaName} from './videoFormats3.js?v=20261226-mu11';
-import {compatibleVideo} from './videoCompat3.js?v=20261226-mu11';
+import {speakerGain,soundLevel} from './roomSound3.js?v=20261226-aisle12';
+import {playlist,readFolder,onPages,withCompat} from './githubMedia3.js?v=20261226-aisle12';
+import {mediaName} from './videoFormats3.js?v=20261226-aisle12';
+import {compatibleVideo} from './videoCompat3.js?v=20261226-aisle12';
 export {playlist};
-import {mediaOrigin} from './r2Config3.js?v=20261226-mu11';
+import {mediaOrigin} from './r2Config3.js?v=20261226-aisle12';
 
 export async function cloudList(origin,signal){
   if(!origin)return null;
@@ -27,7 +27,7 @@ export async function cloudList(origin,signal){
 }
 
 // Suspend the screen over the front-right island, clear of its sign and the ceiling.
-export const television={x:3.6,y:4.59,z:2.42,yaw:-.37,w:4.64,h:2.61};
+export const television={x:5.82,y:4.59,z:2.02,yaw:-.16,w:4.64,h:2.61};
 const base=new URL('../media/',import.meta.url);
 export function fitVideo(w,h,vw,vh){
   const scale=Math.min(w/vw,h/vh);

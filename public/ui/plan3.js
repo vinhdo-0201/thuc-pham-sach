@@ -1,19 +1,21 @@
+import {cabinets} from './chilled3.js';
 // Shop coordinates in metres. Front faces local +Z.
 export const booths=[
- ['veg','Rau củ','Rau củ',-3.92,1.66,.34,'#287450','carrot'],
- ['fruit','Trái cây','Trái cây',3.92,1.66,-.34,'#c34b35','cherry'],
+ ['veg','Rau củ','Rau củ',-5.82,1.05,0,'#287450','carrot'],
+ ['fruit','Trái cây','Trái cây',5.82,1.05,0,'#c34b35','cherry'],
  ['pay','Thanh toán','',0,-4.92,0,'#19584b','basket'],
- ['meat','Thịt tươi','Thịt tươi',-5.75,-4.1,.32,'#943e35','beef'],
- ['fish','Hải sản','Hải sản tươi',5.75,-4.1,-.32,'#2e6881','fish'],
- ['grain','Trứng & Gạo','Trứng & ngũ cốc',-6.35,8.32,Math.PI-.54,'#9e5e24','wheat'],
- ['bean','Đậu hũ','Đậu & chế phẩm',-3.78,12.65,Math.PI,'#567345','leaf'],
- ['tin','Đồ hộp','Thịt hộp & chế biến',3.78,12.65,Math.PI,'#365d79','box'],
- ['meal','Món chín','Món chín',6.35,8.32,Math.PI+.6,'#a34826','drumstick']
-].map(([id,name,category,x,z,angle,color,icon])=>{
-  const w=id==='pay'?4.5:['tin','bean'].includes(id)?3.75:4.46;
+ ['meat','Thịt tươi','Thịt tươi',-5.82,-4.45,0,'#943e35','beef'],
+ ['fish','Hải sản','Hải sản tươi',5.82,-4.45,0,'#2e6881','fish'],
+ ['grain','Trứng & Gạo','Trứng & ngũ cốc',-5.82,6.95,Math.PI,'#9e5e24','wheat'],
+ ['bean','Đậu hũ','Đậu & chế phẩm',-5.82,12.45,Math.PI,'#567345','leaf'],
+ ['tin','Đồ hộp','Thịt hộp & chế biến',5.82,12.45,Math.PI,'#365d79','box'],
+ ['meal','Món chín','Món chín',5.82,6.95,Math.PI,'#a34826','drumstick'],
+ ...cabinets.map(({id,name,side,z,color})=>[id,name,name,side*15.12,z,-side*Math.PI/2,color,'box',true])
+].map(([id,name,category,x,z,angle,color,icon,chilled=false])=>{
+  const w=chilled?4.818:id==='pay'?4.5:4.46;
   const co=Math.cos(angle),si=Math.sin(angle);
   const spot=(u,d)=>({x:x+co*u+si*d,z:z+co*d-si*u});
-  return {id,name,category,x,z,angle,color,icon,w,co,si,spot,front:spot(0,2.07),anchor:spot(0,1.16)};
+  return {id,name,category,x,z,angle,color,icon,chilled,w,co,si,spot,front:spot(0,2.07),anchor:spot(0,chilled?.62:1.16)};
 });
 export const bounds={left:-14.12,right:14.12,top:-11.94,bottom:20.42};
 // Positive Z faces the street. Only a staff walker can cross the loading threshold.
@@ -23,16 +25,16 @@ export const entry={id:'entry',name:'Cửa trước',front:lobby,anchor:{x:0,z:f
 export const exit={id:'exit',name:'Ra cửa trước',front:street,anchor:entry.anchor,angle:Math.PI};
 export const dock={id:'dock',name:'Xe giao hàng',front:unloading,anchor:{x:0,z:-12.45},angle:0};
 export const destinations=[...booths,entry,exit,dock];
-export const plants=[[-8.8,-5.65],[8.8,-5.65],[-5.57,-7.4],[5.57,-7.4],[-6.96,2.4],[6.96,2.4],[-8.55,9.8],[8.55,9.8],[-6.64,12.8],[6.64,12.8]];
+export const plants=[-1,1].flatMap(side=>[[5.82*side,-7.36],...[-4.45,1.05,6.95,12.45].map(z=>[side*8.83,z])]);
 // Entry pose and preferred first shelf for each independent shopper.
 export const visitors=[
-  [-3.415,4.295,2.91,'veg'],[5.11,-1.42,2.85,'fish'],
+  [-4.48,3.98,2.91,'veg'],[5.11,-1.42,2.85,'fish'],
   [2.07,-1.9,-2.33,'meat'],[-5.25,17.55,1.58,'grain'],
-  [3.25,4.315,-2.91,'fruit'],[-3.19,9.77,-.23,'bean'],
-  [3.27,9.51,.24,'tin'],[5.68,5.48,.32,'meal'],
+  [4.51,3.94,-2.91,'fruit'],[-3.19,9.77,-.23,'bean'],
+  [3.27,9.51,.24,'tin'],[5.68,4.99,.32,'meal'],
   [-5.46,-1.43,-2.8,'meat'],
-  [-7.62,5.62,2.5,'grain'],[7.86,3.26,-2.12,'fruit'],
-  [2.05,10.58,.54,'tin'],[-2.29,7.56,-.42,'bean']
+  [-9.53,4.17,-1.5,'soda'],[9.52,3.38,1.5,'fizz'],
+  [9.46,9.99,1.5,'nut'],[-9.46,9.94,-1.5,'milk']
 ];
 export function local(b,x,z){
   return [(x-b.x)*b.co-(z-b.z)*b.si,(x-b.x)*b.si+(z-b.z)*b.co];
@@ -44,7 +46,7 @@ export const register=checkout.spot(0,-.445);
 function solid(b,back,front){
   return {...b,...b.spot(0,(back+front)/2),depth:(front-back)/2};
 }
-const stalls=booths.filter(b=>b!==checkout).map(b=>solid(b,-1.13,1.025));
+const stalls=booths.filter(b=>b!==checkout&&!b.chilled).map(b=>solid(b,-1.13,1.025));
 // Thick jambs in the floor plan keep click-to-walk and the analog stick in sync.
 const wall=(x,z,w,depth)=>({x,z,w,depth,si:0,co:1});
 const split=(z,gap)=>[-1,1].map(s=>wall(s*(7.56+gap/2),z,15.12-gap,.14));

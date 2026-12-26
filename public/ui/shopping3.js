@@ -140,9 +140,10 @@ function holders(a,c,pay){
   const bag={p:desk(.355,1.083,.311),q:rot(Math.PI)};
   if(pay){
     const release=step(paid,.13,.51),out=step(paid,.51,1.39);
-    basket.p.lerp(desk(.355+.86*out,1.049,.778),release);
+    basket.p.lerp(desk(.355+c.counterX+.86*out*(c.counterX>0?-1:1),1.049,.778),release);
     basket.q.slerp(rot(Math.PI),release);
     bag.p.z+=.483*step(paid,1,1.56);
+    bag.p.x+=c.counterX*step(paid,1,1.56);
     // The wrist has already met the handle before load transfer. Keep the
     // bag vertical on the counter, then let its inertia take over in the air.
     const catchUp=step(paid,1.56,till.pickup);
@@ -169,16 +170,16 @@ export function supportBasket(a,c){
   if(paying){
     const release=band(p.paid,-.17,.49,.51,.96);
     const collect=step(p.paid,.99,1.56);
-    grip.lerp(desk(.355+gripOffset,1.313,.778),release);
+    grip.lerp(desk(.355+c.counterX+gripOffset,1.313,.778),release);
     const lift=step(p.paid,till.pickup,1.89),pull=step(p.paid,1.79,2.07);
-    grip.lerp(desk(.355+.098*pull,1.34+.084*lift-.044*pull,.794+.478*pull),collect);
+    grip.lerp(desk(.355+c.counterX*collect+.098*pull,1.34+.084*lift-.044*pull,.794+.478*pull),collect);
   }
   if(paying&&p.paid>2.05){
     // Blend directly from the clear-of-counter point to the low walking
     // pose, without a second detour to the chest.
     const wrist=a.arms[0].wrist;
     const rest=a.handle.getWorldPosition(V());
-    const raised=desk(.453,1.38,1.272);
+    const raised=desk(.453+c.counterX,1.38,1.272);
     const turn=rot(a.body.rotation.y).multiply(new Quaternion().setFromAxisAngle(axisX,-.98));
     turn.slerp(wrist.getWorldQuaternion(new Quaternion()),1-u);
     const point=raised.lerp(rest,1-u);
@@ -192,7 +193,7 @@ function selection(a,c,goods,basket){
   const shelf=source.bin.getWorldPosition(V());
   const seat=inHolder(basket,index,h);
   const examine=a.body.localToWorld(V(.118,1.245,.381));
-  const clear=offset(shelf,rot(c.shelf.angle),0,.044,1.091-c.target.depth);
+  const clear=offset(shelf,rot(c.shelf.angle),0,.044,(c.shelf.chilled?.659:1.091)-c.target.depth);
   const over=seat.clone();over.y=basket.p.y+.169+h;
   let pt;
   if(t<take.clear)pt=arc(shelf,clear,step(t,take.contact,take.clear),.018);
@@ -214,7 +215,7 @@ function unload(a,c,i,holder,h,pay){
   const t=tillTime(c,i);
   const seat=inHolder(basket,i,h),inBag=inHolder(bag,i,h,true);
   const over=seat.clone();over.y=basket.p.y+.167+h;
-  const feed=desk(-.214,.959+h,.81),reader=desk(-.188,.965+h,.333);
+  const feed=desk(-.214+c.counterX,.959+h,.81),reader=desk(-.188,.965+h,.333);
   const scanned=desk(.113,1.031+h,.33);
   const top=inBag.clone();top.y=1.297+h;
   let pt,turn=0;
@@ -231,7 +232,7 @@ function unload(a,c,i,holder,h,pay){
     if(u)reach(a,1,palm,mix(-.29,-1.08,step(t,till.raise,till.belt)),u,band(t,.22,.37,1.07,1.3));
     if(pay.paid>0){
       const tap=band(pay.paid,.05,.54,.73,1.17);
-      reach(a,1,desk(-.469,1.179,.812),-1.34,tap,tap);
+      reach(a,1,desk(-.469+c.counterX,1.179,.812),-1.34,tap,tap);
     }
   }
   turn=step(t,till.raise,till.belt);
