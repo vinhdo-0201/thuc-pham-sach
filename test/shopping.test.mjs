@@ -154,7 +154,9 @@ test('Tay chạm đúng mẫu trên kệ, khách giữ đủ ba món đến khi 
   const a=model.people[0],c=crowd.customers[0];
   a.life=null;
   let seen=0,paid=0,scans=0,previousBag,contacts=0;
-  for(let i=0;i<24*100&&c.visible;i++){
+  // Include the extra checkout time for the larger FIFO, including departure.
+  const visitLimit=100+(crowd.customers.length-9)*(till.start+till.period+till.leave);
+  for(let i=0;i<24*visitLimit&&c.visible;i++){
     crowd.step(1/24,street);
     if(!c.visible)break;
     a.body.position.set(c.x,0,c.z);a.body.rotation.y=c.face;

@@ -1,13 +1,14 @@
-import {createAudit} from './audit3.js?v=20261226-safe10';
-import {booths,dock} from './plan3.js?v=20261226-safe10';
-import { createPractice } from './store3.js?v=20261226-safe10';
-import { createTour, tourView } from './tour3.js?v=20261226-safe10';
+import {mobile} from './device3.js?v=20261226-mu11';
+import {createAudit} from './audit3.js?v=20261226-mu11';
+import {booths,dock} from './plan3.js?v=20261226-mu11';
+import { createPractice } from './store3.js?v=20261226-mu11';
+import { createTour, tourView } from './tour3.js?v=20261226-mu11';
 import { esc, ico, money } from './kit.js?v=20261212-2';
 
 const labels = {pending:'Chờ xác nhận', confirmed:'Đang chuẩn bị', completed:'Đã giao', cancelled:'Đã hủy'};
 const paymentName = {cash:'Tiền mặt',card:'Thẻ mô phỏng'};
 const code = order => 'M' + String(order.id).padStart(3,'0');
-import {productPhoto} from './assortment3.js?v=20261226-safe10';
+import {productPhoto} from './assortment3.js?v=20261226-mu11';
 const photo = p => `<img src="${productPhoto(p.sku)}" alt="${esc(p.name)}">`;
 const action = (id,text,style='shop-primary') => `<button class="${style}" data-demo="${id}">${text}</button>`;
 const demoNote = '<p class="demo-note">Đây là đơn thử. Không thu tiền hoặc giao hàng thật.</p>';
@@ -240,4 +241,23 @@ export function mountDemo(slot){
 }
 
 const standalone=document.querySelector('#market-3d[data-standalone]');
-if(standalone)mountDemo(standalone);
+function startStandalone(slot){
+  if(!mobile)return mountDemo(slot);
+  // A killed Safari tab may reload without pagehide. Break the retry loop
+  // before creating another graphics context. Explicit navigation clears it.
+  const key='ktp-market-start-v1';
+  const safe=new URLSearchParams(location.search).get('quality')==='low';
+  let previous;
+  try{previous=JSON.parse(sessionStorage.getItem(key))}catch{}
+  function clear(){try{sessionStorage.removeItem(key)}catch{}}
+  if(previous?.time>Date.now()-120000&&(!safe||previous.safe)){
+    slot.innerHTML='<section class="tour-recovery"><strong>Lần mở siêu thị 3D trước bị gián đoạn.</strong><a href="?quality=low">Mở lại ở chế độ Mượt</a><a href="/thuc-pham-sach/">Về cửa hàng</a></section>';
+    slot.addEventListener('click',clear,{once:true});
+    return;
+  }
+  try{sessionStorage.setItem(key,JSON.stringify({time:Date.now(),safe}))}catch{}
+  window.addEventListener('pagehide',clear,{once:true});
+  slot.addEventListener('market-ready',()=>setTimeout(clear,6000),{once:true});
+  return mountDemo(slot);
+}
+if(standalone)startStandalone(standalone);

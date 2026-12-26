@@ -1,3 +1,4 @@
+import { mobile } from './device3.js';
 import { request as api, imageURL } from './session.js';
 import { accountForm, walletMarkup } from './member.js';
 import { esc, ico, num, money, fuzzy, options, dateVN } from './kit.js';
@@ -98,8 +99,20 @@ let tour = null;
 async function setupTour() {
   const slot = document.querySelector('#market-3d');
   if (!slot) return;
+  // Avoid keeping the photo catalogue and a second WebGL surface active together.
+  if (mobile) {
+    slot.innerHTML = `<a class="tour-entry" href="/cho-3d.html">
+      <svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true">
+        <path fill="#bd2034" d="M22 6 10 11 2 27l11 6 4-6v31h30V27l4 6 11-6-8-16L42 6Z"/>
+        <path fill="#fff" d="M22 6q10 13 20 0l-4-1q-6 6-12 0ZM3 25l11 6-1 2-11-6Zm58 0-11 6 1 2 11-6ZM24 21h16v4l-9 21h-6l9-20H24Z"/>
+      </svg>
+      <span><strong>Vào siêu thị 3D</strong><small>Thử mua sắm hoặc làm thu ngân</small></span>
+      ${ico('chevron', 19)}</a>`;
+    if (location.hash === '#market-3d') slot.scrollIntoView({ block: 'start' });
+    return;
+  }
   try {
-    const { mountDemo } = await import('./demo3.js?v=20261226-safe10');
+    const { mountDemo } = await import('./demo3.js?v=20261226-mu11');
     if (!slot.isConnected) return;
     tour = mountDemo(slot);
     if (location.hash === '#market-3d') slot.scrollIntoView({ block: 'start' });

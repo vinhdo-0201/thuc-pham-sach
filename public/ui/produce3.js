@@ -3,7 +3,7 @@ import {SphereGeometry} from './lib/three.core.min.js';
 import {mobile,shape,group,tube,ball,shade,image,seeded,tau} from './mesh3.js';
 
 function profile(fn,n=16){
-  const geo=new SphereGeometry(1,mobile?Math.min(10,n):n,mobile?6:12);
+  const geo=new SphereGeometry(1,mobile?Math.min(8,n):n,mobile?5:12);
   const p=geo.attributes.position;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i);

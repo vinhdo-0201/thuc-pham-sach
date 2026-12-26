@@ -1,6 +1,7 @@
 import {Group,Vector3,Matrix4,Matrix3,BoxGeometry,SphereGeometry,CylinderGeometry,TorusGeometry,PlaneGeometry,CapsuleGeometry} from './lib/three.core.min.js';
 import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js';
-export const mobile=!!globalThis.matchMedia?.('(pointer: coarse)')?.matches;
+import {mobile} from './device3.js';
+export {mobile};
 const models=new Map();
 const reuse=(key,fn)=>{if(!models.has(key))models.set(key,fn());return models.get(key)};
 const sunlight=new Matrix3(),localNormal=new Vector3();
@@ -42,9 +43,10 @@ export function plane(p,x,y,z,w,h,texture,rx=0,ry=0,rz=0){
   const o=shape(p,flat,x,y,z,w,h,1,'#ffffff',rx,ry,rz);o.pic=texture;o.unlit=true;return o;
 }
 export function image(w,h,fn,full=false){
-  const canvas=document.createElement('canvas');const scale=mobile&&!full?Math.min(1,(w>2.6*h?384:256)/Math.max(w,h)):1;
+  const canvas=document.createElement('canvas');const scale=mobile&&!full?Math.min(1,(w>2.6*h?256:w===h?256:160)/Math.max(w,h)):1;
   canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
   const c=canvas.getContext('2d',{willReadFrequently:true});
+  if(!c)throw Error('Không đủ bộ nhớ để vẽ cửa hàng.');
   if(!c.roundRect)c.roundRect=(x,y,w,h)=>c.rect(x,y,w,h);
   if(scale<1)c.scale(canvas.width/w,canvas.height/h);
   fn(c,w,h);return canvas;
@@ -124,7 +126,10 @@ function material(o,gate,node){
 }
 // Bake the light on the mesh normals, weld each static subscene into one draw per texture.
 // Moving limbs retain their own transform. No scene graph traversal per frame for scenery.
-export function bake(root){
+export function bake(root,gpuOnly=false){
+  // CPU rasterization needs baked RGB. On mobile WebGL only position and
+  // UVs need float precision. Albedo and normals already live in surface.
+  const compact=mobile&&gpuOnly;
   root.updateMatrixWorld(true);
   const packets=[],clamp=v=>Math.min(255,v);
   function visit(node,gate,dark,avatar=false){
@@ -152,7 +157,8 @@ export function bake(root){
     // Write each batch directly into its final buffers. Growing JS arrays and
     // then copying every vertex doubled peak memory on the long fridge walls.
     for(const b of set.values()){
-      b.data=new Float32Array(b.vertices*8);
+      b.stride=compact?5:8;
+      b.data=new Float32Array(b.vertices*b.stride);
       b.surface=new Uint8ClampedArray(b.vertices*8);
       b.idx=mobile&&b.vertices<65536?new Uint16Array(b.indices):new Uint32Array(b.indices);
       let off=0,index=0;
@@ -162,17 +168,28 @@ export function bake(root){
         const color=parseInt(o.tint.slice(1),16),r=color>>16,g=color>>8&255,blue=color&255;
         mx.multiplyMatrices(inv,o.matrixWorld);
         const kind=material(o,gate,node);
-        if(o.pic&&kind===finish.produce&&o.geo.type==='SphereGeometry'){
+        if(!mobile&&o.pic&&kind===finish.produce&&o.geo.type==='SphereGeometry'){
           const {widthSegments:w,heightSegments:h}=o.geo.parameters;
           if(!(w%2||h%2))(b.profiles??=[]).push([off,w,h]);
         }
         normal.getNormalMatrix(mx);
-        sunlight.getNormalMatrix(o.matrixWorld);
+        if(!compact)sunlight.getNormalMatrix(o.matrixWorld);
         for(let i=0;i<position.count;i++){
           V.fromBufferAttribute(position,i).applyMatrix4(mx);b.min.min(V);b.max.max(V);
           N.fromBufferAttribute(norm,i);
           localNormal.copy(N).applyNormalMatrix(normal);
           const ao=kind===finish.produce?.83+.17*N.y:kind===finish.skin?.95+.05*N.y:1;
+          const red=r*(tones?tones.getX(i):1);
+          const green=g*(tones?tones.getY(i):1);
+          const navy=blue*(tones?tones.getZ(i):1);
+
+          const a=8*(off+i),s=b.surface,d=b.data;
+          s[a]=127.5*(1+localNormal.x);s[a+1]=127.5*(1+localNormal.y);s[a+2]=127.5*(1+localNormal.z);
+          s[a+3]=kind;s[a+4]=red;s[a+5]=green;s[a+6]=navy;s[a+7]=255*ao;
+          const pos=b.stride*(off+i);
+          d[pos]=V.x;d[pos+1]=V.y;d[pos+2]=V.z;
+          if(!stamp||o.pic){d[pos+b.stride-2]=uv.getX(i);d[pos+b.stride-1]=1-uv.getY(i)}
+          if(compact)continue;
           N.applyNormalMatrix(sunlight);
           const sun=Math.max(0,-.54*N.x+.77*N.y+.349*N.z);
           const rim=Math.max(0,.7*N.x+.5*N.y-.5*N.z);
@@ -181,17 +198,8 @@ export function bake(root){
           const warmth=o.unlit?0:.13*sun+.036*N.y;
           const gloss=kind===finish.metal?48:kind===finish.produce?32:kind===finish.hair?13:10;
           const glow=o.unlit?0:Math.pow(sun,12)*gloss+Math.pow(rim,10)*(curved?17:9);
-          const red=r*(tones?tones.getX(i):1);
-          const green=g*(tones?tones.getY(i):1);
-          const navy=blue*(tones?tones.getZ(i):1);
-
-          const a=8*(off+i),s=b.surface,d=b.data;
-          s[a]=127.5*(1+localNormal.x);s[a+1]=127.5*(1+localNormal.y);s[a+2]=127.5*(1+localNormal.z);
-          s[a+3]=kind;s[a+4]=red;s[a+5]=green;s[a+6]=navy;s[a+7]=255*ao;
-          d[a]=V.x;d[a+1]=V.y;d[a+2]=V.z;
           d[a+3]=clamp(red*(light+.16*warmth)+glow);d[a+4]=clamp(green*light+glow);
           d[a+5]=clamp(navy*(light-warmth+.047*!o.unlit)+glow);
-          if(!stamp||o.pic){d[a+6]=uv.getX(i);d[a+7]=1-uv.getY(i)}
         }
         if(o.geo.index)for(const i of o.geo.index.array)b.idx[index++]=off+i;
         else for(let i=0;i<position.count;i++)b.idx[index++]=off+i;

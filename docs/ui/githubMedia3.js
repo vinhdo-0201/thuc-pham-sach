@@ -1,6 +1,6 @@
 // Public Pages serves media bytes under the same origin as the WebGL canvas.
 // GitHub's listing supplies names only. Never use a remote download URL or token.
-import {mediaName} from './videoFormats3.js?v=20261226-safe10';
+import {mediaName} from './videoFormats3.js?v=20261226-mu11';
 export const mediaRepo='vinhdo-0201/thuc-pham-sach';
 export const folder=kind=>'https://github.com/'+mediaRepo+'/upload/main/docs/media/'+kind;
 const root=new URL('../media/',import.meta.url);

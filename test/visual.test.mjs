@@ -13,7 +13,7 @@ import {readFile} from 'node:fs/promises';
 
 test('GLB chỉ dùng tên đã đăng ký trong cửa hàng, bỏ qua vai chưa đăng ký và từ chối phụ thuộc ngoài',async()=>{
   assert.equal(shopperRoles.length,visitors.length);
-  assert.equal(new Set(Object.values(roles)).size,visitors.length+1);
+  assert.equal(new Set(Object.values(roles)).size,10);
   for(const id of shopperRoles)assert.match(roles[id],/^customer-[a-z]+\.glb$/);
   assert.equal(roles.cashier,'cashier.glb');
   const loader=new AssetLoader(1);
@@ -79,7 +79,7 @@ test('Trạng thái clip theo đúng đồng hồ giao dịch và không đổi 
 });
 
 test('Làn chờ không đi xuyên nhau, khách vẫn mua và rời quầy trong 5 phút',()=>{
-  assert.equal(visitors.length,9);
+  assert.equal(visitors.length,13);
   for(let i=0;i<visitors.length;i++){
     const p=queuePoint(i);assert.ok(open(p.x,p.z));
     if(i)assert.ok(Math.abs(p.z-queuePoint(i-1).z-queuePitch)<1e-6);

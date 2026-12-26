@@ -1,6 +1,6 @@
 import {CanvasTexture,MeshStandardMaterial,SRGBColorSpace,RepeatWrapping,
   LinearMipmapLinearFilter,Float32BufferAttribute,Color} from './lib/three.core.min.js';
-import {image,group,box,tube,hoop,half} from './mesh3.js?v=20261226-safe10';
+import {mobile,image,group,box,tube,hoop,half} from './mesh3.js?v=20261226-mu11';
 
 const gold='#ffcc54',navy='#191e2b',cream='#fff6de';
 const face='px "DejaVu Sans",Arial,sans-serif';
@@ -25,10 +25,45 @@ function crest(c,x,y){
   for(const d of [-1,1]){c.beginPath();c.arc(d*18,6,3,0,2*Math.PI);c.fill()}
   c.fillText('UNITED',0,25,31);c.restore();
 }
+// Draw each motif on both UV panels, leaving a readable field behind the number.
+function motif(c,k,back){
+  c.save();
+  c.globalAlpha=back?.52:1;
+  if(k.style==='night'){
+    for(let i=-5;i<=5;i++)for(const s of [-1,1])
+      stroke(c,'#e0b86560',3,[[i*78,0],[i*78+s*300,660]]);
+    c.fillStyle='#e3b457';c.fillRect(-256,513,512,9);
+  }else if(k.style==='treble'){
+    for(const s of [-1,1]){
+      stroke(c,'#20202d',44,[[s*214,26],[s*114,92],[s*188,239]]);
+      stroke(c,cream,9,[[s*203,57],[s*139,98],[s*192,215]]);
+    }
+    c.fillStyle='#850820';c.fillRect(-256,456,512,88);
+  }else if(k.style==='halves'){
+    c.fillStyle='#f8c238';c.fillRect(-256,0,256,665);
+    c.fillStyle='#123d32';c.fillRect(-256,245,512,99);
+    for(let i=0;i<3;i++)stroke(c,'#12533e',6,[[-10-i*13,0],[-10-i*13,610]]);
+  }else if(k.style==='ice'){
+    for(let y=0;y<648;y+=84){
+      for(let x=-240;x<=204;x+=80)
+        stroke(c,'#2678b23a',19,[[x-40,y],[x,y+42],[x+40,y]]);
+    }
+    stroke(c,k.trim,10,[[-221,394],[220,524]]);
+    stroke(c,'#c61d3e',7,[[-221,410],[220,540]]);
+  }else if(k.style==='wine'){
+    for(let y=62;y<570;y+=55)
+      stroke(c,'#f45853a0',20,[[-232,y-88],[0,y],[232,y-88]]);
+    stroke(c,k.trim,6,[[-224,349],[0,435],[224,349]]);
+  }else if(k.style==='royal'){
+    stroke(c,'#0b2558',82,[[-225,90],[225,521]]);
+    for(const dy of [-52,52])stroke(c,dy>0?k.trim:cream,10,[[-225,90+dy],[225,521+dy]]);
+  }
+  c.restore();
+}
 export function jerseyCanvas(k,size=1024){
   return image(size,size,c=>{
     c.scale(size/1024,size/1024);
-    const retro=k.style==='retro',away=k.style==='away';
+    const retro=k.style==='retro',away=k.style==='away'||k.style==='ice';
     const trim=k.trim,ink=k.ink;
     c.fillStyle=k.red;c.fillRect(0,0,1024,1024);
     for(const back of [false,true]){
@@ -42,6 +77,7 @@ export function jerseyCanvas(k,size=1024){
         stroke(c,'#60092250',33,[[-246,162],[0,358],[246,162]]);
         stroke(c,'#eea84761',3,[[-246,187],[0,383],[246,187]]);
       }
+      motif(c,k,back);
       const glow=c.createLinearGradient(-182,0,182,0);
       for(const [at,col] of [[0,'#16031d55'],[.18,'#18041600'],[.42,'#fff4e817'],[.63,'#30052400'],[.91,'#1b092228'],[1,'#22092255']])glow.addColorStop(at,col);
       c.fillStyle=glow;c.fillRect(-256,0,512,657);
@@ -71,14 +107,14 @@ export function jerseyCanvas(k,size=1024){
           c.save();c.translate(-48,262);c.rotate(-.59);c.strokeStyle='#c5b98f';c.lineWidth=4;c.strokeRect(-14,-10,28,20);c.restore();
         }
       }else{
-        c.strokeStyle=away?cream:'#660516';c.lineWidth=6;c.lineJoin='round';
+        c.strokeStyle=away?cream:k.style==='halves'?k.red:'#660516';c.lineWidth=6;c.lineJoin='round';
         c.fillStyle=ink;c.font='900 49'+face;
         const name=k.name.toUpperCase(),n=String(k.number);
         // The long hair of the first supporter covers the shoulder blades.
         const baseline=k.role==='female'?235:182;
         c.strokeText(name,0,baseline,241);c.fillText(name,0,baseline,241);
         c.font=(k.role==='female'?'900 216':'900 276')+face;c.lineWidth=12;c.strokeText(n,0,419,218);
-        c.strokeStyle=away?trim:gold;c.lineWidth=5;c.strokeText(n,0,419,218);c.fillText(n,0,419,218);
+        c.strokeStyle=away?trim:k.style==='halves'?k.red:gold;c.lineWidth=5;c.strokeText(n,0,419,218);c.fillText(n,0,419,218);
         c.font='bold 14'+face;c.fillText('M U F C',0,453);
       }
       c.restore();
@@ -91,7 +127,7 @@ export function jerseyCanvas(k,size=1024){
     }
     c.fillStyle=k.red;c.fillRect(0,740,1024,18);
     c.fillStyle='#ffffee19';
-    for(let y=0;y<1024;y+=5)for(let x=(y%2)*2;x<1024;x+=5)c.fillRect(x,y,1,2);
+    if(!mobile)for(let y=0;y<1024;y+=5)for(let x=(y%2)*2;x<1024;x+=5)c.fillRect(x,y,1,2);
   });
 }
 

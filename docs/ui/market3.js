@@ -1,17 +1,17 @@
-import {createAisles,buyerTrolley} from './carts3.js?v=20261226-safe10';
-import {mountTV} from './media3.js?v=20261226-safe10';
-import {kitFor} from './manutdKits3.js?v=20261226-safe10';
-import {addAccessories} from './jersey3.js?v=20261226-safe10';
-import {scaleAtTill,cabinetDetails,garnish,drinks,divider,foliage,counterShadows} from './storeEnvironment3.js?v=20261226-safe10';
-import {outfitCart,catalogue} from './shopping3.js?v=20261226-safe10';
-import {buildExterior} from './arrival3.js?v=20261226-safe10';
-import {mats} from './life3.js?v=20261226-safe10';
-import {stockBin,shelfProducts,rackOrigin} from './shelf3.js?v=20261226-safe10';
-import {orchard} from './produce3.js?v=20261226-safe10';
-import {fitRegister} from './register3.js?v=20261226-safe10';
-import {person} from './people3.js?v=20261226-safe10';
-import {mobile,box,ball,tube,plane,group,half,tau,hoop,image,shade,seeded,bake} from './mesh3.js?v=20261226-safe10';
-import {booths,plants,visitors,register,frontZ,backZ} from './plan3.js?v=20261226-safe10';
+import {createAisles,buyerTrolley} from './carts3.js?v=20261226-mu11';
+import {mountTV} from './media3.js?v=20261226-mu11';
+import {kitFor} from './manutdKits3.js?v=20261226-mu11';
+import {addAccessories} from './jersey3.js?v=20261226-mu11';
+import {scaleAtTill,cabinetDetails,garnish,drinks,divider,foliage,counterShadows} from './storeEnvironment3.js?v=20261226-mu11';
+import {outfitCart,catalogue} from './shopping3.js?v=20261226-mu11';
+import {buildExterior} from './arrival3.js?v=20261226-mu11';
+import {mats} from './life3.js?v=20261226-mu11';
+import {stockBin,shelfProducts,rackOrigin} from './shelf3.js?v=20261226-mu11';
+import {orchard} from './produce3.js?v=20261226-mu11';
+import {fitRegister} from './register3.js?v=20261226-mu11';
+import {person} from './people3.js?v=20261226-mu11';
+import {mobile,box,ball,tube,plane,group,half,tau,hoop,image,shade,seeded,bake} from './mesh3.js?v=20261226-mu11';
+import {booths,plants,visitors,register,frontZ,backZ} from './plan3.js?v=20261226-mu11';
 const pi=Math.PI,white='#fff5d9',wood='#ad6639',oak='#ca884d',honey='#e8ad68',trim='#75422b',pine='#175641',gold='#eabb6e';
 const lamp=[1,.96,.76],skyline=[.28,.385,.58],signLight=[.86,.86,.95];
 let rand=seeded(),harvest;
@@ -631,11 +631,26 @@ function canopy(g,b){
   }
   for(let j=-3;j<=3;j++)box(g,0,y+.159,j*.205-.061,w+.125,.033,.173,oak).pic=slat;
 }
+// The synchronous path remains useful for the desktop and the software renderer.
 export function buildMarket(products=[],photos){
+  const steps=marketSteps(products,photos);
+  let step;
+  do{step=steps.next()}while(!step.done);
+  return step.value;
+}
+export function* marketSteps(products=[],photos,gpuOnly=false){
   const items=new Map(products.map(p=>[p.sku,p])),tickets=[];
   rand=seeded();materials();harvest=orchard();
-  const world=group(null,0,0,0,0,true);
+  // Bake independent sections before allocating the next one. Only the
+  // moving skeletons and packed buffers survive each frame boundary.
+  const root=group(null,0,0,0,0,true),draws=[];
+  let world=mobile?group(root,0,0,0,0,true):root;
+  function commitSection(){
+    draws.push(...bake(world,gpuOnly));
+    world=group(root,0,0,0,0,true);
+  }
   const roomParts=room(world,photos);
+  if(mobile){commitSection();yield 'Đang chuẩn bị xe đẩy…'}
   roomParts.tv=mountTV(world);
   const aisles=createAisles(world);
   const scanner=group(world,0,.961,booths.find(b=>b.id==='pay').z+.318,0,true);
@@ -646,11 +661,14 @@ export function buildMarket(products=[],photos){
   box(changeCard,0,0,0,.085,.004,.056,'#315f86',.001);
   box(changeCard,-.018,.003,0,.017,.002,.012,gold);
   box(changeCard,.016,.003,.014,.033,.002,.004,white);
-  const stands=booths.map(b=>{
+  if(mobile){commitSection();yield 'Đang xếp hàng lên kệ…'}
+  const stands=[];
+  for(const b of booths){
     const node=group(world,b.x,0,b.z,b.angle,true);node.gate=true;
     casework(node,b,items,tickets,photos);canopy(node,b);
-    return {...b,node};
-  });
+    stands.push({...b,node});
+    if(mobile&&stands.length%3===0){commitSection();yield 'Đang xếp hàng · '+stands.length+'/'+booths.length}
+  }
   const visitorsStyle=[
     {style:'long',shirt:'#b35368',pants:'#f3d8b5',size:1,basket:true},
     {style:'short',shirt:'#6393b3',tone:'#f1e2d1',pants:'#394358',woman:false,locks:'#261d19',size:1.068},
@@ -660,14 +678,19 @@ export function buildMarket(products=[],photos){
     {style:'short',shirt:'#855880',tone:'#ffede4',pants:'#303b4b',woman:false,size:1.009},
     {style:'bun',glasses:true,shirt:'#5978af',tone:'#f5d6c2',pants:'#3e3946',size:.94,locks:'#201919'},
     {style:'short',shirt:'#287058',tone:'#e9c6b0',pants:'#414247',woman:false,size:1.056},
-    {style:'long',shirt:'#c76b46',pants:'#f6ceb7',size:.982,locks:'#4a2517'}
+    {style:'long',shirt:'#c76b46',pants:'#f6ceb7',size:.982,locks:'#4a2517'},
+    {style:'short',woman:false,shirt:'#137b54',pants:'#193830',size:1.084,tone:'#f3cbad',locks:'#1c1922'},
+    {style:'bun',shirt:'#f5ead3',pants:'#263552',size:.955,tone:'#ffebe1',locks:'#6c3528'},
+    {style:'short',woman:false,shirt:'#8e1223',pants:'#20242d',size:1.02,tone:'#e8c1a8',locks:'#3e241b'},
+    {style:'ponytail',shirt:'#246a94',pants:'#ece6d2',size:1.045,tone:'#ffdfce',locks:'#251121'}
   ];
-  const people=visitors.map(([x,z,yaw],i)=>{
+  const people=[];
+  for(const [i,[x,z,yaw]] of visitors.entries()){
     const kit=kitFor(i),style=visitorsStyle[i];
-    return person(world,x,z,yaw,{...style,kit,shirt:kit?.red||style.shirt,pants:kit?.pants||style.pants,basket:true,walking:true});
-  });
-  people.forEach(outfitCart);
-  people.forEach(addAccessories);
+    const shopper=person(world,x,z,yaw,{...style,kit,shirt:kit?.red||style.shirt,pants:kit?.pants||style.pants,basket:true,walking:true});
+    outfitCart(shopper,i);addAccessories(shopper);people.push(shopper);
+    if(mobile&&people.length%3===0){commitSection();yield 'Đang đón khách · '+people.length+'/'+visitors.length}
+  }
   const employee={style:'bun',shirt:'#faf9f4',pants:'#43372b',employee:true};
   const cashier=person(world,register.x,register.z,0,employee);
   people.push(cashier);
@@ -718,6 +741,7 @@ export function buildMarket(products=[],photos){
     }
   }
   const showSale=stands.find(b=>b.id==='pay').node.showSale;
-  const draws=bake(world),goods=catalogue(stands,draws);
-  return {world,stands,people,aisles,trolley,roster:[...people,...aisles.people,player],cashier,player,seller,shadow,trail,target,scanner,changeCard,showSale,...roomParts,draws,goods,updatePrices};
+  draws.push(...bake(world,gpuOnly));
+  const goods=catalogue(stands,draws);
+  return {world:root,stands,people,aisles,trolley,roster:[...people,...aisles.people,player],cashier,player,seller,shadow,trail,target,scanner,changeCard,showSale,...roomParts,draws,goods,updatePrices};
 }

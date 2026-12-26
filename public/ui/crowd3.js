@@ -101,9 +101,19 @@ export function createCrowd(store,onChange=()=>{},atCounter=()=>false){
     c.items=[];c.packs=[];c.hand=null;c.item=null;c.target=null;
     c.stage='wait';c.clock=0;c.pause=4+rand()*7;
   }
+  // Do not send a paid customer into another shopper crossing the till.
+  function departureLane(c,player){
+    const free=side=>[...customers,player].every(v=>!v||v===c||v.visible===false||
+      v.x*side<.25||v.x*side>2.28||v.z< -4.3||v.z> -1.52);
+    return free(1)?1:free(-1)?-1:c.lane||1;
+  }
   function advance(c,dt,locked,player){
     const w=c.walker;
     if(c.stage==='pay'){
+      // Speed up automatic scanning under load. Keep manual approvals
+      // and the payment / bag handoff on their original clocks.
+      if(!attended()&&queue.length>=3&&c.clock<paymentStart(c.items.length))
+        dt+=Math.min(dt*.65,paymentStart(c.items.length)-c.clock);
       const prompt=pending();
       if(prompt){
         // Stop at the reader (or before the card tap), without rewinding a
@@ -133,6 +143,13 @@ export function createCrowd(store,onChange=()=>{},atCounter=()=>false){
       if(c.busy>1.8){
         c.route.unshift(c.shelf);
         return next(c,locked,player);
+      }
+    }
+    if(c.stage==='depart'&&c.clock>1.4&&Math.abs(c.x)<.65){
+      const lane=departureLane(c,player);
+      if(c.lane!==lane){
+        c.lane=lane;Object.assign(w.p,{x:c.x,z:c.z,face:c.face});
+        return go(c,'depart',checkout.spot(lane*1.34,1.92));
       }
     }
     if(w.walkingTo){
@@ -198,12 +215,21 @@ export function createCrowd(store,onChange=()=>{},atCounter=()=>false){
           const receipt=store.pay(c);
           queue.shift();
           if(receipt)onChange('sale',receipt);
-          c.lane=player&&player.x>.32&&player.x<2&&player.z<-.9&&player.z>-4.3?-1:1;
+          c.lane=departureLane(c,player);
           go(c,'depart',checkout.spot(c.lane*1.34,1.92));
         }
         break;
       }
-      case 'depart':return go(c,'exit',outward);
+      case 'depart':{
+        go(c,'exit',outward);
+        // A stationary player can block the one-person outbound lane.
+        // Take the outside of the produce rack before the queue backs up.
+        if(player&&player.z>-.64&&player.z<2.62&&Math.abs(player.x-c.lane*1.103)<playerSpace+(player.extraSpace||0)){
+          if(w.go(outward,[],[{x:c.lane*8.05,z:1.9}]))c.corridor=0;
+          else route(c);
+        }
+        break;
+      }
       case 'exit':return go(c,'outside',{x:.98+rand()*3.34,z:bounds.bottom});
       case 'wait':if(c.clock>=c.pause)arrive(c,player,locked);break;
     }

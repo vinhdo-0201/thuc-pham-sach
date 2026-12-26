@@ -1,11 +1,11 @@
-import {mobile,group,box,plane,image} from './mesh3.js?v=20261226-safe10';
+import {mobile,group,box,plane,image} from './mesh3.js?v=20261226-mu11';
 import {Vector3} from './lib/three.core.min.js';
-import {speakerGain,soundLevel} from './roomSound3.js?v=20261226-safe10';
-import {playlist,readFolder,onPages,withCompat} from './githubMedia3.js?v=20261226-safe10';
-import {mediaName} from './videoFormats3.js?v=20261226-safe10';
-import {compatibleVideo} from './videoCompat3.js?v=20261226-safe10';
+import {speakerGain,soundLevel} from './roomSound3.js?v=20261226-mu11';
+import {playlist,readFolder,onPages,withCompat} from './githubMedia3.js?v=20261226-mu11';
+import {mediaName} from './videoFormats3.js?v=20261226-mu11';
+import {compatibleVideo} from './videoCompat3.js?v=20261226-mu11';
 export {playlist};
-import {mediaOrigin} from './r2Config3.js?v=20261226-safe10';
+import {mediaOrigin} from './r2Config3.js?v=20261226-mu11';
 
 export async function cloudList(origin,signal){
   if(!origin)return null;
@@ -54,7 +54,7 @@ export function mountTV(world){
   box(tv,0,0,-.085,w+.147,h+.147,.17,'#10181c',.044);
   box(tv,0,-h/2-.033,.001,w+.042,.024,.014,'#25343a');
   box(tv,w/2-.084,-h/2-.036,.011,.045,.009,.009,'#9dfa76').unlit=true;
-  const pic=image(1920,1080,standby,true);
+  const pic=image(mobile?640:1920,mobile?360:1080,standby,true);
   pic.displayOnly=pic.stream=true;
   plane(tv,0,0,.006,w,h,pic).finish='screen';
   return {node:tv,pic};
@@ -260,7 +260,7 @@ function channel(section,listen,refresh){
   return {el,kind,replace,controls,unlock,position:sound.distance,get current(){return list[i]},
     dispose(){disposed=true;list=[];release();for(const url of converted.keys())forget(url);sound.dispose()}};
 }
-export function createMedia(surface,listen,focus,signal){
+export function createMedia(surface,listen,focus,signal,defer=false){
   const drawer=surface.querySelector('#media-player'),button=surface.querySelector('.media-toggle');
   let screen,stamp=-1,frame=-1;
   function poster(message){
@@ -271,8 +271,13 @@ export function createMedia(surface,listen,focus,signal){
   function syncRole(){for(const p of players)p.controls()}
   const tv=players[0].el;
   listen(tv,'loadeddata',()=>{frame=-1;stamp=-Infinity});
-  let generation=0,interval,active;
+  let generation=0,interval,active,enabled=!mobile;
+  function enable(){
+    if(enabled||signal.aborted)return;
+    enabled=true;reload();
+  }
   async function reload(force=false){
+    if(!enabled||signal.aborted)return;
     const version=++generation;
     active?.abort();
     const request=active=new AbortController();
@@ -319,6 +324,7 @@ export function createMedia(surface,listen,focus,signal){
     for(const p of players)p.position(factor);
   }
   function show(on){
+    if(on)enable();
     drawer.hidden=!on;button.setAttribute('aria-expanded',String(on));
     if(on)drawer.querySelector('button').focus({preventScroll:true});
     else button.focus({preventScroll:true});
@@ -331,17 +337,26 @@ export function createMedia(surface,listen,focus,signal){
   });
   listen(drawer,'keydown',e=>{e.stopPropagation();if(e.key==='Escape')show(false)});
   syncRole();if(!mobile)reload();
-  return {show,syncRole,position,get open(){return !drawer.hidden},attach(pic){
+  return {show,syncRole,position,enable,get open(){return !drawer.hidden},attach(pic){
     screen=pic;
     // Let the scene finish allocating its buffers before starting the video decoder.
-    if(mobile)requestAnimationFrame(()=>{if(!signal.aborted)reload()});
+    if(mobile&&!defer)requestAnimationFrame(enable);
     // Called by either rasterizer only when the panel is in its frustum.
     pic.sample=()=>{
       const now=performance.now();
-      if(tv.readyState>=2&&tv.videoWidth&&tv.videoHeight&&tv.currentTime!==frame&&now-stamp>=(mobile&&!surface.classList.contains('tv-view')?60:32)){
+      // Only allocate a Full HD upload surface in the dedicated TV view.
+      const small=mobile&&!surface.classList.contains('tv-view');
+      const w=small?640:1920,h=small?360:1080;
+      const resize=pic.width!==w;
+      if(tv.readyState>=2&&tv.videoWidth&&tv.videoHeight&&(resize||tv.currentTime!==frame&&now-stamp>=(small?65:32))){
+        if(resize){pic.width=w;pic.height=h}
         const c=pic.getContext('2d');
-        c.fillStyle='#090c0f';c.fillRect(0,0,pic.width,pic.height);
-        c.drawImage(tv,...fitVideo(pic.width,pic.height,tv.videoWidth,tv.videoHeight));
+        c.fillStyle='#090c0f';c.fillRect(0,0,w,h);
+        try{c.drawImage(tv,...fitVideo(w,h,tv.videoWidth,tv.videoHeight))}
+        catch(err){
+          if(err.name!=='InvalidStateError')throw err;
+          frame=-1;return false;
+        }
         frame=tv.currentTime;stamp=now;pic.pending=true;
       }
       const changed=pic.pending;pic.pending=false;return changed;

@@ -108,9 +108,9 @@ test('Chín khách và thu ngân có khớp riêng, khớp tay đúng tọa đ�
   assert.ok(total<18*1024*1024,'Tổng dung lượng của cả 10 GLB');
 });
 
-test('Chín khách có điểm xuất phát riêng và đi vòng nếu người chơi đứng sát lối ra',()=>{
+test('Mười ba khách có điểm xuất phát riêng và đi vòng nếu người chơi đứng sát lối ra',()=>{
   const s=createPractice(),crowd=createCrowd(s);
-  assert.equal(crowd.customers.length,9);
+  assert.equal(crowd.customers.length,13);
   for(const [i,[x,z]] of visitors.entries()){
     assert.ok(open(x,z));
     assert.equal(crowd.customers[i].x,x);

@@ -1,22 +1,22 @@
-import {mobile} from './mesh3.js?v=20261226-safe10';
-import {createPushCart,cartBay} from './pushCart3.js?v=20261226-safe10';
-import {createMedia,mediaView,tvDistance} from './media3.js?v=20261226-safe10';
-import {productPhoto} from './assortment3.js?v=20261226-safe10';
-import {views,times,createViews,playerView,limitTilt} from './views3.js?v=20261226-safe10';
-import {presets} from './lighting3.js?v=20261226-safe10';
-import {sockets} from './characterSystem3.js?v=20261226-safe10';
-import {watchView,subject,createWatch,simulationTime} from './watch3.js?v=20261226-safe10';
-import {registerState,till} from './timing3.js?v=20261226-safe10';
-import {counterView,createCounter} from './counter3.js?v=20261226-safe10';
-import {createCrowd} from './crowd3.js?v=20261226-safe10';
-import {createDelivery} from './delivery3.js?v=20261226-safe10';
-import {articulate,cratePose} from './people3.js?v=20261226-safe10';
+import {mobile} from './mesh3.js?v=20261226-mu11';
+import {createPushCart,cartBay} from './pushCart3.js?v=20261226-mu11';
+import {createMedia,mediaView,tvDistance} from './media3.js?v=20261226-mu11';
+import {productPhoto} from './assortment3.js?v=20261226-mu11';
+import {views,times,createViews,playerView,limitTilt} from './views3.js?v=20261226-mu11';
+import {presets} from './lighting3.js?v=20261226-mu11';
+import {sockets} from './characterSystem3.js?v=20261226-mu11';
+import {watchView,subject,createWatch,simulationTime} from './watch3.js?v=20261226-mu11';
+import {registerState,till} from './timing3.js?v=20261226-mu11';
+import {counterView,createCounter} from './counter3.js?v=20261226-mu11';
+import {createCrowd} from './crowd3.js?v=20261226-mu11';
+import {createDelivery} from './delivery3.js?v=20261226-mu11';
+import {articulate,cratePose} from './people3.js?v=20261226-mu11';
 import {PerspectiveCamera,Vector3} from './lib/three.core.min.js';
-import {shelfProducts} from './shelf3.js?v=20261226-safe10';
-import {buildMarket} from './market3.js?v=20261226-safe10';
-import {renderer} from './render3.js?v=20261226-safe10';
-import {booths,visitors,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261226-safe10';
-import {angleDelta,createWalker,ease} from './motion3.js?v=20261226-safe10';
+import {shelfProducts} from './shelf3.js?v=20261226-mu11';
+import {marketSteps} from './market3.js?v=20261226-mu11';
+import {renderer} from './render3.js?v=20261226-mu11';
+import {booths,visitors,bounds,floorTarget,local,checkout,register,frontZ,backZ,entry,exit,street,dock,destinations} from './plan3.js?v=20261226-mu11';
+import {angleDelta,createWalker,ease} from './motion3.js?v=20261226-mu11';
 import {ico} from './kit.js?v=20261212-2';
 
 const pi=Math.PI,clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
@@ -284,7 +284,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   }catch{}
   const joy=area.querySelector('#joystick');
   const events=new AbortController(),listen=(target,type,handler,opts={})=>target.addEventListener(type,handler,{...opts,signal:events.signal});
-  const media=createMedia(surface,listen,()=>selectView('tv'),events.signal,staff);
+  const media=createMedia(surface,listen,()=>selectView('tv'),events.signal,mobile&&safeStart);
   function leaveView(){
     angles.set(null);back.hidden=true;surface.classList.remove('view-mode','tv-view');dirty=true;
   }
@@ -297,6 +297,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       if(!chosen)return message('Đang chờ khách áo MU quay lại.');
       watch.set(chosen,true);return;
     }
+    if(id==='tv')media.enable();
     angles.set(id);
     if(!angles.current)return;
     back.hidden=false;surface.classList.add('view-mode');
@@ -834,8 +835,8 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     camera.updateProjectionMatrix();
     const sharp=quality==='ultra',lite=quality==='low';
     const density=window.devicePixelRatio||1;
-    const pixelBudget=ren.gpu?presets[quality].pixels:
-      high?(sharp?1950000:lite?490000:925000):(sharp?975000:lite?280000:525000);
+    const pixelBudget=ren.gpu?Math.min(presets[quality].pixels,mobile?950000:Infinity):
+      mobile?(high?270000:175000):high?(sharp?1950000:lite?490000:925000):(sharp?975000:lite?280000:525000);
     const ratio=ren.gpu?Math.min(presets[quality].dpr,Math.max(lite?1:sharp?1.5:1.2,density)):
       high?(sharp?2.35:lite?1.2:1.9):(sharp?1.32:1);
     const motionScale=watch.current?Math.max(scale,ren.gpu?.69:watch.rate<1?1:.85):scale;
@@ -849,7 +850,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     request=requestAnimationFrame(loop);
     if(contextLost){old=stamp;return}
     // Keep elapsed time for the next simulation step on high-refresh phones.
-    if(mobile&&ren.gpu&&stamp<nextDraw&&old)return;
+    if(mobile&&stamp<nextDraw&&old)return;
     const dialog=document.querySelector('dialog[open]');
     const atCounter=!!dialog?.classList.contains('panel-cash')&&surface.clientWidth>960;
     const desk=serving()&&dialog?.classList.contains('panel-orders');
@@ -899,17 +900,17 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
       if(perfCount>=25||perfTotal>.45&&perfCount>=4){
         const rate=perfCount/perfTotal;
         if(rate<14&&scale<.85)lightMotion=true;
-        if(rate>46&&scale>=.98)lightMotion=false;
+        if(rate>(mobile?26:46)&&scale>=.98)lightMotion=false;
         if(rate<19)scale=Math.max(.58,scale-.2);
-        else if(rate<(ren.gpu?42:26))scale=Math.max(.58,scale-.1);
-        else if(rate>(ren.gpu?55:38))scale=Math.min(1,scale+.075);
+        else if(rate<(mobile?23:ren.gpu?42:26))scale=Math.max(.58,scale-.1);
+        else if(rate>(mobile?27:ren.gpu?55:38))scale=Math.min(1,scale+.075);
         perfCount=0;perfTotal=0;
       }
     }
     // Watching the aisle with a stationary camera is still an animated
     // view. Cap lightweight phone rendering at about 30 Hz during foot traffic.
     const traffic=ren.gpu&&crowd.customers.some(c=>c.visible&&c.anim>.06);
-    nextDraw=stamp+(mobile&&ren.gpu?32:active?0:traffic?16:ren.gpu?33:130);
+    nextDraw=stamp+(mobile?(ren.gpu?32:80):active?0:traffic?16:ren.gpu?33:130);
     dirty=false;
   }
   listen(surface.querySelector('[data-sim-speed]'),'change',e=>{
@@ -933,7 +934,6 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     if(el.dataset.quality){
       const option=qualityOptions.find(([value])=>value===el.dataset.quality);
       if(!option)return;
-      if(mobile&&quality!=='low'&&option[0]==='low'&&scene)ren.attach?.(scene.roster);
       quality=option[0];scale=1;perfCount=0;perfTotal=0;lightMotion=false;
       try{localStorage.setItem(graphicsKey,mobile&&quality==='ultra'?'low':quality)}catch{}
       close();dirty=true;message('Hình ảnh · '+option[1]);return;
@@ -1014,7 +1014,10 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     listen(joy,event,e=>{if(e.pointerId===joyId)releaseStick()});
   listen(area.querySelector('#tour-dialog'),'close',()=>{dirty=true;scanUntil=0});
   listen(cn,'webglcontextlost',e=>{e.preventDefault();contextLost=true;if(running)message('Đang khôi phục đồ họa…',0)});
-  listen(cn,'webglcontextrestored',()=>{contextLost=false;old=0;if(running&&scene){ren?.dispose();ren=renderer(cn);ren.attach?.(scene.roster);dirty=true;notice.hidden=true}});
+  listen(cn,'webglcontextrestored',()=>{contextLost=false;old=0;if(running&&(scene||construction)){
+    ren?.dispose();ren=renderer(cn);if(scene)ren.attach?.(scene.roster);
+    dirty=true;notice.hidden=true;
+  }});
   const observer=new ResizeObserver(()=>dirty=true);observer.observe(surface);
   function sync(){
     media.syncRole();
@@ -1032,17 +1035,30 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     area.querySelector('#tour-bag b').textContent=cartCount();dirty=true;
   }
   function failure(){
-    surface.querySelector('.tour-wait').innerHTML='<strong>Chưa mở được không gian 3D.</strong><button data-tour="map">Chọn quầy hàng</button>';
+    surface.querySelector('.tour-wait').innerHTML='<strong>Chưa mở được không gian 3D.</strong><a href="?quality=low">Thử lại ở chế độ Mượt</a><button data-tour="map">Chọn quầy hàng</button>';
   }
+  let construction;
   function launch(){
     if(!running)return;
+    if(contextLost){request=requestAnimationFrame(launch);return}
     try{
-      ren=renderer(cn);scene=buildMarket(products,photos);photos.clear();
+      if(!construction){
+        ren=renderer(cn);
+        construction=marketSteps(products,photos,ren.gpu);
+      }
+      const step=construction.next();
+      if(!step.done){
+        surface.querySelector('.tour-wait').lastChild.textContent=step.value;
+        request=requestAnimationFrame(launch);
+        return;
+      }
+      scene=step.value;construction=null;photos.clear();
       media.attach(scene.tv.pic);ren.attach?.(scene.roster);sync();reset(true);
       time=1;resize(true);pose();updateHint();locate();ren.draw(camera,scene.draws,night,quality,!hires,period===1);
       surface.querySelector('.tour-wait').hidden=true;
+      if(mobile)surface.dispatchEvent(new Event('market-ready',{bubbles:true}));
       request=requestAnimationFrame(loop);
-    }catch(e){ren?.dispose();ren=null;scene=null;console.error(e);failure()}
+    }catch(e){construction=null;photos.clear();ren?.dispose();ren=null;scene=null;console.error(e);failure()}
   }
   // Canvas labels are baked once. Request every local subset before painting.
   const glyphs=['Thực phẩm sạch • NƯỚC ÉP | 4°C · SỮA TƯƠI · Kính chào quý khách · Đã thanh toán ₫ · NƯỚC NGỌT · SỮA HỘP · Có ga · Sữa gạo · Sữa vani · Soda đào · Soda dứa',
@@ -1051,7 +1067,10 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
     font=>document.fonts?.load(font,glyphs).catch(()=>null));
   // Local poster photos are optional. A slow image never blocks the entrance.
   const photos=new Map();
-  const ids=booths.filter(b=>b.category).flatMap(b=>shelfProducts(b.id).map(s=>s.toLowerCase()));
+  // The two front lightboxes need real photos. Small mobile shelf tags
+  // use the illustrated mark rather than decoding the whole catalog.
+  const ids=mobile?['cam-sanh','ca-chua']:[...new Set(booths.filter(b=>b.category)
+    .flatMap(b=>shelfProducts(b.id).map(s=>s.toLowerCase())))];
   const posters=ids.map(id=>new Promise(done=>{
     const photo=new Image();
     photo.onload=()=>{if(!scene&&running)photos.set(id,photo);done()};
@@ -1060,7 +1079,7 @@ export function createTour({practice,products,close,interact,cartCount,popup,rol
   }));
   Promise.all([
     Promise.race([Promise.all(posters),new Promise(done=>setTimeout(done,1000))]),
-    Promise.race([Promise.all(fonts),new Promise(done=>setTimeout(done,3500))])
+    Promise.race([Promise.all(fonts),new Promise(done=>setTimeout(done,mobile?900:3500))])
   ])
     .then(()=>requestAnimationFrame(()=>requestAnimationFrame(launch)));
   function updateProducts(list){

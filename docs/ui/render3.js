@@ -1,8 +1,8 @@
 // One batched mesh format for WebGL and the CPU path. Each vertex has xyz, sRGB and uv.
-import {mobile} from './mesh3.js?v=20261226-safe10';
-import {characterSystem} from './characterSystem3.js?v=20261226-safe10';
-import {presets,interiorGLSL} from './lighting3.js?v=20261226-safe10';
-import {floorRelief} from './storeEnvironment3.js?v=20261226-safe10';
+import {mobile} from './mesh3.js?v=20261226-mu11';
+import {characterSystem} from './characterSystem3.js?v=20261226-mu11';
+import {presets,interiorGLSL} from './lighting3.js?v=20261226-mu11';
+import {floorRelief} from './storeEnvironment3.js?v=20261226-mu11';
 import {Matrix4, Vector3, Frustum, OrthographicCamera} from './lib/three.core.min.js';
 const mvp=new Matrix4(),clip=new Matrix4(),frustum=new Frustum(),center=new Vector3();
 function prepare(cam,draws,lightweight=false,balanced=false) {
@@ -431,20 +431,25 @@ function hardware(canvas,gl) {
       gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,filter);
     }
   }
+  let streamWidth=0;
   function texture(pic){
     const changed=pic?.sample?.();
     if(texes.has(pic)){
       const tex=texes.get(pic);
       if(changed){
         gl.bindTexture(gl.TEXTURE_2D,tex);
-        gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,pic);
+        if(pic.stream&&pic.width!==streamWidth){
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pic);
+          streamWidth=pic.width;
+        }else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,pic);
       }
       return tex;
     }
     const tex=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,tex);
     if(pic)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,pic);
     else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
-    if(!pic?.stream)gl.generateMipmap(gl.TEXTURE_2D);
+    if(pic?.stream)streamWidth=pic.width;
+    else gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,pic?.stream?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR);
@@ -461,7 +466,9 @@ function hardware(canvas,gl) {
       if(!buffers.has(b.data)){
         const vao=gl.createVertexArray();gl.bindVertexArray(vao);
         gl.bindBuffer(gl.ARRAY_BUFFER,allocate());gl.bufferData(gl.ARRAY_BUFFER,b.data,gl.STATIC_DRAW);
-        for(const i of [0,2]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?2:3,gl.FLOAT,false,32,i*12);}
+        const bytes=(b.stride||8)*4;
+        gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,bytes,0);
+        gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.FLOAT,false,bytes,bytes-8);
         gl.bindBuffer(gl.ARRAY_BUFFER,allocate());gl.bufferData(gl.ARRAY_BUFFER,b.surface,gl.STATIC_DRAW);
         for(const i of [3,4]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.UNSIGNED_BYTE,true,8,(i-3)*4)}
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,allocate());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,b.idx,gl.STATIC_DRAW);
@@ -550,7 +557,7 @@ function hardware(canvas,gl) {
   },draw(cam,draws,night,quality='auto',moving=false,golden=false){
     // The articulated in-scene models already support walking, shirts and hand IK.
     // Avoid a second rig, ten model downloads and another renderer on touch devices.
-    if(actors.length&&!rigsStarted&&(!mobile||quality!=='low')){
+    if(actors.length&&!rigsStarted&&!mobile){
       rigsStarted=true;rigs=characterSystem(canvas,gl,actors,maxAniso);
     }
     const fast=quality==='low'||(moving&&quality==='auto');
@@ -671,6 +678,21 @@ function software(canvas){
   const ctx=canvas.getContext('2d');
   let W,H,frame,zbuf,rgba,fastSurface,opacity=1;
   let screen=new Float32Array(0);
+  // A restored context may only offer 2D. Rebuild CPU colours once for
+  // visible compact packets, without repeating the scene build.
+  const expanded=new WeakMap();
+  function cpuVertices(b){
+    if(b.stride!==5)return b.data;
+    if(expanded.has(b.data))return expanded.get(b.data);
+    const out=new Float32Array(b.surface.length);
+    for(let i=0,j=0;i<out.length;i+=8,j+=5){
+      out[i]=b.data[j];out[i+1]=b.data[j+1];out[i+2]=b.data[j+2];
+      for(let k=3;k<6;k++)out[i+k]=b.surface[i+k+1];
+      out[i+6]=b.data[j+3];out[i+7]=b.data[j+4];
+    }
+    expanded.set(b.data,out);
+    return out;
+  }
   const pics=new Map();
   function picture(c){
     if(!c)return null;
@@ -778,7 +800,7 @@ function software(canvas){
       opacity=b.node.opacity??1;
       fastSurface=!!(fast&&quality!=='ultra'&&b.node.floor);
       const e=mvp.multiplyMatrices(clip,b.node.matrixWorld).elements;
-      const t=b.data,ix=b.idx,tex=picture(b.pic),light=night?b.dark:golden?[1.067,.926,.776]:[1,1,1];
+      const t=cpuVertices(b),ix=b.idx,tex=picture(b.pic),light=night?b.dark:golden?[1.067,.926,.776]:[1,1,1];
       if(screen.length<t.length)screen=new Float32Array(t.length);
       const v=screen;
       for(let i=0;i<t.length;i+=8){

@@ -1,3 +1,4 @@
+import {mobile} from './device3.js';
 import {createAudit} from './audit3.js';
 import {booths,dock} from './plan3.js';
 import { createPractice } from './store3.js';
@@ -240,4 +241,23 @@ export function mountDemo(slot){
 }
 
 const standalone=document.querySelector('#market-3d[data-standalone]');
-if(standalone)mountDemo(standalone);
+function startStandalone(slot){
+  if(!mobile)return mountDemo(slot);
+  // A killed Safari tab may reload without pagehide. Break the retry loop
+  // before creating another graphics context. Explicit navigation clears it.
+  const key='ktp-market-start-v1';
+  const safe=new URLSearchParams(location.search).get('quality')==='low';
+  let previous;
+  try{previous=JSON.parse(sessionStorage.getItem(key))}catch{}
+  function clear(){try{sessionStorage.removeItem(key)}catch{}}
+  if(previous?.time>Date.now()-120000&&(!safe||previous.safe)){
+    slot.innerHTML='<section class="tour-recovery"><strong>Lần mở siêu thị 3D trước bị gián đoạn.</strong><a href="?quality=low">Mở lại ở chế độ Mượt</a><a href="/">Về cửa hàng</a></section>';
+    slot.addEventListener('click',clear,{once:true});
+    return;
+  }
+  try{sessionStorage.setItem(key,JSON.stringify({time:Date.now(),safe}))}catch{}
+  window.addEventListener('pagehide',clear,{once:true});
+  slot.addEventListener('market-ready',()=>setTimeout(clear,6000),{once:true});
+  return mountDemo(slot);
+}
+if(standalone)startStandalone(standalone);

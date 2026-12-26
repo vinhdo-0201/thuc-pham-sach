@@ -650,3 +650,14 @@ body.tour-expanded{overflow:hidden}
   #tour #viewport.at-register:not(.watching,.view-mode) .media-toggle{top:80px;left:219px;font-size:0;gap:0;height:38px}
   #tour #viewport.at-register:not(.watching,.view-mode) .view-bar button{padding-inline:7px}
 }
+
+.tour-entry{display:flex;align-items:center;gap:14px;margin:20px 0;padding:18px clamp(12px,4vw,26px);background:#e6f3e9;color:#124f3c;border:1px solid #c8e2cf;border-radius:20px;text-decoration:none}
+.tour-entry>span{flex:1}
+.tour-entry>svg{flex:none}
+.tour-entry strong,.tour-entry small{display:block;line-height:1.35}
+.tour-entry strong{font-size:clamp(16px,4.8vw,22px);font-weight:750}
+.tour-entry small{font-size:13px;margin-top:4px;color:#396356}
+.tour-entry:active{background:#d8eddd}
+.tour-recovery{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;color:#194d39}
+.tour-recovery a,.tour-wait a{color:#105a41;text-decoration:underline;padding:12px}
+.tour-recovery a:first-of-type{background:#125b42;color:#fff;text-decoration:none;border-radius:12px;padding:15px 22px}

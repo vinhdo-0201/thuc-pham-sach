@@ -68,7 +68,7 @@ function asset(name,side=1,grip=false){
   models.set(id,geo);return geo;
 }
 function stroke(g,pts,r,c,n=12,k=6){
-  if(mobile){n=Math.min(n,6);k=Math.min(k,3)}
+  if(mobile){n=Math.min(n,4);k=Math.min(k,3)}
   const curve=new CatmullRomCurve3(pts.map(p=>new Vector3(...p)));
   const geo=new TubeGeometry(curve,n,r,k,false);
   return shape(g,geo,0,0,0,1,1,1,c);
@@ -87,6 +87,7 @@ function surface(g,rows,n,fn,c){
 // Shaped panels of fabric follow an elliptical cross section. The fourth
 // and fifth measurements shift the panel forward and sideways at each seam.
 function cut(g,pattern,tint,ripple=.018,n=18){
+  if(mobile)n=Math.min(n,12);
   return surface(g,pattern.length,n,(j,a)=>{
     const [y,w,d,z=0,x=0]=pattern[j];
     const f=1+ripple*(Math.sin(a*5+j*.36)+.48*Math.cos(a*8-j*.72));
@@ -105,8 +106,8 @@ function hair(g,woman,style,c){
     return [Math.sin(a)*.089*Math.cos(phi)*amp,Math.sin(phi)*.125*amp,
       Math.cos(a)*(.128-.006*Math.cos(a))*Math.cos(phi)*amp];
   };
-  const rings=mobile?10:20;
-  surface(scalp,rings+1,mobile?32:68,(i,a)=>point(i/rings,a),c);
+  const rings=mobile?8:20;
+  surface(scalp,rings+1,mobile?24:68,(i,a)=>point(i/rings,a),c);
   for(let i=0;i<45;i+=mobile?5:1){
     const a=i*tau/45;
     stroke(scalp,[.13,.35,.56,.78,.995].map(t=>point(t,a+(1-t)*.47,.011)),.00072,shade(c,i%3?6:13),12,4);
@@ -156,7 +157,7 @@ function hair(g,woman,style,c){
     const pattern=[[.068,.078,.039,.014],[.003,.091,.046,0],[-.066,.094,.04,-.008],
       [-.128,.099,.038,-.022],[-.183,.105,.042,-.037],[-.222,.089,.033,-.045],[-.254,.038,.019,-.037],[-.262,.003,.003,-.032]];
     cut(flow,pattern,c,.055,40);
-    for(let j=0;j<36;j+=mobile?3:1){
+    for(let j=0;j<36;j+=mobile?6:1){
       const theta=tau*j/36;
       const stripe=pattern.slice(0,-1).map(([y,w,d,z],i)=>{
         const a=theta+.13*Math.sin(i*.82+theta);
@@ -206,7 +207,7 @@ function eyelid(parent,x,r,upper,color){
   if(upper)stroke(parent,rim,.00057,'#492d25',16,4);
 }
 function iris(g,r){
-  const pts=[],ix=[],rgb=[],n=40;
+  const pts=[],ix=[],rgb=[],n=mobile?12:40;
   for(let j=0;j<=4;j++)for(let k=0;k<n;k++){
     const a=k*tau/n,d=[0,.00262,.0035,.00535,.00612][j];
     pts.push(Math.sin(a)*d,Math.cos(a)*d,Math.sqrt(r*r-d*d)+.00032);
@@ -235,7 +236,7 @@ function portrait(h,woman,hairColor,style,employee,tone){
     eyelid(lid,x,r,true,'#cd8d70');eyelid(lower,x,r,false,'#e3a789');
     const brows=info.brow.map(([x,y,z])=>[s*x,y,z]);
     stroke(h,brows,woman?.00124:.0018,shade(hairColor,16),15);
-    for(let i=0;i<4;i++){
+    for(let i=0;i<(mobile?1:4);i++){
       const hairs=brows.slice(i%2,11-i).map(([x,y,z],j)=>[x+i*s*.00037,y+.00066*i+.0004*Math.sin(j*.58),z+.00034*i]);
       stroke(h,hairs,.00081,shade(hairColor,8+i*5),10,4);
     }
@@ -275,7 +276,7 @@ function trainers(foot,accent,side){
   for(const s of [-1,1]){
     stroke(foot,[[s*.039,.017,.022],[s*.051,-.021,.048],[s*.047,-.036,.106]],.0028,'#cfc4b5',7);
     stroke(foot,[[s*.047,-.022,-.013],[s*.053,-.034,.033],[s*.052,-.026,.064]],.0065,accent,8);
-    for(let j=0;j<4;j++){
+    for(let j=0;j<4;j+=mobile?2:1){
       const z=.051+j*.016,y=.016-j*.009;
       stroke(foot,[[s*.029,y-.006,z],[0,y+.006,z+.007],[-s*.028,y-.011,z+.014]],.0025,'#d4caba',5,4);
     }
@@ -433,12 +434,14 @@ export function person(parent,x,z,angle,opt){
     const wrist=group(elbow,0,-.265,0,0,true);
     ball(wrist,0,.002,0,.023,.028,.029,skin,14);
     const interactive=(opt.walking&&s===1)||(employee&&!grip);
-    const switchHand=employee&&player&&grip||interactive;
+    // One relaxed grasp on touch devices instead of three resident hand
+    // meshes per shopper. Keep the cashier's tablet hand switch.
+    const switchHand=employee&&player&&grip||interactive&&!mobile;
     const fist=switchHand?group(wrist,0,0,0,0,true):wrist;
-    shape(fist,asset('hand',s,grip),0,0,0,1,1,1,tone);
+    shape(fist,asset('hand',s,mobile&&interactive?'soft':grip),0,0,0,1,1,1,tone);
     let palm;
     let fingers;
-    if(interactive){
+    if(interactive&&!mobile){
       fingers=[fist];
       for(const bend of ['soft','cupped']){
         const pose=group(wrist,0,0,0,0,true);
